@@ -1,5 +1,7 @@
 # Aïdi CLI
 
-This application will host Pi through `@earendil-works/pi-coding-agent` and compose Aïdi's extension, case storage, policy, and terminal experience.
+This application is the product composition root. It combines the local Pi-derived engine in `engine/aidi/` with Aïdi's integration layer, case storage, policy, toolsets, and terminal experience.
 
-Keep domain and forensic-tool logic in packages. This directory is the executable composition root, not a general-purpose library.
+The CLI must explicitly select Aïdi's agent and session directories and must not inherit state from an existing Pi installation.
+
+Domain models and forensic-tool logic belong in the root packages. This directory coordinates those components; it is not a general-purpose library or evidence store.

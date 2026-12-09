@@ -1,6 +1,6 @@
 # ADR 0001: Extend Pi before forking it
 
-- Status: Accepted
+- Status: Superseded by [ADR 0002](0002-controlled-engine-fork.md)
 - Date: 2026-12-09
 
 ## Context

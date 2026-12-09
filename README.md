@@ -1,34 +1,25 @@
 # Aïdi
 
-Aïdi is a forensic-oriented agent harness built on [Pi](https://github.com/earendil-works/pi).
+Aïdi is a forensic-oriented agent harness with a controlled source engine derived from [Pi](https://github.com/earendil-works/pi).
 
-The project is currently in the architecture and scaffolding phase. The initial strategy is to reuse Pi through extensions and the TypeScript SDK while keeping evidence handling, provenance, policy, tool adapters, and reporting in independent packages.
+The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of Aïdi. Evidence handling, provenance, policy, tool adapters, correlation, and reporting remain in independent packages so the agent runtime never becomes the evidence system of record.
 
 ## Repository structure
 
-```text
-Aïdi/
-├── AGENTS.md
-├── apps/
-│   └── cli/                  # Branded SDK host and composition root
-├── packages/
-│   ├── core/                 # Case, evidence, provenance, policy, findings
-│   ├── pi-extension/         # Pi tools, commands, hooks, and renderers
-│   ├── tool-adapters/        # External forensic-tool wrappers
-│   └── reporting/            # Deterministic case reports
-├── skills/                   # Forensic workflow skills
-├── prompts/                  # Reusable analyst prompts
-├── schemas/                  # Versioned persisted/wire schemas
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── fixtures/synthetic/
-├── docs/
-│   ├── architecture.md
-│   └── decisions/
-├── examples/
-└── scripts/
-```
+| Path | Responsibility |
+| --- | --- |
+| `apps/cli/` | Product composition root and executable startup |
+| `engine/aidi/` | Controlled Pi-derived runtime fork |
+| `packages/core/` | Cases, evidence, provenance, policy, and findings |
+| `packages/pi-extension/` | Engine tools, commands, hooks, and renderers |
+| `packages/tool-adapters/` | Safe wrappers around external forensic tools |
+| `packages/reporting/` | Deterministic report generation |
+| `system-prompts/` | Replaceable forensic system prompts |
+| `toolsets/` and `profiles/` | Named runtime capabilities and policy selection |
+| `skills/` and `prompts/` | Analyst workflows and reusable prompts |
+| `schemas/` | Versioned persisted and exchanged formats |
+| `tests/fixtures/synthetic/` | Generated or redistributable test evidence |
+| `docs/` | Architecture, decisions, and research notes |
 
 ## Starting principles
 
@@ -38,6 +29,7 @@ Aïdi/
 - Observations, inferences, and findings are separate concepts.
 - Tool and agent actions are auditable.
 - Evidence-processing tools have no network access by default.
-- Pi is extended before it is forked.
+- The Pi-derived engine boundary and upstream provenance remain explicit.
+- Forensic domain logic stays independent from the agent runtime.
 
 Read `AGENTS.md` before making changes and `docs/architecture.md` for the package boundaries.
