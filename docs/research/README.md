@@ -1,0 +1,33 @@
+# Research
+
+Prior-art research that feeds Aïdi's design. Everything here was gathered from live
+sources; each document records what exists, what stage it is at, and what Aïdi takes
+from it.
+
+## Contents
+
+- [`agent-dfir-landscape.md`](./agent-dfir-landscape.md) — survey of every existing
+  "LLM agent doing forensics" system found: open-source projects, platform
+  integrations, commercial copilots, practitioner setups, and academic work.
+- [`positioning-matrix.md`](./positioning-matrix.md) — comparison matrix of those
+  systems against Aïdi's planned capabilities, the gap analysis, and the exact
+  design elements Aïdi synthesizes from each source.
+
+## Method
+
+Web research of primary sources (GitHub repositories, vendor documentation,
+conference material, arXiv) performed 2026-12-09. Claims are attributed to their
+source; anything unverified is marked as such. This directory is the reference
+base for design decisions — when Aïdi adopts a mechanism (typed read-only tools,
+evidence-vs-claims states, exploration-graph memory), the origin is recorded here.
+
+## Standing conclusions
+
+1. The space is real and converging: multiple independent projects arrived at the
+   same principles Aïdi's AGENTS.md already states (read-only tool surfaces,
+   provenance, human review of AI conclusions).
+2. Nobody combines: local macOS operation, an ingest-first evidence registry, a
+   canonical correlation store, DFIQ-style question packs, and a QEMU dynamic
+   layer. Each exists separately.
+3. The recurring failure mode in weaker systems is the LLM narrative being
+   accepted as evidence. Every strong system has a structural answer to it.
