@@ -58,3 +58,15 @@ export type { CreateCaseInput, ForensicCase } from "./case.ts";
 export { createCase } from "./case.ts";
 export type { CaseStore, CaseStoreOptions } from "./store.ts";
 export { InMemoryCaseStore } from "./store.ts";
+export type {
+	HashCorrelationGroup,
+	ProcessTreeNode,
+	TimelineOptions,
+	TimelineResult,
+} from "./correlation.ts";
+export {
+	buildProcessTrees,
+	buildTimeline,
+	correlateByHash,
+	PROCESS_SPAWN_DATA_TYPE,
+} from "./correlation.ts";
