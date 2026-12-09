@@ -4,9 +4,9 @@ Read this file before changing the repository.
 
 ## Mission
 
-Aïdi is a forensic-oriented harness built on Pi. It helps analysts acquire, inspect, correlate, and report digital evidence while preserving provenance and making every material action auditable.
+Aïdi is a personal macOS laboratory for exploring LLM-assisted digital forensics, binary analysis, and contained malware research. It is built for curiosity, research, and learning through investigation rather than coursework or enterprise case management.
 
-The product is an analysis aid, not an authority. Never turn an unsupported model statement into a forensic fact.
+The product is an analysis aid, not an authority. Preserve provenance, make material actions auditable, and never turn an unsupported model statement into a forensic fact.
 
 ## Architectural direction
 
