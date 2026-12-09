@@ -9,14 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { AgentMessage, ThinkingLevel } from "@aidi/agent-core";
 import type { AuthEvent, AuthPrompt } from "@aidi/ai";
-import {
-	type AssistantMessage,
-	type ImageContent,
-	isRetryableAssistantError,
-	type Message,
-	type Model,
-	type Usage,
-} from "@aidi/ai/compat";
+import type { AssistantMessage, ImageContent, Message, Model, Usage } from "@aidi/ai/compat";
 import type {
 	AutocompleteItem,
 	AutocompleteProvider,
@@ -144,7 +137,6 @@ import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { loadAllHighlightLanguages } from "../../utils/syntax-highlight.ts";
 import { stripBom } from "../../utils/text.ts";
 import { ensureTool, type ToolStatus } from "../../utils/tools-manager.ts";
-import { reportBug } from "./bug-report.ts";
 import { createChatViewport } from "./chat-viewport.ts";
 import { aidiLogoLines, aidiWordmark, supportsAidiLogo } from "./components/aidi-logo.ts";
 import { AssistantMessageComponent } from "./components/assistant-message.ts";
@@ -679,9 +671,6 @@ export class InteractiveMode {
 
 	/** Reports how to resume the session to terminals that support OSC 7577. Undefined without a token. */
 	private readonly programResume: ProgramResumeReporter | undefined;
-
-	/** The `/bug` hint is shown at most once per session so error output stays readable. */
-	private bugReportHintShown = false;
 	private installChangeWarningShown = false;
 
 	// Extension UI state
@@ -996,7 +985,7 @@ export class InteractiveMode {
 			if (this.settingsManager.getCollapseChangelog()) {
 				const versionMatch = this.changelogMarkdown.match(/##\s+\[?(\d+\.\d+\.\d+)\]?/);
 				const latestVersion = versionMatch ? versionMatch[1] : this.version;
-				const condensedText = `Updated to v${latestVersion}. Use ${theme.bold("/changelog")} to view full changelog.`;
+				const condensedText = `Updated to v${latestVersion}.`;
 				this.chatContainer.addChild(new Text(condensedText, 1, 0));
 			} else {
 				this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "What's New")), 1, 0));
@@ -1353,7 +1342,7 @@ export class InteractiveMode {
 			this.showWarning(
 				crash.kind === "terminal_lost"
 					? `${APP_NAME} exited on ${when} because its terminal went away (${crash.message}). Use /resume to continue that session.`
-					: `${APP_NAME} crashed on ${when} (${crash.message}). Run /bug to report it; the crash details are attached automatically.`,
+					: `${APP_NAME} crashed on ${when} (${crash.message}). Crash details were recorded locally.`,
 			);
 		}
 
@@ -2315,8 +2304,9 @@ export class InteractiveMode {
 			this.chatContainer.addChild(new ThemedText(() => theme.fg("warning", extensionHint), this.outputPad, 0));
 		}
 		if (this.recordCrash("fatal_error", error)) {
-			const instructions = this.crashReportInstructions();
-			this.chatContainer.addChild(new ThemedText(() => theme.fg("muted", instructions), this.outputPad, 0));
+			this.chatContainer.addChild(
+				new ThemedText(() => theme.fg("muted", "Crash details were recorded locally."), this.outputPad, 0),
+			);
 		}
 		stopThemeWatcher();
 		this.stop("transcript");
@@ -2351,32 +2341,6 @@ export class InteractiveMode {
 		} catch {
 			return false;
 		}
-	}
-
-	private crashReportInstructions(): string {
-		const resume = this.session.sessionFile ? `run \`${APP_NAME} -r\` to resume the session, then` : "start pi and";
-		return `To report this crash: ${resume} run /bug. The crash details are attached automatically.`;
-	}
-
-	private suggestBugReport(): void {
-		if (this.bugReportHintShown) return;
-		this.bugReportHintShown = true;
-		this.chatContainer.addChild(
-			new ThemedText(
-				() =>
-					theme.fg("muted", `If this looks like a ${APP_NAME} bug, use /bug to send a report to the developers.`),
-				this.outputPad,
-				0,
-			),
-		);
-		this.ui.requestRender();
-	}
-
-	private maybeSuggestBugReport(message: AssistantMessage): void {
-		if (message.stopReason !== "error" || isRetryableAssistantError(message)) return;
-		if (/\b(?:abort(?:ed)?|cancel(?:l?ed)?)\b/i.test(message.errorMessage ?? "")) return;
-		if (this.maybeShowInstallChangeWarning()) return;
-		this.suggestBugReport();
 	}
 
 	/**
@@ -3436,12 +3400,6 @@ export class InteractiveMode {
 				this.editor.setText("");
 				return;
 			}
-			if (text === "/bug" || text.startsWith("/bug ")) {
-				const hint = text.slice("/bug".length).trim();
-				this.editor.setText("");
-				await this.handleBugCommand(hint ? hint : undefined);
-				return;
-			}
 			if (text === "/copy") {
 				await this.handleCopyCommand();
 				this.editor.setText("");
@@ -3454,11 +3412,6 @@ export class InteractiveMode {
 			}
 			if (text === "/session") {
 				this.handleSessionCommand();
-				this.editor.setText("");
-				return;
-			}
-			if (text === "/changelog") {
-				this.handleChangelogCommand();
 				this.editor.setText("");
 				return;
 			}
@@ -3776,7 +3729,6 @@ export class InteractiveMode {
 							});
 						}
 						this.pendingTools.clear();
-						this.maybeSuggestBugReport(this.streamingMessage);
 					} else {
 						// Args are now complete - trigger diff computation for edit tools
 						for (const [, component] of this.pendingTools.entries()) {
@@ -4642,7 +4594,7 @@ export class InteractiveMode {
 		const extensionHint = this.getCrashExtensionHint(error);
 		if (extensionHint) console.error(`\n${extensionHint}`);
 		if (this.recordCrash("uncaught_exception", error)) {
-			console.error(`\n${this.crashReportInstructions()}`);
+			console.error("\nCrash details were recorded locally.");
 		}
 		process.exit(1);
 	}
@@ -6861,21 +6813,6 @@ export class InteractiveMode {
 		});
 	}
 
-	private async handleBugCommand(hint: string | undefined): Promise<void> {
-		await reportBug(
-			{
-				session: this.session,
-				ui: this.ui,
-				editorContainer: this.editorContainer,
-				editor: this.editor,
-				keybindings: this.keybindings,
-				showStatus: (message) => this.showStatus(message),
-				showError: (message) => this.showError(message),
-			},
-			hint,
-		);
-	}
-
 	private async handleCopyCommand(
 		options: { flashConfirmation?: boolean; preferSelection?: boolean } = {},
 	): Promise<void> {
@@ -7010,27 +6947,6 @@ export class InteractiveMode {
 
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(new ThemedText(renderInfo, 1, 0));
-		this.ui.requestRender();
-	}
-
-	private handleChangelogCommand(): void {
-		const changelogPath = getChangelogPath();
-		const allEntries = parseChangelog(changelogPath);
-
-		const changelogMarkdown =
-			allEntries.length > 0
-				? allEntries
-						.reverse()
-						.map((e) => normalizeChangelogLinks(e.content, e))
-						.join("\n\n")
-				: "No changelog entries found.";
-
-		this.chatContainer.addChild(new Spacer(1));
-		this.chatContainer.addChild(new DynamicBorder());
-		this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "What's New")), 1, 0));
-		this.chatContainer.addChild(new Spacer(1));
-		this.chatContainer.addChild(this.createChangelogMarkdown(changelogMarkdown, 1, 1));
-		this.chatContainer.addChild(new DynamicBorder());
 		this.ui.requestRender();
 	}
 

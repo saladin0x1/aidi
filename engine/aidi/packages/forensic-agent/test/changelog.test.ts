@@ -79,7 +79,7 @@ describe("getNewEntries", () => {
 });
 
 describe("parseChangelog", () => {
-	// Runs in the TUI (startup notes, /changelog), where a direct write draws over the screen (#11264).
+	// Runs in the TUI startup notes, where a direct write draws over the screen (#11264).
 	test("returns no entries for an unreadable changelog without printing", () => {
 		const dir = mkdtempSync(join(tmpdir(), "pi-changelog-"));
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

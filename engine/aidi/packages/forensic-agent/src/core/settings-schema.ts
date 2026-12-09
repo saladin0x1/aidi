@@ -313,7 +313,7 @@ export const SettingsSchema = Type.Object(
 		),
 		collapseChangelog: Type.Optional(
 			Type.Boolean({
-				description: "Show the condensed changelog after update; use /changelog for the full changelog.",
+				description: "Show a condensed startup update notice instead of the full changelog.",
 				default: SETTINGS_DEFAULTS.collapseChangelog,
 			}),
 		),

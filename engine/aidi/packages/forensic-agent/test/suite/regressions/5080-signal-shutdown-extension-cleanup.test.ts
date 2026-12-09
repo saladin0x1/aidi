@@ -200,7 +200,7 @@ describe("InteractiveMode.shutdown ordering (#5080)", () => {
 // events on the std streams. pi must then shut down like a hangup: let
 // extensions clean up (session_shutdown) without writing to the terminal, then
 // exit with 129. The error is recorded as a lost terminal, not a crash, so the
-// next start says why pi disappeared without asking for /bug.
+// next start explains why the process disappeared without treating terminal loss as an application crash.
 
 type HandlerContext = {
 	isShuttingDown: boolean;
