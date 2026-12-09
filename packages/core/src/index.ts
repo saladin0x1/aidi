@@ -56,3 +56,5 @@ export type {
 export { validateToolRunInput } from "./tool-run.ts";
 export type { CreateCaseInput, ForensicCase } from "./case.ts";
 export { createCase } from "./case.ts";
+export type { CaseStore, CaseStoreOptions } from "./store.ts";
+export { InMemoryCaseStore } from "./store.ts";
