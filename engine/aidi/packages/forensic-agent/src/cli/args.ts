@@ -1,0 +1,414 @@
+/**
+ * CLI argument parsing and help display
+ */
+
+import type { ThinkingLevel } from "@aidi/agent-core";
+import chalk from "chalk";
+import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
+import type { ExtensionFlag } from "../core/extensions/types.ts";
+import { getToolListError, type TuiMode } from "../core/settings-manager.ts";
+
+export type Mode = "text" | "json" | "rpc";
+
+export interface Args {
+	provider?: string;
+	model?: string;
+	apiKey?: string;
+	systemPrompt?: string;
+	appendSystemPrompt?: string[];
+	thinking?: ThinkingLevel;
+	continue?: boolean;
+	resume?: boolean;
+	help?: boolean;
+	version?: boolean;
+	mode?: Mode;
+	name?: string;
+	noSession?: boolean;
+	session?: string;
+	sessionId?: string;
+	fork?: string;
+	sessionDir?: string;
+	models?: string[];
+	tools?: string[];
+	excludeTools?: string[];
+	noTools?: boolean;
+	noBuiltinTools?: boolean;
+	extensions?: string[];
+	noExtensions?: boolean;
+	noMcp?: boolean;
+	print?: boolean;
+	export?: string;
+	noSkills?: boolean;
+	skills?: string[];
+	promptTemplates?: string[];
+	noPromptTemplates?: boolean;
+	themes?: string[];
+	useTheme?: string;
+	noThemes?: boolean;
+	noContextFiles?: boolean;
+	listModels?: string | true;
+	offline?: boolean;
+	tuiMode?: TuiMode;
+	verbose?: boolean;
+	projectTrustOverride?: boolean;
+	messages: string[];
+	fileArgs: string[];
+	/** Unknown flags (potentially extension flags) - map of flag name to value */
+	unknownFlags: Map<string, boolean | string>;
+	/**
+	 * The restriction and resource flags (tools, extensions, skills, prompt templates, themes, system prompts,
+	 * context files, project trust, scoped models) with their values, as typed and in order. pi repeats them in the
+	 * command a terminal resumes it with (OSC 7577).
+	 */
+	resumeFlags: string[];
+	diagnostics: Array<{ type: "warning" | "error"; message: string }>;
+}
+
+const VALID_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+export function isValidThinkingLevel(level: string): level is ThinkingLevel {
+	return VALID_THINKING_LEVELS.includes(level as ThinkingLevel);
+}
+
+export function normalizeSessionName(value: string): string | undefined {
+	const name = value.trim();
+	return name.length > 0 ? name : undefined;
+}
+
+// Without these a resumed session would have other tools, resources or instructions than the one that ran, possibly
+// more access. The other flags either live in the session (model, thinking level, name), pick the session, are
+// cosmetic, or are secrets (--api-key) a terminal must not store.
+const RESUME_FLAGS = new Set([
+	"--tools",
+	"-t",
+	"--exclude-tools",
+	"-xt",
+	"--no-tools",
+	"-nt",
+	"--no-builtin-tools",
+	"-nbt",
+	"--extension",
+	"-e",
+	"--no-extensions",
+	"-ne",
+	"--no-mcp",
+	"--skill",
+	"--no-skills",
+	"-ns",
+	"--prompt-template",
+	"--no-prompt-templates",
+	"-np",
+	"--theme",
+	"--no-themes",
+	"--no-context-files",
+	"-nc",
+	"--system-prompt",
+	"--append-system-prompt",
+	"--approve",
+	"-a",
+	"--no-approve",
+	"-na",
+	"--models",
+]);
+
+export function parseArgs(args: string[]): Args {
+	const result: Args = {
+		messages: [],
+		fileArgs: [],
+		unknownFlags: new Map(),
+		resumeFlags: [],
+		diagnostics: [],
+	};
+
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		const flagStart = i;
+
+		if (arg === "--") {
+			for (const positionalArg of args.slice(i + 1)) {
+				if (positionalArg.startsWith("@")) {
+					result.fileArgs.push(positionalArg.slice(1));
+				} else {
+					result.messages.push(positionalArg);
+				}
+			}
+			break;
+		} else if (arg === "--help" || arg === "-h") {
+			result.help = true;
+		} else if (arg === "--version" || arg === "-v") {
+			result.version = true;
+		} else if (arg === "--mode") {
+			const mode = args[i + 1];
+			if (mode === undefined || mode.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--mode requires text, json, or rpc" });
+				continue;
+			}
+			i++;
+			if (mode !== "text" && mode !== "json" && mode !== "rpc") {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid mode "${mode}". Valid values: text, json, rpc`,
+				});
+				continue;
+			}
+			result.mode = mode;
+		} else if (arg === "--continue" || arg === "-c") {
+			result.continue = true;
+		} else if (arg === "--resume" || arg === "-r") {
+			result.resume = true;
+		} else if (arg === "--provider" && i + 1 < args.length) {
+			result.provider = args[++i];
+		} else if (arg === "--model" && i + 1 < args.length) {
+			result.model = args[++i];
+		} else if (arg === "--api-key" && i + 1 < args.length) {
+			result.apiKey = args[++i];
+		} else if (arg === "--system-prompt" && i + 1 < args.length) {
+			result.systemPrompt = args[++i];
+		} else if (arg === "--append-system-prompt" && i + 1 < args.length) {
+			result.appendSystemPrompt = result.appendSystemPrompt ?? [];
+			result.appendSystemPrompt.push(args[++i]);
+		} else if (arg === "--name" || arg === "-n") {
+			if (i + 1 < args.length) {
+				result.name = args[++i];
+			} else {
+				result.diagnostics.push({ type: "error", message: "--name requires a value" });
+			}
+		} else if (arg === "--no-session") {
+			result.noSession = true;
+		} else if (arg === "--session" && i + 1 < args.length) {
+			result.session = args[++i];
+		} else if (arg === "--session-id" && i + 1 < args.length) {
+			result.sessionId = args[++i];
+		} else if (arg === "--fork" && i + 1 < args.length) {
+			result.fork = args[++i];
+		} else if (arg === "--session-dir" && i + 1 < args.length) {
+			result.sessionDir = args[++i];
+		} else if (arg === "--models" && i + 1 < args.length) {
+			result.models = args[++i]
+				.split(",")
+				.map((s) => s.trim())
+				.filter((pattern) => pattern.length > 0);
+		} else if (arg === "--no-tools" || arg === "-nt") {
+			result.noTools = true;
+		} else if (arg === "--no-builtin-tools" || arg === "-nbt") {
+			result.noBuiltinTools = true;
+		} else if ((arg === "--tools" || arg === "-t") && i + 1 < args.length) {
+			const tools = args[++i]
+				.split(",")
+				.map((s) => s.trim())
+				.filter((name) => name.length > 0);
+			const error = getToolListError(tools);
+			if (error) {
+				result.diagnostics.push({ type: "error", message: `${arg}: ${error}` });
+			} else {
+				result.tools = tools;
+			}
+		} else if ((arg === "--exclude-tools" || arg === "-xt") && i + 1 < args.length) {
+			result.excludeTools = args[++i]
+				.split(",")
+				.map((s) => s.trim())
+				.filter((name) => name.length > 0);
+		} else if (arg === "--thinking" && i + 1 < args.length) {
+			const level = args[++i];
+			if (isValidThinkingLevel(level)) {
+				result.thinking = level;
+			} else {
+				result.diagnostics.push({
+					type: "warning",
+					message: `Invalid thinking level "${level}". Valid values: ${VALID_THINKING_LEVELS.join(", ")}`,
+				});
+			}
+		} else if (arg === "--print" || arg === "-p") {
+			result.print = true;
+			const next = args[i + 1];
+			if (next !== undefined && !next.startsWith("@") && (!next.startsWith("-") || next.startsWith("---"))) {
+				result.messages.push(next);
+				i++;
+			}
+		} else if (arg === "--export" && i + 1 < args.length) {
+			result.export = args[++i];
+		} else if ((arg === "--extension" || arg === "-e") && i + 1 < args.length) {
+			result.extensions = result.extensions ?? [];
+			result.extensions.push(args[++i]);
+		} else if (arg === "--no-extensions" || arg === "-ne") {
+			result.noExtensions = true;
+		} else if (arg === "--no-mcp") {
+			result.noMcp = true;
+		} else if (arg === "--skill" && i + 1 < args.length) {
+			result.skills = result.skills ?? [];
+			result.skills.push(args[++i]);
+		} else if (arg === "--prompt-template" && i + 1 < args.length) {
+			result.promptTemplates = result.promptTemplates ?? [];
+			result.promptTemplates.push(args[++i]);
+		} else if (arg === "--theme" && i + 1 < args.length) {
+			result.themes = result.themes ?? [];
+			result.themes.push(args[++i]);
+		} else if (arg === "--use-theme") {
+			const themeName = args[i + 1];
+			if (themeName === undefined || themeName.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--use-theme requires a theme name" });
+			} else {
+				result.useTheme = themeName;
+				i++;
+			}
+		} else if (arg === "--no-skills" || arg === "-ns") {
+			result.noSkills = true;
+		} else if (arg === "--no-prompt-templates" || arg === "-np") {
+			result.noPromptTemplates = true;
+		} else if (arg === "--no-themes") {
+			result.noThemes = true;
+		} else if (arg === "--no-context-files" || arg === "-nc") {
+			result.noContextFiles = true;
+		} else if (arg === "--list-models") {
+			// Check if next arg is a search pattern (not a flag or file arg)
+			if (i + 1 < args.length && !args[i + 1].startsWith("-") && !args[i + 1].startsWith("@")) {
+				result.listModels = args[++i];
+			} else {
+				result.listModels = true;
+			}
+		} else if (arg === "--tui-mode") {
+			const mode = args[i + 1];
+			if (mode === "regular" || mode === "fullscreen") {
+				result.tuiMode = mode;
+				i++;
+			} else if (mode === undefined || mode.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--tui-mode requires regular or fullscreen" });
+			} else {
+				i++;
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid TUI mode "${mode}". Valid values: regular, fullscreen`,
+				});
+			}
+		} else if (arg === "--verbose") {
+			result.verbose = true;
+		} else if (arg === "--approve" || arg === "-a") {
+			result.projectTrustOverride = true;
+		} else if (arg === "--no-approve" || arg === "-na") {
+			result.projectTrustOverride = false;
+		} else if (arg === "--offline") {
+			result.offline = true;
+		} else if (arg.startsWith("@")) {
+			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
+		} else if (arg.startsWith("--")) {
+			const eqIndex = arg.indexOf("=");
+			if (eqIndex !== -1) {
+				result.unknownFlags.set(arg.slice(2, eqIndex), arg.slice(eqIndex + 1));
+			} else {
+				const flagName = arg.slice(2);
+				const next = args[i + 1];
+				if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
+					result.unknownFlags.set(flagName, next);
+					i++;
+				} else {
+					result.unknownFlags.set(flagName, true);
+				}
+			}
+		} else if (arg.startsWith("-") && !arg.startsWith("--")) {
+			result.diagnostics.push({ type: "error", message: `Unknown option: ${arg}` });
+		} else if (!arg.startsWith("-")) {
+			result.messages.push(arg);
+		}
+
+		// As typed, with the value the branch above consumed: a terminal compares the resume command with pi's
+		// command line, so `-t read` must stay `-t read` and `./ext.ts` must stay relative (Rex does).
+		if (RESUME_FLAGS.has(arg)) {
+			result.resumeFlags.push(...args.slice(flagStart, i + 1));
+		}
+	}
+
+	return result;
+}
+
+export function printHelp(extensionFlags?: ExtensionFlag[]): void {
+	const extensionFlagsText =
+		extensionFlags && extensionFlags.length > 0
+			? `\n${chalk.bold("Extension CLI Flags:")}\n${extensionFlags
+					.map((flag) => {
+						const value = flag.type === "string" ? " <value>" : "";
+						const description = flag.description ?? `Registered by ${flag.extensionPath}`;
+						return `  --${flag.name}${value}`.padEnd(30) + description;
+					})
+					.join("\n")}\n`
+			: "";
+
+	console.log(`${chalk.bold(APP_NAME)} - macOS digital-forensics agent harness
+
+${chalk.bold("Usage:")}
+  ${APP_NAME} [options] [--] [@files...] [messages...]
+
+${chalk.bold("Commands:")}
+  ${APP_NAME} auth <command>            Configure or inspect inference-provider authentication
+  ${APP_NAME} mcp <command>             Manage approved MCP forensic-tool servers
+  ${APP_NAME} <command> --help          Show help for auth or mcp
+
+${chalk.bold("Options:")}
+  --provider <name>              Provider to search for --model (requires --model)
+  --model <pattern>              Model pattern or ID
+  --api-key <key>                Runtime API key override; not persisted
+  --system-prompt <text>         Replace the forensic system prompt
+  --append-system-prompt <text>  Append instructions or file contents to the system prompt
+  --mode <mode>                  Output mode: text, json, or rpc
+  --print, -p                    Process the prompt and exit
+  --continue, -c                 Continue the most recent session for this directory
+  --resume, -r                   Select a saved session
+  --session <path|id>            Open a session by path or ID
+  --session-id <id>              Open or create a session with this ID
+  --fork <path|id>               Fork a session into the current directory
+  --session-dir <dir>            Session storage directory (overrides ${ENV_SESSION_DIR})
+  --agent-dir <dir>              Aïdi settings and credential directory (overrides ${ENV_AGENT_DIR})
+  --no-session                   Use an ephemeral session
+  --name, -n <name>              Set the session display name
+  --models <patterns>            Comma-separated models available for cycling
+  --no-tools, -nt                Disable all tools
+  --no-builtin-tools, -nbt       Disable built-in tools but retain approved custom tools
+  --tools, -t <tools>            Comma-separated tool allowlist
+  --exclude-tools, -xt <tools>   Comma-separated tool denylist
+  --thinking <level>             off, minimal, low, medium, high, xhigh, or max
+  --extension, -e <path>         Load an explicit trusted extension
+  --no-extensions, -ne           Disable extension discovery
+  --no-mcp                       Disable MCP servers
+  --skill <path>                 Load an explicit skill
+  --no-skills, -ns               Disable skill discovery
+  --prompt-template <path>       Load an explicit prompt template
+  --no-prompt-templates, -np     Disable prompt-template discovery
+  --theme <path>                 Load a theme
+  --use-theme <name[/name]>      Select the initial theme
+  --no-themes                    Disable theme discovery
+  --no-context-files, -nc        Disable project context files
+  --export <file> [output]       Export a session as HTML or JSONL
+  --list-models [search]         List available configured models
+  --verbose                      Show startup diagnostics
+  --tui-mode <mode>              fullscreen or regular
+  --approve, -a                  Trust project-local Aïdi resources for this run
+  --no-approve, -na              Ignore project-local Aïdi resources for this run
+  --offline                      Disable startup network operations (same as AIDI_OFFLINE=1)
+  --                             End option parsing
+  --help, -h                     Show this help
+  --version, -v                  Show the Aïdi version
+
+Extensions can register additional flags.${extensionFlagsText}
+
+${chalk.bold("Examples:")}
+  ${APP_NAME}
+  ${APP_NAME} --tools read,grep,find,ls
+  ${APP_NAME} --system-prompt "Perform a read-only forensic triage"
+  ${APP_NAME} --provider <provider> --model <model>
+  ${APP_NAME} --export ~/${CONFIG_DIR_NAME}/agent/sessions/<session>.jsonl report.html
+
+${chalk.bold("Environment Variables:")}
+  ${ENV_AGENT_DIR.padEnd(32)} - Config directory (default: ~/${CONFIG_DIR_NAME}/agent)
+  ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory
+  AIDI_OFFLINE                       - Disable startup network operations
+  Provider credentials are configured separately for the selected inference profile.
+
+${chalk.bold("Built-in Tool Names:")}
+  read   - Read file contents
+  bash   - Execute a shell command
+  edit   - Edit files with exact replacement
+  write  - Create or overwrite files
+  grep   - Search file contents
+  find   - Find files by glob pattern
+  ls     - List directory contents
+`);
+}

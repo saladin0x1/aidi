@@ -1,0 +1,16 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"paths": {
+			"@aidi/forensic-agent": ["./src/index.ts"],
+			"@aidi/forensic-agent/hooks": ["./src/core/hooks/index.ts"],
+			"@aidi/tui": ["../tui/src/index.ts"],
+			"@aidi/ai": ["../ai/src/index.ts"],
+			"typebox": ["../../node_modules/typebox"]
+		},
+		"skipLibCheck": true
+	},
+	"include": ["examples/**/*.ts"],
+	"exclude": ["node_modules", "dist"]
+}
