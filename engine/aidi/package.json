@@ -1,0 +1,29 @@
+{
+	"name": "aidi-engine",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "macOS-focused digital-forensics agent harness",
+	"workspaces": [
+		"packages/*"
+	],
+	"scripts": {
+		"clean": "npm run clean --workspaces --if-present",
+		"build": "cd packages/telemetry && npm run build && cd ../schema && npm run build && cd ../tui && npm run build && cd ../codemode && npm run build && cd ../mcp && npm run build && cd ../ai && npm run build:offline && cd ../agent-core && npm run build && cd ../forensic-agent && npm run build",
+		"check": "node scripts/biome-check.mjs --write && tsc --noEmit",
+		"test": "npm run test --workspaces --if-present"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.3.5",
+		"@biomejs/wasm-nodejs": "2.3.5",
+		"@types/node": "22.19.19",
+		"esbuild": "0.28.2",
+		"typescript": "7.0.2"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"overrides": {
+		"protobufjs": "7.6.6"
+	}
+}

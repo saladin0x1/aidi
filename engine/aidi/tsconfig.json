@@ -1,0 +1,45 @@
+{
+	"extends": "./tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"paths": {
+			"@aidi/telemetry": ["./packages/telemetry/src/index.ts"],
+			"@aidi/telemetry/testing": ["./packages/telemetry/src/testing/index.ts"],
+			"@aidi/telemetry/render": ["./packages/telemetry/src/render.ts"],
+			"@aidi/codemode": ["./packages/codemode/src/index.ts"],
+			"@aidi/codemode/declarations": ["./packages/codemode/src/declarations.ts"],
+			"@aidi/codemode/discovery": ["./packages/codemode/src/discovery.ts"],
+			"@aidi/codemode/portable": ["./packages/codemode/src/portable.ts"],
+			"@aidi/codemode/source": ["./packages/codemode/src/source.ts"],
+			"@aidi/codemode/worker": ["./packages/codemode/src/runtime/worker.ts"],
+			"@aidi/schema": ["./packages/schema/src/index.ts"],
+			"@aidi/schema/formats": ["./packages/schema/src/formats/index.ts"],
+			"@aidi/mcp": ["./packages/mcp/src/index.ts"],
+			"@aidi/mcp/config-schema": ["./packages/mcp/src/config-schema.ts"],
+			"@aidi/mcp/oauth": ["./packages/mcp/src/oauth/index.ts"],
+			"@aidi/mcp/testing": ["./packages/mcp/src/testing/index.ts"],
+			"@aidi/ai": ["./packages/ai/src/index.ts"],
+			"@aidi/ai/oauth": ["./packages/ai/src/oauth.ts"],
+			"@aidi/ai/*": ["./packages/ai/src/*.ts", "./packages/ai/src/providers/*.ts"],
+			"@aidi/ai/dist/*": ["./packages/ai/src/*"],
+			"@aidi/agent-core": ["./packages/agent-core/src/index.ts"],
+			"@aidi/forensic-agent": ["./packages/forensic-agent/src/index.ts"],
+			"@aidi/forensic-agent/*": ["./packages/forensic-agent/src/*"],
+			"@aidi/tui": ["./packages/tui/src/index.ts"],
+			"@aidi/tui/*": ["./packages/tui/src/*"],
+			"typebox": ["./node_modules/typebox"]
+		}
+	},
+	"include": [
+		"packages/*/src/**/*",
+		"packages/*/test/**/*",
+		"packages/ai/catalog/**/*"
+	],
+	"exclude": [
+		"**/dist/**",
+		"packages/forensic-agent/test/suite/regressions/8261-subagent-project-trust.test.ts",
+		"packages/forensic-agent/test/subagent-extension.test.ts"
+	]
+}
