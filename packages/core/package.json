@@ -1,0 +1,21 @@
+{
+	"name": "@aidi/core",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Framework-independent forensic domain types, case store, and correlation queries",
+	"type": "module",
+	"license": "MIT",
+	"author": "Aïdi Forensics Project",
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"scripts": {
+		"check": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"@types/node": "22.19.19",
+		"typescript": "7.0.2",
+		"vitest": "4.1.12"
+	}
+}
