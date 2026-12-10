@@ -84,14 +84,18 @@ The root forensic packages point inward toward `core`. The integration and CLI l
 
 ## Security model
 
-Aïdi assumes that all evidence and tool output may be malicious. The Pi-derived engine is not a sandbox, so strong isolation must come from a container, VM, restricted user, or a dedicated execution service.
+Aïdi assumes that all evidence and tool output may be malicious. The Pi-derived engine and its in-process extensions are not a sandbox. Dynamic sample execution belongs only in an approved disposable QEMU guest; other high-risk operations require an explicitly documented containment boundary.
 
-Policy is enforced in at least two places:
+Permission intent and execution authority are separate control planes:
 
-1. the engine boundary, before an agent-requested action is accepted;
-2. the tool adapter or execution boundary, where the action is actually performed.
+1. `packages/core` evaluates typed requests as allow, ask, or deny;
+2. `packages/pi-extension` intercepts agent tool calls, renders human questions, and records redacted decision metadata;
+3. the tool adapter or execution boundary resolves canonical paths, enforces evidence and workspace rules, constructs argv, limits resources, and gates egress;
+4. the selected containment boundary restricts the resulting process and operating-system capabilities.
 
-A UI confirmation is useful for intent but is not sufficient enforcement.
+A UI confirmation records intent but cannot bypass adapter checks or make host sample execution safe. Model output may advise, but it cannot grant permission or satisfy a human-only checkpoint. Stronger denials are monotonic: a remembered approval, hook, classifier, stale process, or later inspection must not revive a denied action.
+
+Shell command-text matching is a bypassable defense-in-depth guard, not a hard security floor. See [ADR 0003](decisions/0003-permission-intent-and-containment.md).
 
 ## Initial implementation order
 
