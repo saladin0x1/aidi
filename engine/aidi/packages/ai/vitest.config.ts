@@ -12,8 +12,8 @@ export default defineConfig({
 		silent: "passed-only",
 	},
 	resolve: {
-		alias: [{ find: /^@earendil-works\/pi-telemetry$/, replacement: telemetrySrcIndex }],
-		// Workspace packages without a build (pi-schema) resolve to their source.
+		alias: [{ find: /^@aidi\/telemetry$/, replacement: telemetrySrcIndex }],
+		// Workspace packages that expose a "source" export condition (@aidi/schema) resolve to their source.
 		conditions: ["source"],
 	},
 	ssr: { resolve: { conditions: ["source"] } },
