@@ -45,6 +45,32 @@ function choosesTools(args: readonly string[]): boolean {
 	return args.some((arg) => arg === "--tools" || arg === "-t" || arg === "--no-tools" || arg === "-nt");
 }
 
+/**
+ * The engine applies a `--tools` value made only of `+name` / `-name` entries
+ * to its own default list (read, bash, edit, write), so `--tools +xonsh`
+ * would quietly hand out bash, edit, and write. Such a value is resolved here
+ * against Aïdi's read-only default and passed on as an explicit list. Mixed
+ * values and modifier patterns are passed through for the engine to reject.
+ */
+function resolveToolsValue(value: string): string {
+	const entries = value
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter((entry) => entry.length > 0);
+	const isModifier = (entry: string) => entry.startsWith("+") || entry.startsWith("-");
+	if (entries.length === 0 || !entries.every(isModifier) || entries.some((entry) => entry.includes("*"))) {
+		return value;
+	}
+	const tools = DEFAULT_TOOLS.split(",");
+	for (const entry of entries) {
+		const name = entry.slice(1);
+		const index = tools.indexOf(name);
+		if (entry.startsWith("+") && name.length > 0 && index === -1) tools.push(name);
+		else if (entry.startsWith("-") && index !== -1) tools.splice(index, 1);
+	}
+	return tools.join(",");
+}
+
 /** The argument vector handed to the engine CLI for a user's `aidi …` call. */
 export function engineArgs(args: readonly string[], options: EngineLaunchOptions): string[] {
 	if (isSessionlessSubcommand(args)) return [...args];
@@ -57,5 +83,8 @@ export function engineArgs(args: readonly string[], options: EngineLaunchOptions
 		options.permissionGatePath,
 	];
 	if (!choosesTools(args)) hardened.push("--tools", DEFAULT_TOOLS);
-	return [...hardened, ...args];
+	const user = args.map((arg, i) =>
+		i > 0 && (args[i - 1] === "--tools" || args[i - 1] === "-t") ? resolveToolsValue(arg) : arg,
+	);
+	return [...hardened, ...user];
 }

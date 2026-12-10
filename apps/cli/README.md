@@ -22,12 +22,12 @@ Aïdi does its forensic work by controlling disposable guests, so the agent on t
 | Flag | Why |
 | --- | --- |
 | `--extension <repo>/packages/pi-extension/src/permission-gate.ts` | The permission gate always loads. If it is missing, `aidi` refuses to start; if it fails to load, the engine exits. |
-| `--tools read,grep,find,ls` | Read-only built-ins. Passing your own `--tools` (or `--no-tools`) replaces this list; the gate still applies. |
+| `--tools read,grep,find,ls` | Read-only built-ins. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools +xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
 | `--no-context-files` | The inherited engine would inject `AGENTS.md` / `CLAUDE.md` from the launch folder and every ancestor as trusted instructions, and that folder may be hostile evidence. |
 | `--no-extensions`, `--no-mcp` | Only what the composition root names is loaded. Your own `-e <path>` still loads alongside the gate. |
 | `--offline` | No catalog refresh, update check, package update, or helper-binary download at startup. Model calls are unaffected. |
 
-To give the agent a sandboxed shell, opt in to the xonsh tool: `aidi --tools read,grep,find,ls,xonsh`, started inside a case folder. It needs xonsh installed (or `AIDI_XONSH_PYTHON`), asks before Python, redirects, `$(...)` and interpreters, and runs with no network and writes only to the case's `working/` folder (ADR 0004).
+To give the agent a sandboxed shell, opt in to the xonsh tool: `aidi --tools +xonsh` (the same as `--tools read,grep,find,ls,xonsh`), started inside a case folder. It needs xonsh installed (or `AIDI_XONSH_PYTHON`), asks before Python, redirects, `$(...)` and interpreters, and runs with no network and writes only to the case's `working/` folder (ADR 0004).
 
 The sessionless subcommands `auth login`, `auth logout`, and `mcp` pass through unchanged. The gate is an intent-policy prompt, not a sandbox (ADR 0003).
 

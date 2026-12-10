@@ -40,6 +40,30 @@ describe("engineArgs: hardened harness composition", () => {
 		expect(launch(["-nt"])).toEqual([...HARDENED, "-nt"]);
 	});
 
+	test("+name / -name tool entries adjust Aïdi's read-only default, not the engine's", () => {
+		// Unresolved, the engine would apply `+xonsh` to read,bash,edit,write.
+		expect(launch(["--tools", "+xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh"]);
+		expect(launch(["-t", "+xonsh,-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh"]);
+		expect(launch(["--tools", "+read"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
+		expect(launch(["--tools", "-read,-grep,-find,-ls"])).toEqual([...HARDENED, "--tools", ""]);
+		expect(launch(["--tools", "+xonsh", "--tools", "-ls"])).toEqual([
+			...HARDENED,
+			"--tools",
+			"read,grep,find,ls,xonsh",
+			"--tools",
+			"read,grep,find",
+		]);
+	});
+
+	test("mixed or pattern tool values are left for the engine to reject", () => {
+		expect(launch(["--tools", "read,+bash"])).toEqual([...HARDENED, "--tools", "read,+bash"]);
+		expect(launch(["--tools", "+*"])).toEqual([...HARDENED, "--tools", "+*"]);
+	});
+
+	test("only the value of a tools flag is rewritten", () => {
+		expect(launch(["+xonsh"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS, "+xonsh"]);
+	});
+
 	test("a user extension loads alongside the gate, not instead of it", () => {
 		expect(launch(["-e", "./mine.ts"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS, "-e", "./mine.ts"]);
 	});
