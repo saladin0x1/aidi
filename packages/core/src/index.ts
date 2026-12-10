@@ -61,6 +61,23 @@ export type {
 export { createCase } from "./case.ts";
 export type { CaseSnapshot } from "./snapshot.ts";
 export { restoreCaseStore, SNAPSHOT_SCHEMA_VERSION, snapshotCaseStore } from "./snapshot.ts";
+export type {
+	PermissionDecision,
+	PermissionEffect,
+	PermissionPolicy,
+	PermissionRequest,
+	PermissionRule,
+} from "./policy.ts";
+export {
+	addRule,
+	EMPTY_POLICY,
+	evaluatePermission,
+	matchesRule,
+	parsePolicy,
+	POLICY_SCHEMA_VERSION,
+	serializePolicy,
+	validatePolicy,
+} from "./policy.ts";
 export type { CaseStore, CaseStoreOptions } from "./store.ts";
 export { InMemoryCaseStore } from "./store.ts";
 export type {
