@@ -1,4 +1,4 @@
-import { type ClientIdentity, PI_ATTRIBUTION } from "@aidi/ai";
+import { AIDI_ATTRIBUTION, type ClientIdentity } from "@aidi/ai";
 import {
 	type AssistantMessage,
 	createAssistantMessageEventStream,
@@ -1221,9 +1221,9 @@ describe("Agent", () => {
 		await agent.prompt("and again");
 
 		expect(received).toEqual([
-			{ attribution: PI_ATTRIBUTION },
+			{ attribution: AIDI_ATTRIBUTION },
 			{ attribution: acme, userAgent: "short" },
-			{ attribution: PI_ATTRIBUTION, userAgent: "short" },
+			{ attribution: AIDI_ATTRIBUTION, userAgent: "short" },
 		]);
 	});
 });

@@ -1,11 +1,11 @@
 import type { Models, MutableModels } from "../models.ts";
-import { PI_AI_VERSION } from "./version.ts";
+import { AIDI_AI_VERSION } from "./version.ts";
 
 /**
  * The `User-Agent` sent to providers:
- * - `"detailed"`: `pi/<version> (<platform>; <runtime>/<runtime version>; <arch>)`, or `pi/<version> (browser)`
+ * - `"detailed"`: `aidi/<version> (<platform>; <runtime>/<runtime version>; <arch>)`, or `aidi/<version> (browser)`
  *   outside Node.js and Bun.
- * - `"short"`: `pi`.
+ * - `"short"`: `aidi`.
  * - `{ custom }`: the given value.
  */
 export type UserAgentMode = "short" | "detailed" | { custom: string };
@@ -20,19 +20,24 @@ export interface ClientAttribution {
 	categories?: string[];
 }
 
-/** pi's attribution, used by pi-agent-core, pi-durable, and the coding agent. */
-export const PI_ATTRIBUTION: ClientAttribution = { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] };
+/** Aïdi's attribution, used by aidi-agent-core and the forensic agent. */
+export const AIDI_ATTRIBUTION: ClientAttribution = {
+	name: "Aïdi",
+	url: "https://github.com/saladin0x1/aidi",
+	categories: ["cli-agent"],
+};
 
 /**
- * How pi-ai identifies the calling app to providers. Every field is optional; absent fields use pi-ai's defaults:
- * a detailed `User-Agent` with pi-ai's version and no attribution headers. Plain JSON, so it can be persisted.
+ * How aidi-ai identifies the calling app to providers. Every field is optional; absent fields use aidi-ai's
+ * defaults: a detailed `User-Agent` with aidi-ai's version and no attribution headers. Plain JSON, so it can be
+ * persisted.
  */
 export interface ClientIdentity {
 	/** Default: `"detailed"`. */
 	userAgent?: UserAgentMode;
 	/** Provider attribution headers. Absent or `null`: none; `null` also turns off attribution set by a merged identity. */
 	attribution?: ClientAttribution | null;
-	/** Version in the detailed `User-Agent`. Default: the pi-ai version. */
+	/** Version in the detailed `User-Agent`. Default: the aidi-ai version. */
 	version?: string;
 }
 
@@ -60,7 +65,7 @@ export function mergeClientIdentity(...sources: (ClientIdentity | undefined)[]):
 
 /** The version in the detailed `User-Agent`. */
 export function getClientVersion(identity?: ClientIdentity): string {
-	return identity?.version ?? PI_AI_VERSION;
+	return identity?.version ?? AIDI_AI_VERSION;
 }
 
 function runtimeDescription(): string | undefined {
@@ -75,8 +80,8 @@ function runtimeDescription(): string | undefined {
 export function formatUserAgent(identity?: ClientIdentity): string {
 	const mode = identity?.userAgent ?? "detailed";
 	if (typeof mode === "object") return mode.custom;
-	if (mode === "short") return "pi";
-	const product = `pi/${getClientVersion(identity)}`;
+	if (mode === "short") return "aidi";
+	const product = `aidi/${getClientVersion(identity)}`;
 	const runtime = runtimeDescription();
 	return runtime ? `${product} (${process.platform}; ${runtime}; ${process.arch})` : `${product} (browser)`;
 }
