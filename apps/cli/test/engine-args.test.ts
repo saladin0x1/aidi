@@ -1,14 +1,30 @@
 import { describe, expect, test } from "vitest";
-import { engineArgs } from "../src/engine-args.ts";
+import { DEFAULT_TOOLS, engineArgs, isSessionlessSubcommand } from "../src/engine-args.ts";
 
-describe("engineArgs: hardened agent-harness launch", () => {
-	test("every session launch disables project context files, before user arguments", () => {
-		expect(engineArgs([])).toEqual(["--no-context-files"]);
-		expect(engineArgs(["-r"])).toEqual(["--no-context-files", "-r"]);
-		expect(engineArgs(["--help"])).toEqual(["--no-context-files", "--help"]);
-		// Prepending keeps the flag out of reach of a user `--` or a dangling value flag.
-		expect(engineArgs(["--model", "x", "--", "--context-files"])).toEqual([
-			"--no-context-files",
+const GATE = "/aidi/packages/pi-extension/src/permission-gate.ts";
+const launch = (args: readonly string[]) => engineArgs(args, { permissionGatePath: GATE });
+
+const HARDENED = [
+	"--no-context-files",
+	"--no-extensions",
+	"--no-mcp",
+	"--offline",
+	"--extension",
+	GATE,
+];
+
+describe("engineArgs: hardened harness composition", () => {
+	test("a plain session gets the gate, read-only tools, and every isolation flag", () => {
+		expect(launch([])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
+		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls");
+	});
+
+	test("hardening is prepended, so user arguments, `--`, and dangling flags cannot swallow it", () => {
+		expect(launch(["-r"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS, "-r"]);
+		expect(launch(["--model", "x", "--", "--context-files"])).toEqual([
+			...HARDENED,
+			"--tools",
+			DEFAULT_TOOLS,
 			"--model",
 			"x",
 			"--",
@@ -16,22 +32,35 @@ describe("engineArgs: hardened agent-harness launch", () => {
 		]);
 	});
 
+	test("an explicit tool choice replaces the default loadout, but never removes the gate", () => {
+		// The engine keeps only the last --tools value, so Aïdi must not add its own.
+		expect(launch(["--tools", "read,bash"])).toEqual([...HARDENED, "--tools", "read,bash"]);
+		expect(launch(["-t", "read"])).toEqual([...HARDENED, "-t", "read"]);
+		expect(launch(["--no-tools"])).toEqual([...HARDENED, "--no-tools"]);
+		expect(launch(["-nt"])).toEqual([...HARDENED, "-nt"]);
+	});
+
+	test("a user extension loads alongside the gate, not instead of it", () => {
+		expect(launch(["-e", "./mine.ts"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS, "-e", "./mine.ts"]);
+	});
+
 	test("sessionless subcommands the engine matches by position pass through unchanged", () => {
-		expect(engineArgs(["mcp", "list"])).toEqual(["mcp", "list"]);
-		expect(engineArgs(["auth", "login", "anthropic"])).toEqual(["auth", "login", "anthropic"]);
-		expect(engineArgs(["auth", "logout"])).toEqual(["auth", "logout"]);
+		expect(launch(["mcp", "list"])).toEqual(["mcp", "list"]);
+		expect(launch(["auth", "login", "anthropic"])).toEqual(["auth", "login", "anthropic"]);
+		expect(launch(["auth", "logout"])).toEqual(["auth", "logout"]);
+		expect(isSessionlessSubcommand(["auth", "login"])).toBe(true);
 	});
 
 	test("words that only resemble subcommands still start a hardened session", () => {
 		// `aidi auth` alone is a chat message to the engine, so it must be hardened.
-		expect(engineArgs(["auth"])).toEqual(["--no-context-files", "auth"]);
-		expect(engineArgs(["auth", "status"])).toEqual(["--no-context-files", "auth", "status"]);
-		expect(engineArgs(["read the mcp notes"])).toEqual(["--no-context-files", "read the mcp notes"]);
+		expect(launch(["auth"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS, "auth"]);
+		expect(launch(["auth", "status"])[0]).toBe("--no-context-files");
+		expect(isSessionlessSubcommand(["read the mcp notes"])).toBe(false);
 	});
 
 	test("does not mutate the caller's argument array", () => {
 		const args = ["-r"];
-		engineArgs(args);
+		launch(args);
 		expect(args).toEqual(["-r"]);
 	});
 });

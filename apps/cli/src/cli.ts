@@ -22,28 +22,38 @@ import { runStatus } from "./commands/status.ts";
 import { parseConfidence, runFindingAdd, runFindingReview } from "./commands/finding.ts";
 import { runReport } from "./commands/report.ts";
 import { CliError } from "./cli-error.ts";
-import { engineArgs } from "./engine-args.ts";
+import { DEFAULT_TOOLS, engineArgs, isSessionlessSubcommand } from "./engine-args.ts";
 import { resolveCaseDir } from "./layout.ts";
 import { CLI_VERSION } from "./version.ts";
 
 /** Path of the engine CLI bundle, resolved from this package's build output. */
 const ENGINE_CLI = "../../../engine/aidi/packages/forensic-agent/dist/bundle/cli.js";
 
-function engineCliPath(): string {
+/** Permission-gate extension source; the engine loads extensions as TypeScript. */
+const PERMISSION_GATE = "../../../packages/pi-extension/src/permission-gate.ts";
+
+function fromBuildOutput(relative: string): string {
 	const here = dirname(fileURLToPath(import.meta.url));
-	return resolve(here, ENGINE_CLI);
+	return resolve(here, relative);
 }
 
 /**
- * Passes arguments through to the agent harness, with Aïdi's hardened flags
- * applied (see engine-args.ts), and mirrors its exit code.
+ * Starts the agent harness with Aïdi's hardened composition (see
+ * engine-args.ts) and mirrors its exit code. Fails closed: an agent session
+ * never starts without the permission gate.
  */
 function delegateToEngine(args: readonly string[]): void {
-	const engine = engineCliPath();
+	const engine = fromBuildOutput(ENGINE_CLI);
 	if (!existsSync(engine)) {
 		throw new CliError(`agent harness not built: ${engine}`);
 	}
-	const result = spawnSync(process.execPath, [engine, ...engineArgs(args)], { stdio: "inherit" });
+	const permissionGatePath = fromBuildOutput(PERMISSION_GATE);
+	if (!isSessionlessSubcommand(args) && !existsSync(permissionGatePath)) {
+		throw new CliError(`permission gate not found, refusing to start the agent: ${permissionGatePath}`);
+	}
+	const result = spawnSync(process.execPath, [engine, ...engineArgs(args, { permissionGatePath })], {
+		stdio: "inherit",
+	});
 	if (result.error) {
 		throw new CliError(`failed to start the agent harness: ${result.error.message}`);
 	}
@@ -121,8 +131,10 @@ fail closed if it is not a case.
 
 Everything else you type after 'aidi' goes to the agent harness
 ('aidi', 'aidi --help', 'aidi -r', ...), like pi: sessions belong to folders
-and /resume lists this folder's sessions. Project context files (AGENTS.md,
-CLAUDE.md) are never loaded, because the launch folder may hold evidence.`;
+and /resume lists this folder's sessions. Every session starts hardened:
+permission gate loaded, read-only tools (${DEFAULT_TOOLS}) unless you pass
+--tools, offline startup, and no project context files, extension discovery,
+or MCP servers.`;
 
 async function runCaseCommand(rest: readonly string[]): Promise<void> {
 	const subcommand = rest[0];
