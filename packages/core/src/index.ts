@@ -78,6 +78,15 @@ export {
 	serializePolicy,
 	validatePolicy,
 } from "./policy.ts";
+export type {
+	ShellAnalysis,
+	ShellArgument,
+	ShellCommand,
+	ShellDecision,
+	ShellFeature,
+	ShellStatement,
+} from "./shell.ts";
+export { evaluateShellAnalysis, parseShellAnalysis } from "./shell.ts";
 export type { CaseStore, CaseStoreOptions } from "./store.ts";
 export { InMemoryCaseStore } from "./store.ts";
 export type {
