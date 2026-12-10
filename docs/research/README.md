@@ -12,6 +12,10 @@ from it.
 - [`positioning-matrix.md`](./positioning-matrix.md) — comparison matrix of those
   systems against Aïdi's planned capabilities, the gap analysis, and the exact
   design elements Aïdi synthesizes from each source.
+- [`macos-vm-isolation.md`](./macos-vm-isolation.md) — VM control and guest
+  isolation on macOS: Virtualization.framework and QEMU by platform, the
+  helper's trust boundary, vsock control, warm pools, memory acquisition,
+  network isolation, signing, and host confinement. Feeds ADRs 0005 to 0008.
 
 ## Method
 
