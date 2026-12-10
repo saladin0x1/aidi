@@ -47,7 +47,6 @@ import {
 	isLocalPath,
 	markPathIgnoredByCloudSync,
 	normalizePath,
-	pathsEqual,
 	resolvePath,
 } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
@@ -436,14 +435,10 @@ function collectFiles(
 	return files;
 }
 
-type SkillDiscoveryMode = "pi" | "agents";
-
-function collectSkillEntries(
-	dir: string,
-	mode: SkillDiscoveryMode,
-	ignoreMatcher?: IgnoreMatcher,
-	rootDir?: string,
-): string[] {
+// Aïdi isolation (2026-12): the "agents" discovery mode (standalone .md
+// files in non-root .agents/skills dirs) went with the .agents/skills
+// discovery itself; only the "pi" mode remains, so the mode parameter is gone.
+function collectSkillEntries(dir: string, ignoreMatcher?: IgnoreMatcher, rootDir?: string): string[] {
 	const entries: string[] = [];
 	if (!existsSync(dir)) return entries;
 
@@ -495,11 +490,7 @@ function collectSkillEntries(
 			}
 
 			const relPath = toPosixPath(relative(root, fullPath));
-			const shouldIncludeMarkdownFile =
-				isFile &&
-				entry.name.endsWith(".md") &&
-				!ig.ignores(relPath) &&
-				((mode === "pi" && dir === root) || (mode === "agents" && dir !== root));
+			const shouldIncludeMarkdownFile = isFile && entry.name.endsWith(".md") && !ig.ignores(relPath) && dir === root;
 			if (shouldIncludeMarkdownFile) {
 				entries.push(fullPath);
 				continue;
@@ -508,7 +499,7 @@ function collectSkillEntries(
 			if (!isDir) continue;
 			if (ig.ignores(`${relPath}/`)) continue;
 
-			entries.push(...collectSkillEntries(fullPath, mode, ig, root));
+			entries.push(...collectSkillEntries(fullPath, ig, root));
 		}
 	} catch {
 		// Ignore errors
@@ -517,44 +508,20 @@ function collectSkillEntries(
 	return entries;
 }
 
-function collectAutoSkillEntries(dir: string, mode: SkillDiscoveryMode): string[] {
-	return collectSkillEntries(dir, mode);
+function collectAutoSkillEntries(dir: string): string[] {
+	return collectSkillEntries(dir);
 }
 
-function findGitRepoRoot(startDir: string): string | null {
-	let dir = resolve(startDir);
-	while (true) {
-		if (existsSync(join(dir, ".git"))) {
-			return dir;
-		}
-		const parent = dirname(dir);
-		if (parent === dir) {
-			return null;
-		}
-		dir = parent;
-	}
-}
-
-function collectAncestorAgentsSkillDirs(startDir: string): string[] {
-	const skillDirs: string[] = [];
-	const resolvedStartDir = resolve(startDir);
-	const gitRepoRoot = findGitRepoRoot(resolvedStartDir);
-
-	let dir = resolvedStartDir;
-	while (true) {
-		skillDirs.push(join(dir, ".agents", "skills"));
-		if (gitRepoRoot && dir === gitRepoRoot) {
-			break;
-		}
-		const parent = dirname(dir);
-		if (parent === dir) {
-			break;
-		}
-		dir = parent;
-	}
-
-	return skillDirs;
-}
+/*
+ * Aïdi isolation (2026-12): the shared Agent Skills convention directories
+ * (~/.agents/skills and project .agents/skills in cwd ancestors) are NOT
+ * discovered here. They are shared with other agent products on this machine
+ * (including the Pi installation Aïdi must stay isolated from), so loading
+ * them silently inherited foreign skills — observed live when Pi-era skills
+ * appeared in Aïdi's startup banner. Aïdi loads skills only from its own
+ * surfaces: the Aïdi agent dir, trusted project .aidi/skills, and packages.
+ * Upstream Pi keeps this discovery; do not restore it when porting upstream.
+ */
 
 function collectAutoPromptEntries(dir: string): string[] {
 	const entries: string[] = [];
@@ -720,7 +687,7 @@ function collectAutoExtensionEntries(dir: string): string[] {
  */
 function collectResourceFiles(dir: string, resourceType: ResourceType): string[] {
 	if (resourceType === "skills") {
-		return collectSkillEntries(dir, "pi");
+		return collectSkillEntries(dir);
 	}
 	if (resourceType === "extensions") {
 		return collectAutoExtensionEntries(dir);
@@ -2700,12 +2667,7 @@ export class DefaultPackageManager implements PackageManager {
 			prompts: join(projectBaseDir, "prompts"),
 			themes: join(projectBaseDir, "themes"),
 		};
-		const userAgentsSkillsDir = join(getHomeDir(), ".agents", "skills");
 		const projectTrusted = this.settingsManager.isProjectTrusted();
-		const projectAgentsSkillDirs = projectTrusted
-			? collectAncestorAgentsSkillDirs(this.cwd).filter((dir) => !pathsEqual(dir, userAgentsSkillsDir))
-			: [];
-
 		const addResources = (
 			resourceType: ResourceType,
 			paths: string[],
@@ -2733,28 +2695,18 @@ export class DefaultPackageManager implements PackageManager {
 			// Project skills from .pi/
 			addResources(
 				"skills",
-				collectAutoSkillEntries(projectDirs.skills, "pi"),
+				collectAutoSkillEntries(projectDirs.skills),
 				projectMetadata,
 				projectOverrides.skills,
 				projectBaseDir,
 			);
 		}
 
-		// Project skills from .agents/ (each with its own baseDir)
-		for (const agentsSkillsDir of projectAgentsSkillDirs) {
-			const agentsBaseDir = dirname(agentsSkillsDir); // the .agents directory
-			const agentsMetadata: PathMetadata = {
-				...projectMetadata,
-				baseDir: agentsBaseDir,
-			};
-			addResources(
-				"skills",
-				collectAutoSkillEntries(agentsSkillsDir, "agents"),
-				agentsMetadata,
-				projectOverrides.skills,
-				agentsBaseDir,
-			);
-		}
+		// Aïdi isolation (2026-12): project .agents/skills discovery removed.
+		// Upstream Pi loads the shared Agent Skills convention (.agents/skills in
+		// cwd ancestors); Aïdi does not — those dirs are shared with other agent
+		// products on this machine, and Aïdi must not inherit their skills.
+		// Skills load only from trusted .aidi/skills, the Aïdi agent dir, packages.
 
 		if (projectTrusted) {
 			addResources(
@@ -2785,25 +2737,16 @@ export class DefaultPackageManager implements PackageManager {
 		// User skills from ~/.pi/agent/
 		addResources(
 			"skills",
-			collectAutoSkillEntries(userDirs.skills, "pi"),
+			collectAutoSkillEntries(userDirs.skills),
 			userMetadata,
 			userOverrides.skills,
 			globalBaseDir,
 		);
 
-		// User skills from ~/.agents/ (with its own baseDir)
-		const userAgentsBaseDir = dirname(userAgentsSkillsDir);
-		const userAgentsMetadata: PathMetadata = {
-			...userMetadata,
-			baseDir: userAgentsBaseDir,
-		};
-		addResources(
-			"skills",
-			collectAutoSkillEntries(userAgentsSkillsDir, "agents"),
-			userAgentsMetadata,
-			userOverrides.skills,
-			userAgentsBaseDir,
-		);
+		// Aïdi isolation (2026-12): user ~/.agents/skills discovery removed — it
+		// silently inherited skills installed for other agent products (this was
+		// observed live: Pi-era skills like social-content loaded into Aïdi).
+		// Upstream Pi keeps this block; do not restore it when porting upstream.
 
 		addResources(
 			"prompts",

@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { CONFIG_DIR_NAME } from "../src/config.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../src/core/trust-manager.ts";
 
 describe("ProjectTrustStore", () => {
@@ -36,26 +37,28 @@ describe("ProjectTrustStore", () => {
 		expect(store.get(childDir)).toBe(true);
 	});
 
-	it("detects trust-requiring project resources", () => {
+	it("detects trust-requiring project resources, and ignores .agents/skills (Aïdi isolation)", () => {
 		const originalHome = process.env.HOME;
 		process.env.HOME = tempDir;
 		try {
-			mkdirSync(join(tempDir, ".pi", "agent"), { recursive: true });
+			mkdirSync(join(tempDir, CONFIG_DIR_NAME, "agent"), { recursive: true });
 			mkdirSync(join(tempDir, ".agents", "skills"), { recursive: true });
+			// A .agents/skills directory anywhere is not trust-requiring: Aïdi
+			// never loads from it (see package-manager.ts isolation note).
 			expect(hasTrustRequiringProjectResources(tempDir)).toBe(false);
 			expect(hasTrustRequiringProjectResources(cwd)).toBe(false);
 
-			writeFileSync(join(tempDir, ".pi", "settings.json"), "{}");
+			writeFileSync(join(tempDir, CONFIG_DIR_NAME, "settings.json"), "{}");
 			expect(hasTrustRequiringProjectResources(tempDir)).toBe(true);
-			rmSync(join(tempDir, ".pi", "settings.json"), { force: true });
+			rmSync(join(tempDir, CONFIG_DIR_NAME, "settings.json"), { force: true });
 
-			mkdirSync(join(cwd, ".pi"), { recursive: true });
-			writeFileSync(join(cwd, ".pi", "settings.json"), "{}");
+			mkdirSync(join(cwd, CONFIG_DIR_NAME), { recursive: true });
+			writeFileSync(join(cwd, CONFIG_DIR_NAME, "settings.json"), "{}");
 			expect(hasTrustRequiringProjectResources(cwd)).toBe(true);
 
-			rmSync(join(cwd, ".pi"), { recursive: true, force: true });
+			rmSync(join(cwd, CONFIG_DIR_NAME), { recursive: true, force: true });
 			mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
-			expect(hasTrustRequiringProjectResources(cwd)).toBe(true);
+			expect(hasTrustRequiringProjectResources(cwd)).toBe(false);
 		} finally {
 			if (originalHome === undefined) {
 				delete process.env.HOME;
@@ -65,8 +68,9 @@ describe("ProjectTrustStore", () => {
 		}
 	});
 
-	// Regression test for https://github.com/earendil-works/pi/issues/10488
-	it("ignores the user .agents/skills dir when HOME differs only by case on Windows", () => {
+	// Aïdi isolation: the .agents/skills trust walk is gone with its discovery;
+	// this pins that HOME-relative .agents/skills never triggers trust either.
+	it("ignores the user .agents/skills dir under HOME", () => {
 		const originalHome = process.env.HOME;
 		const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
 		const mixedCaseHome = join(tempDir, "Home");
