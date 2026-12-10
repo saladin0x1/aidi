@@ -12,7 +12,7 @@ This is the intended design; [Current status](#current-status) lists what exists
 
 - **The host is the controller.** macOS runs the agent, the case store, and the audit log. It is trusted, and it is not analyzed.
 - **Guests are the lab.** Each investigation runs in a disposable QEMU guest created from a clean base image and discarded afterwards. Everything inside a guest is treated as hostile.
-- **The agent drives the guest, not the Mac.** The model works through narrow VM-control tools: start, snapshot and revert, run a command in the guest, collect a file, capture memory or network traffic. It is not given a shell on the host.
+- **The agent drives the guest, not the Mac.** The model works through narrow VM-control tools: start, snapshot and revert, run a command in the guest, collect a file, capture memory or network traffic. It is not given a general shell on the host; the one exception is an opt-in xonsh tool confined by a macOS sandbox to the case folder, with no network (ADR 0004).
 - **Everything leaving a guest becomes evidence.** Collected files and captures are hashed on arrival, stored in the case workspace, and linked to the tool run that produced them. The host may parse them read-only; it never executes them.
 
 ## Project direction
@@ -28,7 +28,7 @@ Aïdi is being built to support:
 
 ## Current status
 
-- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), and a prototype permission gate loaded explicitly with `-e`.
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools, and an opt-in sandboxed xonsh tool (ADR 0004).
 - **Not yet implemented:** VM orchestration and the guest-control tools, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Architecture

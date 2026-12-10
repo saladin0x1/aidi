@@ -27,6 +27,8 @@ Aïdi does its forensic work by controlling disposable guests, so the agent on t
 | `--no-extensions`, `--no-mcp` | Only what the composition root names is loaded. Your own `-e <path>` still loads alongside the gate. |
 | `--offline` | No catalog refresh, update check, package update, or helper-binary download at startup. Model calls are unaffected. |
 
+To give the agent a sandboxed shell, opt in to the xonsh tool: `aidi --tools read,grep,find,ls,xonsh`, started inside a case folder. It needs xonsh installed (or `AIDI_XONSH_PYTHON`), asks before Python, redirects, `$(...)` and interpreters, and runs with no network and writes only to the case's `working/` folder (ADR 0004).
+
 The sessionless subcommands `auth login`, `auth logout`, and `mcp` pass through unchanged. The gate is an intent-policy prompt, not a sandbox (ADR 0003).
 
 Folder scoping mirrors pi sessions: every case command uses the current directory unless `--case <dir>` is given, and fails closed when the folder has no `case.json`.
@@ -42,4 +44,4 @@ Ingest never modifies the source file: it streams it once for hashing and record
 
 ## Build
 
-The root npm workspace builds core then CLI: `npm run build`. The launcher resolves the engine bundle relative to this package, so build `engine/aidi` too (`npm run build` there) before using non-case commands.
+The root npm workspace builds core, tool-adapters, pi-extension (type check only), then the CLI: `npm run build`. The launcher resolves the engine bundle relative to this package, so build `engine/aidi` too (`npm run build` there) before using non-case commands.

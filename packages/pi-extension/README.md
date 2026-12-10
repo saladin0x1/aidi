@@ -18,3 +18,14 @@ canonical paths, immutable evidence, argument arrays, network egress, and
 sample-execution containment. Invalid policy fails back to conservative
 prompting, cancellation denies, and audit-write failures are surfaced to the
 user.
+
+## xonsh tool
+
+The gate also registers an opt-in `xonsh` tool (ADR 0004). It is inactive
+unless named, for example `aidi --tools read,grep,find,ls,xonsh`. Each call is
+parsed by the runner before anything runs and decided from that structure:
+plain literal commands can match allow rules; Python, `$(...)`, redirects,
+dynamic arguments, and interpreters always ask; unparseable commands are
+refused. The tool then executes only the exact run the gate approved, inside
+the Seatbelt sandbox from `@aidi/tool-adapters`. Runs are not yet recorded as
+case tool runs.
