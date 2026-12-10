@@ -15,7 +15,8 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@aidi/core": "0.1.0"
+		"@aidi/core": "0.1.0",
+		"@aidi/tool-adapters": "0.1.0"
 	},
 	"devDependencies": {
 		"@types/node": "22.19.19",

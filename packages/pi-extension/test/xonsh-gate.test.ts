@@ -1,0 +1,232 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createCase, InMemoryCaseStore, type ShellAnalysis, snapshotCaseStore } from "@aidi/core";
+import type { PendingXonshRun, XonshExecuteOptions, XonshRunResult } from "@aidi/tool-adapters";
+import permissionGate from "../src/permission-gate.ts";
+import { XonshCalls, type XonshAdapterPort, type xonshToolDefinition } from "../src/xonsh-tool.ts";
+
+type Tool = ReturnType<typeof xonshToolDefinition>;
+type Handler = (
+	event: { toolName: string; toolCallId?: string; input: Record<string, unknown> },
+	ctx: { ui: { select: ReturnType<typeof vi.fn>; input: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> }; cwd: string },
+) => Promise<{ block?: boolean; reason?: string } | void>;
+
+const dirs: string[] = [];
+afterEach(() => {
+	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+	delete process.env.AIDI_CODING_AGENT_DIR;
+});
+
+function scratch(prefix: string): string {
+	const dir = mkdtempSync(join(tmpdir(), prefix));
+	dirs.push(dir);
+	return dir;
+}
+
+function literal(...commands: string[][]): ShellAnalysis {
+	return {
+		ok: true,
+		interpreter: "xonsh",
+		version: "0.25.0",
+		statements: [
+			{
+				kind: "commands",
+				operators: commands.slice(1).map(() => "and" as const),
+				commands: commands.map((argv) => ({ argv: argv.map((value) => ({ kind: "literal" as const, value })) })),
+				features: [],
+			},
+		],
+	};
+}
+
+const PYTHON: ShellAnalysis = {
+	ok: true,
+	interpreter: "xonsh",
+	version: "0.25.0",
+	statements: [{ kind: "python", node: "Import", source: "import os" }],
+};
+
+function fakeRun(analysis: ShellAnalysis, result?: XonshRunResult) {
+	const state = { executed: 0, cancelled: 0, options: undefined as XonshExecuteOptions | undefined };
+	const run: PendingXonshRun = {
+		analysis,
+		execute: async (options) => {
+			state.executed++;
+			state.options = options;
+			return result ?? { status: "exited", exitCode: 0, output: "ran\n", truncated: false };
+		},
+		cancel: () => {
+			state.cancelled++;
+		},
+	};
+	return { run, state };
+}
+
+function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolean } = {}) {
+	const agentDir = scratch("aidi-xgate-agent-");
+	if (options.policy) writeFileSync(join(agentDir, "permissions.json"), options.policy);
+	process.env.AIDI_CODING_AGENT_DIR = agentDir;
+
+	const caseDir = scratch("aidi-xgate-case-");
+	if (options.inCase !== false) {
+		mkdirSync(join(caseDir, "working"));
+		const store = new InMemoryCaseStore(createCase({ name: "xonsh gate test" }));
+		writeFileSync(join(caseDir, "case.json"), JSON.stringify(snapshotCaseStore(store)));
+	}
+
+	const started = { count: 0 };
+	const adapter: XonshAdapterPort = {
+		discover: () => ({ ok: true, installation: { python: "/py", version: "0.25.0", toolRoots: [] } }),
+		prepareSandbox: (dir) => ({ caseDir: dir, workDir: join(dir, "working"), evidenceFiles: [], skippedEvidence: [] }),
+		start: async () => {
+			started.count++;
+			return run;
+		},
+	};
+	let handler: Handler = () => Promise.resolve(undefined);
+	let tool: Tool | undefined;
+	permissionGate(
+		{ on: (_event, registered) => (handler = registered as unknown as Handler), registerTool: (registered) => (tool = registered) },
+		{ xonsh: new XonshCalls(adapter) },
+	);
+	return { handler, tool: tool!, caseDir, agentDir, started };
+}
+
+function ui(select?: string, input?: string) {
+	return { select: vi.fn(async () => select), input: vi.fn(async () => input), notify: vi.fn() };
+}
+
+const call = (command: string, toolCallId = "call-1") => ({ toolName: "xonsh", toolCallId, input: { command } });
+const allowAll = JSON.stringify({ schemaVersion: 1, rules: [{ tool: "xonsh", pattern: "ls *", effect: "allow" }] });
+
+describe("xonsh through the permission gate", () => {
+	test("registers an opt-in tool with a strict schema", () => {
+		const { tool } = setup(fakeRun(literal(["ls"])).run);
+		expect(tool.name).toBe("xonsh");
+		expect(tool.defaultActive).toBe(false);
+		expect(tool.parameters.required).toEqual(["command"]);
+		expect(tool.parameters.additionalProperties).toBe(false);
+		expect(tool.description).toContain("NOT bash");
+		expect(tool.description).toContain("No network access");
+	});
+
+	test("refuses outside a case folder without starting a runner or prompting", async () => {
+		const { handler, caseDir, started } = setup(fakeRun(literal(["ls"])).run, { inCase: false });
+		const prompt = ui();
+		const result = await handler(call("ls"), { ui: prompt, cwd: caseDir });
+		expect(result).toMatchObject({ block: true });
+		expect(result && result.reason).toMatch(/case folder/);
+		expect(started.count).toBe(0);
+		expect(prompt.select).not.toHaveBeenCalled();
+	});
+
+	test("an unparseable command is refused without a prompt and its runner is cancelled", async () => {
+		const { run, state } = fakeRun({ ok: false, error: "does not parse as xonsh: code: x" });
+		const { handler, tool, caseDir } = setup(run);
+		const prompt = ui();
+		expect(await handler(call("ls & rm -rf x"), { ui: prompt, cwd: caseDir })).toEqual({
+			block: true,
+			reason: "refused: does not parse as xonsh: code: x",
+		});
+		expect(prompt.select).not.toHaveBeenCalled();
+		expect(state.cancelled).toBe(1);
+		const result = await tool.execute("call-1", { command: "ls & rm -rf x" }, undefined);
+		expect(result.isError).toBe(true);
+		expect(state.executed).toBe(0);
+	});
+
+	test("an allow rule lets a plain command through, and the tool runs exactly that run", async () => {
+		const { run, state } = fakeRun(literal(["ls"]));
+		const { handler, tool, caseDir } = setup(run, { policy: allowAll });
+		const prompt = ui();
+		expect(await handler(call("ls"), { ui: prompt, cwd: caseDir })).toBeUndefined();
+		expect(prompt.select).not.toHaveBeenCalled();
+		const result = await tool.execute("call-1", { command: "ls" }, undefined);
+		expect(state.executed).toBe(1);
+		expect(result.isError).toBe(false);
+		expect(result.content[0]!.text).toBe("ran\n[exit status 0]");
+	});
+
+	test("Python code asks, shows the parse and the reason, and runs once approved", async () => {
+		const { run, state } = fakeRun(PYTHON);
+		const { handler, tool, caseDir } = setup(run, { policy: allowAll });
+		const prompt = ui("Yes, once");
+		expect(await handler(call("import os"), { ui: prompt, cwd: caseDir })).toBeUndefined();
+		const title = prompt.select.mock.calls[0]![0] as string;
+		expect(title).toContain("python: import os");
+		expect(title).toContain("why asking: Python code (Import)");
+		await tool.execute("call-1", { command: "import os" }, undefined);
+		expect(state.executed).toBe(1);
+	});
+
+	test("a chained command shows every program it runs on its own line", async () => {
+		const { run } = fakeRun(literal(["ls"], ["rm", "-rf", "working"]));
+		const { handler, caseDir } = setup(run, { policy: allowAll });
+		const prompt = ui("No, and tell the agent why", "");
+		await handler(call("ls && rm -rf working"), { ui: prompt, cwd: caseDir });
+		const title = prompt.select.mock.calls[0]![0] as string;
+		expect(title).toContain("$ ls && rm -rf working");
+		expect(title).toContain("  runs: ls\n  runs: rm -rf working");
+		expect(title).not.toContain(" ; ");
+	});
+
+	test("declining blocks the call and cancels the runner", async () => {
+		const { run, state } = fakeRun(PYTHON);
+		const { handler, caseDir } = setup(run);
+		const result = await handler(call("import os"), { ui: ui("No, and tell the agent why", "not now"), cwd: caseDir });
+		expect(result).toMatchObject({ block: true, reason: "declined by user — not now" });
+		expect(state.cancelled).toBe(1);
+		expect(state.executed).toBe(0);
+	});
+
+	test("a deny rule on any command of a compound refuses without prompting", async () => {
+		const { run, state } = fakeRun(literal(["ls"], ["rm", "-rf", "x"]));
+		const policy = JSON.stringify({ schemaVersion: 1, rules: [{ tool: "xonsh", pattern: "rm *", effect: "deny" }] });
+		const { handler, caseDir } = setup(run, { policy });
+		const prompt = ui();
+		const result = await handler(call("ls && rm -rf x"), { ui: prompt, cwd: caseDir });
+		expect(result).toMatchObject({ block: true });
+		expect(result && result.reason).toContain("deny xonsh rm *");
+		expect(prompt.select).not.toHaveBeenCalled();
+		expect(state.cancelled).toBe(1);
+	});
+
+	test("the tool refuses calls the gate never approved, and commands changed after approval", async () => {
+		const { run, state } = fakeRun(literal(["ls"]));
+		const { handler, tool, caseDir } = setup(run, { policy: allowAll });
+		const unapproved = await tool.execute("never-seen", { command: "ls" }, undefined);
+		expect(unapproved.isError).toBe(true);
+		expect(unapproved.content[0]!.text).toMatch(/did not approve/);
+
+		await handler(call("ls"), { ui: ui(), cwd: caseDir });
+		const changed = await tool.execute("call-1", { command: "ls; rm -rf /" }, undefined);
+		expect(changed.content[0]!.text).toMatch(/changed after it was approved/);
+		expect(state.executed).toBe(0);
+		expect(state.cancelled).toBe(1);
+		// The approval was consumed: a retry with the original text is refused too.
+		expect((await tool.execute("call-1", { command: "ls" }, undefined)).isError).toBe(true);
+	});
+
+	test("non-zero exits are errors and the timeout is clamped to the maximum", async () => {
+		const { run, state } = fakeRun(literal(["ls"]), { status: "exited", exitCode: 2, output: "", truncated: false });
+		const { handler, tool, caseDir } = setup(run, { policy: allowAll });
+		await handler(call("ls"), { ui: ui(), cwd: caseDir });
+		const result = await tool.execute("call-1", { command: "ls", timeout: 99999 }, undefined);
+		expect(result.isError).toBe(true);
+		expect(result.content[0]!.text).toBe("(no output)\n[exit status 2]");
+		expect(state.options?.timeoutMs).toBe(600_000);
+	});
+
+	test("records xonsh decisions without persisting the command text", async () => {
+		const { run } = fakeRun(literal(["ls", "secret-case-path"]));
+		const policy = JSON.stringify({ schemaVersion: 1, rules: [{ tool: "xonsh", pattern: "ls *", effect: "allow" }] });
+		const { handler, caseDir, agentDir } = setup(run, { policy });
+		await handler(call("ls secret-case-path"), { ui: ui(), cwd: caseDir });
+		const audit = readFileSync(join(agentDir, "permission-audit.jsonl"), "utf8");
+		expect(audit).toContain('"tool":"xonsh"');
+		expect(audit).toContain('"decision":"allow"');
+		expect(audit).not.toContain("secret-case-path");
+	});
+});

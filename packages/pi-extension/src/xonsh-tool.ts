@@ -1,0 +1,231 @@
+/**
+ * Aïdi's xonsh tool: the engine side of the sandboxed xonsh adapter (ADR 0004).
+ *
+ * The permission gate calls `prepare` from its tool_call hook. The adapter
+ * parses the command in a fresh sandboxed runner and reports its structure;
+ * the gate decides from that structure and, on approval, hands the pending
+ * run to `approve` under the call's id. The tool's `execute` then runs exactly
+ * that parsed command. A call the gate did not approve, or whose command text
+ * changed after approval, runs nothing.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type CaseSnapshot, restoreCaseStore } from "@aidi/core";
+import {
+	discoverXonsh,
+	type PendingXonshRun,
+	prepareSandbox,
+	startXonshRun,
+	type XonshDiscovery,
+	type XonshInstallation,
+	type XonshRunResult,
+	type XonshSandbox,
+} from "@aidi/tool-adapters";
+
+export const XONSH_TOOL = "xonsh";
+
+const DEFAULT_TIMEOUT_SECONDS = 120;
+const MAX_TIMEOUT_SECONDS = 600;
+const MAX_OUTPUT_BYTES = 50 * 1024;
+/** An approved run not executed within this window is discarded. */
+const APPROVAL_TTL_MS = 120_000;
+
+/** The adapter operations the tool uses; replaced by fakes in tests. */
+export interface XonshAdapterPort {
+	discover(): XonshDiscovery;
+	prepareSandbox(caseDir: string, evidencePaths: readonly string[]): XonshSandbox;
+	start(installation: XonshInstallation, sandbox: XonshSandbox, command: string): Promise<PendingXonshRun>;
+}
+
+export const realXonshAdapter: XonshAdapterPort = {
+	discover: () => discoverXonsh(),
+	prepareSandbox,
+	start: (installation, sandbox, command) => startXonshRun(installation, sandbox, command),
+};
+
+export type PreparedXonshCall =
+	| { readonly ok: true; readonly run: PendingXonshRun }
+	| { readonly ok: false; readonly reason: string };
+
+export interface XonshParams {
+	readonly command: string;
+	readonly timeout?: number;
+}
+
+export interface XonshToolResult {
+	readonly content: { readonly type: "text"; readonly text: string }[];
+	readonly details: {
+		readonly status: XonshRunResult["status"] | "not-approved";
+		readonly exitCode?: number;
+		readonly truncated: boolean;
+	};
+	readonly isError: boolean;
+}
+
+function message(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/** Evidence paths registered by the case at `caseDir`. Fails closed outside a valid case. */
+export function caseEvidencePaths(caseDir: string): string[] {
+	const file = join(caseDir, "case.json");
+	if (!existsSync(file)) {
+		throw new Error(`xonsh runs only inside an Aïdi case folder, and ${caseDir} has no case.json`);
+	}
+	const store = restoreCaseStore(JSON.parse(readFileSync(file, "utf8")) as CaseSnapshot);
+	return store.listEvidence().map((item) => item.source.path);
+}
+
+function refused(text: string): XonshToolResult {
+	return { content: [{ type: "text", text }], details: { status: "not-approved", truncated: false }, isError: true };
+}
+
+function formatResult(result: XonshRunResult, timeoutSeconds: number): XonshToolResult {
+	const lines: string[] = [];
+	if (result.output.length > 0) lines.push(result.output.replace(/\n$/, ""));
+	if (result.truncated) lines.push(`[output truncated: showing the last ${MAX_OUTPUT_BYTES / 1024} KiB]`);
+	switch (result.status) {
+		case "exited":
+			if (result.output.length === 0) lines.push("(no output)");
+			lines.push(`[exit status ${result.exitCode}]`);
+			return {
+				content: [{ type: "text", text: lines.join("\n") }],
+				details: { status: "exited", exitCode: result.exitCode, truncated: result.truncated },
+				isError: result.exitCode !== 0,
+			};
+		case "timed-out":
+			lines.push(`[timed out after ${timeoutSeconds}s; the process was killed]`);
+			break;
+		case "aborted":
+			lines.push("[aborted; the process was killed]");
+			break;
+		case "failed":
+			lines.push(`[failed: ${result.reason}]`);
+			break;
+	}
+	return {
+		content: [{ type: "text", text: lines.join("\n") }],
+		details: { status: result.status, truncated: result.truncated },
+		isError: true,
+	};
+}
+
+/** Approved, not yet executed xonsh runs, keyed by tool call id. */
+export class XonshCalls {
+	private readonly adapter: XonshAdapterPort;
+	private installation: XonshInstallation | undefined;
+	private readonly approved = new Map<
+		string,
+		{ readonly command: string; readonly run: PendingXonshRun; readonly timer: ReturnType<typeof setTimeout> }
+	>();
+
+	constructor(adapter: XonshAdapterPort = realXonshAdapter) {
+		this.adapter = adapter;
+	}
+
+	/** Parses the command in a fresh sandboxed runner. Nothing has run when this resolves. */
+	async prepare(caseDir: string, command: string): Promise<PreparedXonshCall> {
+		let evidence: string[];
+		try {
+			evidence = caseEvidencePaths(caseDir);
+		} catch (error) {
+			return { ok: false, reason: message(error) };
+		}
+		if (!this.installation) {
+			const discovery = this.adapter.discover();
+			if (!discovery.ok) return { ok: false, reason: `xonsh is unavailable: ${discovery.reason}` };
+			this.installation = discovery.installation;
+		}
+		try {
+			const sandbox = this.adapter.prepareSandbox(caseDir, evidence);
+			return { ok: true, run: await this.adapter.start(this.installation, sandbox, command) };
+		} catch (error) {
+			return { ok: false, reason: `xonsh sandbox failed: ${message(error)}` };
+		}
+	}
+
+	/** Holds an approved run for one tool call; it is discarded if not executed in time. */
+	approve(toolCallId: string, command: string, run: PendingXonshRun): void {
+		this.discard(toolCallId);
+		const timer = setTimeout(() => this.discard(toolCallId), APPROVAL_TTL_MS);
+		timer.unref?.();
+		this.approved.set(toolCallId, { command, run, timer });
+	}
+
+	discard(toolCallId: string): void {
+		const entry = this.approved.get(toolCallId);
+		if (!entry) return;
+		clearTimeout(entry.timer);
+		entry.run.cancel();
+		this.approved.delete(toolCallId);
+	}
+
+	/** Runs the approved, already-parsed command for this call, and nothing else. */
+	async execute(toolCallId: string, params: XonshParams, signal?: AbortSignal): Promise<XonshToolResult> {
+		const entry = this.approved.get(toolCallId);
+		if (!entry) return refused("Not run: the permission gate did not approve this xonsh call.");
+		clearTimeout(entry.timer);
+		this.approved.delete(toolCallId);
+		if (entry.command !== params.command) {
+			entry.run.cancel();
+			return refused("Not run: the command changed after it was approved.");
+		}
+		const requested = typeof params.timeout === "number" && Number.isFinite(params.timeout) ? params.timeout : DEFAULT_TIMEOUT_SECONDS;
+		const timeoutSeconds = Math.min(Math.max(Math.ceil(requested), 1), MAX_TIMEOUT_SECONDS);
+		const result = await entry.run.execute({
+			timeoutMs: timeoutSeconds * 1000,
+			maxOutputBytes: MAX_OUTPUT_BYTES,
+			...(signal ? { signal } : {}),
+		});
+		return formatResult(result, timeoutSeconds);
+	}
+}
+
+const DESCRIPTION = `Execute a command in xonsh (the Python-powered shell) inside Aïdi's sandbox for the current case. Returns combined stdout and stderr (the last 50 KB) and the exit status.
+
+Sandbox, enforced by macOS Seatbelt (approval never widens it):
+- Every call is a fresh process: variables, cd, and functions do not carry over between calls.
+- No network access.
+- Writes only under working/ in the case folder; HOME and TMPDIR point there.
+- Reads only the case folder, the case's registered evidence files, and system tools.
+- Nothing inside the case folder and no evidence file can be executed.
+
+Approval: the command is parsed before anything runs. Plain commands with literal arguments can match the user's allow rules. Python code, $(...), @(...), redirects, environment expansion, and programs that run other code (bash, python, osascript, xargs, find -exec, ...) always ask the user. Commands that do not parse are refused.
+
+This is xonsh, NOT bash: each line parses as Python first, then as a subprocess call.
+- && and || work, as do Python's and/or. Heredocs (<<EOF) do not; VAR=value cmd is read as a program named VAR=value; use $VAR = "value" on its own line instead.
+- Backticks are a regex filename search, not command substitution.
+- $(cmd) captures stdout as a string; $[cmd] runs uncaptured.
+- @(expr) injects a Python value as one argument: rg pattern @(path).
+- A bare name that is also a Python builtin (id, dir, type, ...) runs nothing; use $[id].
+- A failing command stops the rest of the call with a non-zero exit status.`;
+
+const PARAMETERS = {
+	type: "object",
+	properties: {
+		command: { type: "string", description: "Xonsh command to execute (xonsh syntax, not bash)" },
+		timeout: {
+			type: "number",
+			minimum: 1,
+			maximum: MAX_TIMEOUT_SECONDS,
+			description: `Timeout in seconds (default ${DEFAULT_TIMEOUT_SECONDS}, maximum ${MAX_TIMEOUT_SECONDS})`,
+		},
+	},
+	required: ["command"],
+	additionalProperties: false,
+} as const;
+
+/** The engine tool definition. Inactive until named in --tools (opt-in). */
+export function xonshToolDefinition(calls: XonshCalls) {
+	return {
+		name: XONSH_TOOL,
+		label: "xonsh",
+		description: DESCRIPTION,
+		promptSnippet: "Run xonsh commands in a sandbox scoped to the current case (no network, writes only to working/)",
+		parameters: PARAMETERS,
+		defaultActive: false,
+		executionMode: "sequential" as const,
+		execute: (toolCallId: string, params: unknown, signal: AbortSignal | undefined) =>
+			calls.execute(toolCallId, params as XonshParams, signal),
+	};
+}

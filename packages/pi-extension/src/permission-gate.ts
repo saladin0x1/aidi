@@ -7,7 +7,12 @@
  * argv, and network egress must be enforced again by typed adapters and the
  * execution boundary.
  *
- * Load with: `aidi -e <this file>` (extensions run in-process).
+ * It also registers the opt-in `xonsh` tool (ADR 0004). For that tool the
+ * decision is made from the command's parsed structure, not its text, and the
+ * tool executes only the run this gate approved.
+ *
+ * Loaded by the `aidi` composition root on every session (extensions run
+ * in-process).
  */
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -16,15 +21,19 @@ import { join } from "node:path";
 import {
 	EMPTY_POLICY,
 	evaluatePermission,
+	evaluateShellAnalysis,
 	parsePolicy,
 	type PermissionDecision,
 	type PermissionPolicy,
 	type PermissionRequest,
+	type ShellAnalysis,
 } from "@aidi/core";
+import { XONSH_TOOL, XonshCalls, xonshToolDefinition } from "./xonsh-tool.ts";
 
 /** Structural contract with the engine's tool_call event. */
 interface ToolCallEvent {
 	readonly toolName: string;
+	readonly toolCallId?: string;
 	readonly input: Record<string, unknown>;
 }
 
@@ -35,11 +44,22 @@ interface GateUi {
 	notify(message: string, level: "info" | "warning" | "error"): void;
 }
 
+interface GateContext {
+	readonly ui: GateUi;
+	/** The session's working directory; the case folder for xonsh calls. */
+	readonly cwd?: string;
+}
+
+type GateResult = { block?: boolean; reason?: string } | void;
+
 interface GateExtensionApi {
-	on(
-		event: "tool_call",
-		handler: (event: ToolCallEvent, ctx: { ui: GateUi }) => Promise<{ block?: boolean; reason?: string } | void>,
-	): void;
+	on(event: "tool_call", handler: (event: ToolCallEvent, ctx: GateContext) => Promise<GateResult>): void;
+	registerTool(tool: ReturnType<typeof xonshToolDefinition>): void;
+}
+
+export interface PermissionGateOptions {
+	/** Replaces the real sandboxed xonsh adapter; used by tests. */
+	readonly xonsh?: XonshCalls;
 }
 
 interface LoadedPolicy {
@@ -135,28 +155,46 @@ function automaticScope(decision: PermissionDecision): "default" | "guard" | "po
 	return "policy";
 }
 
-export default function permissionGate(pi: GateExtensionApi): void {
+/**
+ * Display lines for a parsed shell command, for the approval prompt: one line
+ * per program and per Python statement. The prompt title already shows the
+ * raw command with its operators (&&, ||, |), so they are not re-rendered here.
+ */
+function describeAnalysis(analysis: ShellAnalysis): string[] {
+	if (!analysis.ok) return [`does not parse: ${analysis.error}`];
+	return analysis.statements.flatMap((statement) =>
+		statement.kind === "python"
+			? [`python: ${statement.source}`]
+			: statement.commands.map(
+					(command) =>
+						`runs: ${command.argv
+							.map((arg) => (arg.kind === "literal" ? arg.value : arg.kind === "redirect" ? arg.source : `@(${arg.source})`))
+							.join(" ")}`,
+				),
+	);
+}
+
+export default function permissionGate(pi: GateExtensionApi, options: PermissionGateOptions = {}): void {
 	const agentDir = process.env.AIDI_CODING_AGENT_DIR ?? join(homedir(), ".aidi", "agent");
 	const rulesPath = join(agentDir, "permissions.json");
 	const auditPath = join(agentDir, "permission-audit.jsonl");
 	let lastPolicyError: string | undefined;
 	const sessionApprovals = new Map<string, SessionApproval>();
+	const xonsh = options.xonsh ?? new XonshCalls();
+	pi.registerTool(xonshToolDefinition(xonsh));
 
-	pi.on("tool_call", async (event, ctx) => {
-		// Reload for every call so a newly added deny or revoked allow applies to
-		// the next request rather than waiting for the process to restart.
-		const loaded = loadPolicy(rulesPath);
-		if (loaded.error && loaded.error !== lastPolicyError) {
-			ctx.ui.notify(
-				`invalid permission policy at ${rulesPath}; using conservative defaults: ${loaded.error}`,
-				"warning",
-			);
-		}
-		lastPolicyError = loaded.error;
-
-		const request = requestFrom(event);
+	/**
+	 * Applies a decision: records it, prompts when it asks, and returns a block
+	 * result for refusals or undefined when the call may proceed. `details` are
+	 * extra lines shown with the question.
+	 */
+	async function settle(
+		ctx: GateContext,
+		request: PermissionRequest,
+		decision: PermissionDecision,
+		details: readonly string[] = [],
+	): Promise<{ block: true; reason: string } | undefined> {
 		const fingerprint = requestFingerprint(request);
-		const decision = evaluatePermission(loaded.policy, request);
 		const common = {
 			schemaVersion: 1 as const,
 			timestamp: new Date().toISOString(),
@@ -173,7 +211,7 @@ export default function permissionGate(pi: GateExtensionApi): void {
 				source: decision.via,
 				scope: automaticScope(decision),
 			});
-			return;
+			return undefined;
 		}
 
 		if (decision.effect === "deny") {
@@ -199,16 +237,17 @@ export default function permissionGate(pi: GateExtensionApi): void {
 				scope: "session",
 				approvalRef: remembered.id,
 			});
-			return;
+			return undefined;
 		}
 
 		const rememberChoice = "Yes, for this session (exact request)";
-		const options = [
+		const choices = [
 			"Yes, once",
 			...(decision.via === "default" ? [rememberChoice] : []),
 			"No, and tell the agent why",
 		];
-		const choice = await ctx.ui.select(`Aïdi permission: ${request.tool} · ${summarize(request)}`, options);
+		const title = [`Aïdi permission: ${request.tool} · ${summarize(request)}`, ...details.map((line) => `  ${line}`)];
+		const choice = await ctx.ui.select(title.join("\n"), choices);
 
 		if (choice === undefined || choice === "No, and tell the agent why") {
 			const reason =
@@ -243,7 +282,7 @@ export default function permissionGate(pi: GateExtensionApi): void {
 				scope: "session",
 				approvalRef: approval.id,
 			});
-			return;
+			return undefined;
 		}
 
 		recordAudit(ctx, auditPath, {
@@ -253,6 +292,52 @@ export default function permissionGate(pi: GateExtensionApi): void {
 			source: "user",
 			scope: "once",
 		});
-		return;
+		return undefined;
+	}
+
+	/**
+	 * xonsh calls are decided from the runner's parse of the exact command,
+	 * and an approved run is handed to the tool, which executes nothing else.
+	 */
+	async function gateXonsh(event: ToolCallEvent, ctx: GateContext, policy: PermissionPolicy): Promise<GateResult> {
+		const command = typeof event.input?.command === "string" ? event.input.command : undefined;
+		const request: PermissionRequest = { tool: event.toolName, command };
+		const refuse = async (reason: string) =>
+			(await settle(ctx, request, { effect: "deny", reason, via: "default" })) ?? { block: true, reason };
+		if (command === undefined || command.trim().length === 0) return refuse("xonsh needs a non-empty command string");
+		if (!event.toolCallId) return refuse("xonsh call has no tool call id; refusing to run it");
+
+		const prepared = await xonsh.prepare(ctx.cwd ?? process.cwd(), command);
+		if (!prepared.ok) return refuse(prepared.reason);
+
+		const { decision, reasons } = evaluateShellAnalysis(policy, XONSH_TOOL, prepared.run.analysis);
+		const details = [...describeAnalysis(prepared.run.analysis), ...reasons.map((reason) => `why asking: ${reason}`)];
+		const blocked = await settle(ctx, request, decision, decision.effect === "ask" ? details : []);
+		if (blocked) {
+			prepared.run.cancel();
+			return decision.effect === "deny" && reasons.length > 0
+				? { block: true, reason: `${blocked.reason} (${reasons.join("; ")})` }
+				: blocked;
+		}
+		xonsh.approve(event.toolCallId, command, prepared.run);
+		return undefined;
+	}
+
+	pi.on("tool_call", async (event, ctx) => {
+		// Reload for every call so a newly added deny or revoked allow applies to
+		// the next request rather than waiting for the process to restart.
+		const loaded = loadPolicy(rulesPath);
+		if (loaded.error && loaded.error !== lastPolicyError) {
+			ctx.ui.notify(
+				`invalid permission policy at ${rulesPath}; using conservative defaults: ${loaded.error}`,
+				"warning",
+			);
+		}
+		lastPolicyError = loaded.error;
+
+		if (event.toolName === XONSH_TOOL) return gateXonsh(event, ctx, loaded.policy);
+
+		const request = requestFrom(event);
+		return settle(ctx, request, evaluatePermission(loaded.policy, request));
 	});
 }

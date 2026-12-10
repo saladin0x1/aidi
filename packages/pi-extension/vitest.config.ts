@@ -5,6 +5,7 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			"@aidi/core": fileURLToPath(new URL("../core/src/index.ts", import.meta.url)),
+			"@aidi/tool-adapters": fileURLToPath(new URL("../tool-adapters/src/index.ts", import.meta.url)),
 		},
 	},
 	test: {

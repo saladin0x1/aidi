@@ -27,7 +27,7 @@ function harness(policyText?: string): { agentDir: string; handler: Handler } {
 	if (policyText !== undefined) writeFileSync(join(agentDir, "permissions.json"), policyText);
 	process.env.AIDI_CODING_AGENT_DIR = agentDir;
 	let handler: Handler = () => Promise.resolve(undefined);
-	permissionGate({ on: (_event, registered) => (handler = registered) });
+	permissionGate({ on: (_event, registered) => (handler = registered), registerTool: () => undefined });
 	return { agentDir, handler };
 }
 
