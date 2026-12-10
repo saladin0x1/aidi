@@ -22,6 +22,7 @@ import { runStatus } from "./commands/status.ts";
 import { parseConfidence, runFindingAdd, runFindingReview } from "./commands/finding.ts";
 import { runReport } from "./commands/report.ts";
 import { CliError } from "./cli-error.ts";
+import { engineArgs } from "./engine-args.ts";
 import { resolveCaseDir } from "./layout.ts";
 import { CLI_VERSION } from "./version.ts";
 
@@ -33,13 +34,16 @@ function engineCliPath(): string {
 	return resolve(here, ENGINE_CLI);
 }
 
-/** Passes arguments through to the agent harness and mirrors its exit code. */
+/**
+ * Passes arguments through to the agent harness, with Aïdi's hardened flags
+ * applied (see engine-args.ts), and mirrors its exit code.
+ */
 function delegateToEngine(args: readonly string[]): void {
 	const engine = engineCliPath();
 	if (!existsSync(engine)) {
 		throw new CliError(`agent harness not built: ${engine}`);
 	}
-	const result = spawnSync(process.execPath, [engine, ...args], { stdio: "inherit" });
+	const result = spawnSync(process.execPath, [engine, ...engineArgs(args)], { stdio: "inherit" });
 	if (result.error) {
 		throw new CliError(`failed to start the agent harness: ${result.error.message}`);
 	}
@@ -115,9 +119,10 @@ A case folder contains case.json plus evidence/, derived/, audit/, indexes/,
 reports/, and working/. Commands without --case use the current directory and
 fail closed if it is not a case.
 
-Everything else you type after 'aidi' goes to the agent harness unchanged
-('aidi', 'aidi --help', 'aidi -r', ...), exactly like pi: sessions belong to
-folders and /resume lists this folder's sessions.`;
+Everything else you type after 'aidi' goes to the agent harness
+('aidi', 'aidi --help', 'aidi -r', ...), like pi: sessions belong to folders
+and /resume lists this folder's sessions. Project context files (AGENTS.md,
+CLAUDE.md) are never loaded, because the launch folder may hold evidence.`;
 
 async function runCaseCommand(rest: readonly string[]): Promise<void> {
 	const subcommand = rest[0];
