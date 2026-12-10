@@ -302,5 +302,29 @@ export class InMemoryCaseStore implements CaseStore {
 	private requireEntity(id: string): void {
 		if (!this.entities.has(id)) throw new Error(`Link references unknown entity: ${id}`);
 	}
+
+	/**
+	 * Loads previously validated records into the live maps. Internal: only
+	 * `restoreCaseStore` calls this, after it has checked every invariant. Not
+	 * part of the `CaseStore` interface; producers never construct records
+	 * directly.
+	 *
+	 * @internal
+	 */
+	hydrate(records: {
+		readonly evidence: readonly EvidenceItem[];
+		readonly toolRuns: readonly ToolRun[];
+		readonly events: readonly ForensicEvent[];
+		readonly entities: readonly Entity[];
+		readonly links: readonly EntityLink[];
+		readonly findings: readonly Finding[];
+	}): void {
+		for (const item of records.evidence) this.evidence.set(item.id, item);
+		for (const run of records.toolRuns) this.toolRuns.set(run.id, run);
+		for (const event of records.events) this.events.set(event.id, event);
+		for (const entity of records.entities) this.entities.set(entity.id, entity);
+		for (const link of records.links) this.links.set(link.id, link);
+		for (const finding of records.findings) this.findings.set(finding.id, finding);
+	}
 }
 

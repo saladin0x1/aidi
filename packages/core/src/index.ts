@@ -54,8 +54,13 @@ export type {
 	ToolRunStatus,
 } from "./tool-run.ts";
 export { validateToolRunInput } from "./tool-run.ts";
-export type { CreateCaseInput, ForensicCase } from "./case.ts";
+export type {
+	CreateCaseInput,
+	ForensicCase,
+} from "./case.ts";
 export { createCase } from "./case.ts";
+export type { CaseSnapshot } from "./snapshot.ts";
+export { restoreCaseStore, SNAPSHOT_SCHEMA_VERSION, snapshotCaseStore } from "./snapshot.ts";
 export type { CaseStore, CaseStoreOptions } from "./store.ts";
 export { InMemoryCaseStore } from "./store.ts";
 export type {
