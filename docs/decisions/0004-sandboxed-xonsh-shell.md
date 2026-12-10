@@ -1,11 +1,11 @@
-# ADR 0004: An opt-in, parse-once, sandboxed xonsh shell
+# ADR 0004: A parse-once, sandboxed xonsh shell
 
-- Status: Accepted
+- Status: Accepted, amended (on by default)
 - Date: 2026-12-10
 
 ## Context
 
-Aïdi starts every agent session with the read-only built-ins
+Aïdi started every agent session with only the read-only built-ins
 (`read,grep,find,ls`). Guest-control tools do not exist yet, and typed
 forensic adapters are still few. Meanwhile, quick command-line inspection of
 case material (`file`, `strings`, `shasum`, `plutil`, `xxd`, pipelines of
@@ -31,9 +31,12 @@ the narrow form below.
 
 Aïdi adds a `xonsh` tool with these properties.
 
-1. **Opt-in.** The permission gate registers the tool with
-   `defaultActive: false`. It is active only when the user names it, for
-   example `aidi --tools read,grep,find,ls,xonsh`.
+1. **On by default in `aidi`, never by registration.** The permission gate
+   registers the tool with `defaultActive: false`, so loading the extension
+   does not activate it. The `aidi` launcher names it in its default loadout
+   (`read,grep,find,ls,xonsh`); `aidi --tools -xonsh` or an explicit list
+   without it leaves it out. The first version of this ADR made the tool
+   opt-in; the user chose to include it by default on 2026-12-10.
 2. **Parse once, run that parse.** Each call starts one fresh runner process
    (`packages/tool-adapters/runtime/xonsh_runner.py`). The runner loads xonsh
    without rc files, without a `Shell` object, without `.xsh` import hooks,
@@ -84,6 +87,10 @@ Aïdi adds a `xonsh` tool with these properties.
 
 ## Consequences
 
+- **Every default session has the shell.** With no allow rules, every
+  command still asks; allow rules are the user's choice. Outside a case
+  folder every call is refused, so a default session started elsewhere
+  cannot use it.
 - **The sandbox is the enforcement, not the prompt.** Consistent with
   ADR 0003, the structural policy captures intent, while the Seatbelt profile
   bounds what an approved command can do. Verified behaviour on macOS 15 with
@@ -145,7 +152,8 @@ cover ad hoc inspection in the meantime.
 ## Security and forensic impact
 
 The tool widens the agent's host surface from read-only built-ins to
-arbitrary sandboxed programs, only when the user opts in. The containment
+arbitrary sandboxed programs in every default session, behind a per-command
+prompt unless the user adds allow rules. The containment
 keeps provider credentials, the user's home directory, Aïdi's agent directory,
 and the network out of reach, and keeps writes away from evidence and case
 records. Original evidence stays read-only at the operating-system layer, not

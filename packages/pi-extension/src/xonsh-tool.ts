@@ -215,7 +215,11 @@ const PARAMETERS = {
 	additionalProperties: false,
 } as const;
 
-/** The engine tool definition. Inactive until named in --tools (opt-in). */
+/**
+ * The engine tool definition. Registered inactive: it is on only when a tool
+ * list names it (the `aidi` launcher's default loadout does), never merely
+ * because the extension loaded.
+ */
 export function xonshToolDefinition(calls: XonshCalls) {
 	return {
 		name: XONSH_TOOL,

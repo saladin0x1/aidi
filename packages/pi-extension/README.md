@@ -21,8 +21,9 @@ user.
 
 ## xonsh tool
 
-The gate also registers an opt-in `xonsh` tool (ADR 0004). It is inactive
-unless named, for example `aidi --tools read,grep,find,ls,xonsh`. Each call is
+The gate also registers a `xonsh` tool (ADR 0004). It is registered inactive
+and is on only when the tool list names it, which the `aidi` launcher's
+default loadout does (`aidi --tools -xonsh` leaves it out). Each call is
 parsed by the runner before anything runs and decided from that structure:
 plain literal commands can match allow rules; Python, `$(...)`, redirects,
 dynamic arguments, and interpreters always ask; unparseable commands are

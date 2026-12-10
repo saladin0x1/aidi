@@ -132,8 +132,8 @@ fail closed if it is not a case.
 Everything else you type after 'aidi' goes to the agent harness
 ('aidi', 'aidi --help', 'aidi -r', ...), like pi: sessions belong to folders
 and /resume lists this folder's sessions. Every session starts hardened:
-permission gate loaded, read-only tools (${DEFAULT_TOOLS}) unless you pass
---tools, offline startup, and no project context files, extension discovery,
+permission gate loaded, default tools (${DEFAULT_TOOLS}: read-only built-ins
+and the sandboxed xonsh shell) unless you pass --tools, offline startup, and no project context files, extension discovery,
 or MCP servers.`;
 
 async function runCaseCommand(rest: readonly string[]): Promise<void> {

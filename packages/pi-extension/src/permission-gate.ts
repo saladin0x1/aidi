@@ -7,7 +7,8 @@
  * argv, and network egress must be enforced again by typed adapters and the
  * execution boundary.
  *
- * It also registers the opt-in `xonsh` tool (ADR 0004). For that tool the
+ * It also registers the `xonsh` tool (ADR 0004), inactive until a tool list
+ * names it; the `aidi` launcher's default loadout does. For that tool the
  * decision is made from the command's parsed structure, not its text, and the
  * tool executes only the run this gate approved.
  *

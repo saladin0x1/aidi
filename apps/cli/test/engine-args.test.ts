@@ -14,9 +14,9 @@ const HARDENED = [
 ];
 
 describe("engineArgs: hardened harness composition", () => {
-	test("a plain session gets the gate, read-only tools, and every isolation flag", () => {
+	test("a plain session gets the gate, the default loadout, and every isolation flag", () => {
 		expect(launch([])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
-		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls");
+		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls,xonsh");
 	});
 
 	test("hardening is prepended, so user arguments, `--`, and dangling flags cannot swallow it", () => {
@@ -40,18 +40,19 @@ describe("engineArgs: hardened harness composition", () => {
 		expect(launch(["-nt"])).toEqual([...HARDENED, "-nt"]);
 	});
 
-	test("+name / -name tool entries adjust Aïdi's read-only default, not the engine's", () => {
-		// Unresolved, the engine would apply `+xonsh` to read,bash,edit,write.
-		expect(launch(["--tools", "+xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh"]);
-		expect(launch(["-t", "+xonsh,-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh"]);
-		expect(launch(["--tools", "+read"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
-		expect(launch(["--tools", "-read,-grep,-find,-ls"])).toEqual([...HARDENED, "--tools", ""]);
-		expect(launch(["--tools", "+xonsh", "--tools", "-ls"])).toEqual([
+	test("+name / -name tool entries adjust Aïdi's default loadout, not the engine's", () => {
+		// Unresolved, the engine would apply these to read,bash,edit,write.
+		expect(launch(["--tools", "-xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls"]);
+		expect(launch(["-t", "-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh"]);
+		expect(launch(["--tools", "+xonsh"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
+		expect(launch(["--tools", "+bash"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh,bash"]);
+		expect(launch(["--tools", "-read,-grep,-find,-ls,-xonsh"])).toEqual([...HARDENED, "--tools", ""]);
+		expect(launch(["--tools", "-xonsh", "--tools", "-ls"])).toEqual([
 			...HARDENED,
 			"--tools",
-			"read,grep,find,ls,xonsh",
+			"read,grep,find,ls",
 			"--tools",
-			"read,grep,find",
+			"read,grep,find,xonsh",
 		]);
 	});
 

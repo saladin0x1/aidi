@@ -8,7 +8,8 @@
  *
  * - the permission gate, always, as an explicit extension (intent policy and
  *   audit residue; it is not a sandbox, see ADR 0003);
- * - read-only built-in tools, unless the operator names tools explicitly;
+ * - read-only built-in tools plus the sandboxed xonsh shell (ADR 0004),
+ *   unless the operator names tools explicitly;
  * - no project context files: the inherited engine would inject AGENTS.md /
  *   CLAUDE.md from the launch folder and every ancestor as trusted
  *   instructions, and that folder may hold hostile evidence;
@@ -18,8 +19,12 @@
  *   helper-binary download. Model provider calls are unaffected.
  */
 
-/** Read-only built-ins: the default loadout until guest-control tools exist. */
-export const DEFAULT_TOOLS = "read,grep,find,ls";
+/**
+ * The default loadout until guest-control tools exist: read-only built-ins and
+ * the sandboxed xonsh shell. The gate registers xonsh inactive, so it is on
+ * only because this list names it; `--tools -xonsh` turns it off.
+ */
+export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh";
 
 export interface EngineLaunchOptions {
 	/** Absolute path of the permission-gate extension source. */
@@ -47,9 +52,9 @@ function choosesTools(args: readonly string[]): boolean {
 
 /**
  * The engine applies a `--tools` value made only of `+name` / `-name` entries
- * to its own default list (read, bash, edit, write), so `--tools +xonsh`
- * would quietly hand out bash, edit, and write. Such a value is resolved here
- * against Aïdi's read-only default and passed on as an explicit list. Mixed
+ * to its own default list (read, bash, edit, write), so `--tools -ls` would
+ * quietly hand out bash, edit, and write. Such a value is resolved here
+ * against Aïdi's default loadout and passed on as an explicit list. Mixed
  * values and modifier patterns are passed through for the engine to reject.
  */
 function resolveToolsValue(value: string): string {
