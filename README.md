@@ -28,8 +28,8 @@ Aïdi is being built to support:
 
 ## Current status
 
-- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools and a sandboxed xonsh shell (ADR 0004).
-- **Not yet implemented:** VM orchestration and the guest-control tools, evidence adapters, question packs, and persistent storage beyond `case.json`.
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools and a sandboxed xonsh shell (ADR 0004), and the first milestone of the `aidi-vmd` helper: built and signed on each Mac, it answers a protocol handshake and a capability report (`aidi vm capabilities`) and starts no virtual machine yet.
+- **Not yet implemented:** starting and controlling guests, the guest agent and guest-control tools, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Architecture
 

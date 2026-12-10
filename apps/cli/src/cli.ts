@@ -3,9 +3,10 @@
  * aidi — the single composition root.
  *
  * One command, like pi: `aidi` starts the agent harness (interactive
- * sessions, /resume, tools), and `aidi case …` manages the case workspace
- * of the current folder. Everything that is not `case` is passed through to
- * the engine CLI untouched, so no feature of the harness is duplicated here.
+ * sessions, /resume, tools), `aidi case …` manages the case workspace of the
+ * current folder, and `aidi vm …` talks to the aidi-vmd helper. Everything
+ * else is passed through to the engine CLI untouched, so no feature of the
+ * harness is duplicated here.
  *
  * Folder scoping mirrors pi sessions: a case is a directory with case.json,
  * and every case command defaults to the current directory.
@@ -21,6 +22,7 @@ import { runList } from "./commands/list.ts";
 import { runStatus } from "./commands/status.ts";
 import { parseConfidence, runFindingAdd, runFindingReview } from "./commands/finding.ts";
 import { runReport } from "./commands/report.ts";
+import { runVmCapabilities } from "./commands/vm.ts";
 import { CliError } from "./cli-error.ts";
 import { DEFAULT_TOOLS, engineArgs, isSessionlessSubcommand } from "./engine-args.ts";
 import { resolveCaseDir } from "./layout.ts";
@@ -31,6 +33,9 @@ const ENGINE_CLI = "../../../engine/aidi/packages/forensic-agent/dist/bundle/cli
 
 /** Permission-gate extension source; the engine loads extensions as TypeScript. */
 const PERMISSION_GATE = "../../../packages/pi-extension/src/permission-gate.ts";
+
+/** The aidi-vmd helper, built and signed on this Mac by scripts/build-vmd.zsh. */
+const VMD_HELPER = "../../vmd/bin/aidi-vmd";
 
 function fromBuildOutput(relative: string): string {
 	const here = dirname(fileURLToPath(import.meta.url));
@@ -129,7 +134,8 @@ A case folder contains case.json plus evidence/, derived/, audit/, indexes/,
 reports/, and working/. Commands without --case use the current directory and
 fail closed if it is not a case.
 
-Everything else you type after 'aidi' goes to the agent harness
+'aidi vm …' talks to the VM helper (see 'aidi vm help'). Everything else
+you type after 'aidi' goes to the agent harness
 ('aidi', 'aidi --help', 'aidi -r', ...), like pi: sessions belong to folders
 and /resume lists this folder's sessions. Every session starts hardened:
 permission gate loaded, default tools (${DEFAULT_TOOLS}: read-only built-ins
@@ -216,15 +222,47 @@ async function runCaseCommand(rest: readonly string[]): Promise<void> {
 	}
 }
 
+const VM_USAGE = `aidi vm ${CLI_VERSION} — VM helper commands (aidi-vmd, ADR 0006)
+
+Usage:
+  aidi vm capabilities [--json]   what this Mac and the helper build can do
+  aidi vm help
+
+The helper is built and ad-hoc signed on this Mac by scripts/build-vmd.zsh.
+These commands start no virtual machine yet.`;
+
+async function runVmCommand(rest: readonly string[]): Promise<void> {
+	const subcommand = rest[0];
+	if (subcommand === undefined || subcommand === "help" || subcommand === "--help") {
+		console.log(VM_USAGE);
+		return;
+	}
+	switch (subcommand) {
+		case "capabilities": {
+			const extra = rest.slice(1).filter((token) => token !== "--json");
+			if (extra.length > 0) throw new CliError(`unexpected argument: ${extra[0]} (try: aidi vm help)`);
+			console.log(await runVmCapabilities(fromBuildOutput(VMD_HELPER), { json: rest.includes("--json") }));
+			return;
+		}
+		default:
+			throw new CliError(`unknown vm command: ${subcommand} (try: aidi vm help)`);
+	}
+}
+
 async function main(): Promise<void> {
 	const argv = process.argv.slice(2);
 	if (argv[0] === "case") {
 		await runCaseCommand(argv.slice(1));
 		return;
 	}
-	// `aidi help` shows both surfaces, then the harness help.
+	if (argv[0] === "vm") {
+		await runVmCommand(argv.slice(1));
+		return;
+	}
+	// `aidi help` shows every surface, then the harness help.
 	if (argv[0] === "help") {
 		console.log(CASE_USAGE);
+		console.log(`\n${VM_USAGE}`);
 		console.log("\n--- agent harness ---\n");
 		delegateToEngine(["--help"]);
 		return;

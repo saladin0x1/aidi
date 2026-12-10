@@ -1,6 +1,6 @@
 # Aïdi CLI
 
-The `aidi` composition root: one command, like pi. Everything that is not `case` passes through to the agent harness in `engine/aidi/`; case commands manage the forensic case workspace of the current folder.
+The `aidi` composition root: one command, like pi. Case commands manage the forensic case workspace of the current folder, `vm` commands talk to the `aidi-vmd` helper, and everything else passes through to the agent harness in `engine/aidi/`.
 
 ## Usage
 
@@ -13,7 +13,10 @@ aidi case list / status               # inspect the case
 aidi case finding add --claim …       # record a claim (cited events make it recorded)
 aidi case finding review <id> --state confirmed|disproved   # the human gate
 aidi case report                      # deterministic markdown report
+aidi vm capabilities [--json]         # what this Mac and the aidi-vmd build can do
 ```
+
+`aidi vm capabilities` starts the helper at `apps/vmd/bin/aidi-vmd` (build it with `npm run build:vmd`), asks for its capability report, and stops it. It starts no virtual machine and touches no case. Because `case` and `vm` are reserved, a prompt that starts with either word must be typed inside the session.
 
 ## Hardened harness
 

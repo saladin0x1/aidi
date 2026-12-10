@@ -30,6 +30,7 @@ Never add `com.apple.vm.networking`: guests get networking only through the file
 The harness starts the helper as a child process for one session. It reads one JSON-RPC 2.0 request per line on standard input, answers on standard output, and logs to standard error. It exits when standard input closes, so it never outlives the session. The only command-line argument is `--version`.
 
 ```text
+aidi vm capabilities           # through the CLI
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"vmd.capabilities"}' | apps/vmd/bin/aidi-vmd
 ```
 
