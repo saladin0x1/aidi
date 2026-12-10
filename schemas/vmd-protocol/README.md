@@ -10,4 +10,4 @@ Rules:
 
 - The protocol name carries the major version. Adding a method or an optional reply member within a major version requires both sides to be updated together; removing or changing a member requires a new major version and file.
 - Both sides reject unknown members, so schema and code must change in the same commit.
-- The Swift helper (`apps/vmd`) implements this schema by hand; it is not generated from it.
+- The Swift helper (`apps/vmd`) and the TypeScript client (`packages/tool-adapters/src/vmd.ts`) implement this schema by hand; neither generates code from it.

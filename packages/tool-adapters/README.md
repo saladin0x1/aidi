@@ -4,6 +4,16 @@ Safe wrappers for external forensic tools. An adapter owns capability detection,
 
 Adapters must not interpolate evidence-controlled values into shell command strings.
 
+## aidi-vmd client (`src/vmd.ts`)
+
+Starts the `aidi-vmd` helper as a child process and speaks protocol `aidi-vmd/1` (`schemas/vmd-protocol/v1.json`, ADR 0006):
+
+- `startVmd(path)` spawns the helper with an empty environment, completes the `vmd.hello` handshake, and returns a client; `client.capabilities()` returns the validated capability report; `client.close()` ends the session.
+- Replies are validated against the schema by hand: unknown members, wrong types, unexpected ids, lines over 1 MiB, and non-JSON output are protocol errors.
+- Every failure is a `VmdError` with a stage (`spawn`, `protocol`, `timeout`, `aborted`, `exited`, `remote`) and the tail of the helper's standard error. A protocol error, timeout, or abort stops the helper, because its state can no longer be trusted; a JSON-RPC error reply does not.
+
+Tests drive a stand-in helper (`test/fake-vmd.mjs`) through hostile replies, and run against the real binary when `apps/vmd/bin/aidi-vmd` exists (`npm run build:vmd`), skipping with a reason otherwise.
+
 ## xonsh (`src/xonsh.ts`, `runtime/xonsh_runner.py`)
 
 Runs one xonsh command in a fresh process under a macOS Seatbelt profile (ADR 0004):

@@ -1,6 +1,6 @@
 # aidi-vmd
 
-Aïdi's VM helper: a small Swift program and the only component that uses Virtualization.framework or launches QEMU (ADRs 0005 and 0006). It imports no repository package; the harness reaches it only through the protocol in `schemas/vmd-protocol/`.
+Aïdi's VM helper: a small Swift program and the only component that uses Virtualization.framework or launches QEMU (ADRs 0005 and 0006). It imports no repository package; the harness reaches it only through the protocol in `schemas/vmd-protocol/`, using the client in `packages/tool-adapters/src/vmd.ts`.
 
 ## Status
 
