@@ -47,6 +47,10 @@ Connects the local Pi-derived engine to Aïdi's forensic packages. It registers 
 
 Composes the local engine, resources, extension, storage, and UI into the `aidi` executable. It is responsible for forcing Aïdi-specific agent and session directories so Pi's global configuration cannot be inherited accidentally. Business logic should not accumulate here.
 
+### `apps/vmd`
+
+`aidi-vmd`, a small Swift program built and ad-hoc signed on each Mac, and the only component that uses Virtualization.framework or launches QEMU (ADRs 0005 and 0006). The harness starts it as a child process per session and speaks JSON-RPC 2.0 over its standard input and output; the protocol is versioned in `schemas/vmd-protocol/`. It imports no repository package, and no TypeScript package links it: it is reached only through that protocol, by the client in `packages/tool-adapters`. It configures guests and carries data; it makes no policy decisions and parses no hostile content.
+
 ## Runtime data
 
 Runtime case data must live outside the repository. A case workspace is expected to separate:
@@ -77,6 +81,7 @@ flowchart TD
     Integration --> Reporting
     Integration --> Core[packages/core]
     Adapters --> Core
+    Adapters -. JSON-RPC over stdio .-> VMD[apps/vmd]
     Reporting --> Core
 ```
 
@@ -84,7 +89,7 @@ The root forensic packages point inward toward `core`. The integration and CLI l
 
 ## Security model
 
-Aïdi assumes that all evidence and tool output may be malicious. The Pi-derived engine and its in-process extensions are not a sandbox. Dynamic sample execution belongs only in an approved disposable QEMU guest; other high-risk operations require an explicitly documented containment boundary.
+Aïdi assumes that all evidence and tool output may be malicious. The Pi-derived engine and its in-process extensions are not a sandbox. Dynamic sample execution belongs only in an approved disposable guest (ADRs 0005 and 0008); other high-risk operations require an explicitly documented containment boundary.
 
 Permission intent and execution authority are separate control planes:
 

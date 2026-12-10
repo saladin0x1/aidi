@@ -1,6 +1,6 @@
 # ADR 0007: Guest network isolation
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 
 ## Context

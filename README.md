@@ -11,7 +11,7 @@ Built for curiosity: detonate a sample in a throwaway guest, ask questions, foll
 This is the intended design; [Current status](#current-status) lists what exists today.
 
 - **The host is the controller.** macOS runs the agent, the case store, and the audit log. It is trusted, and it is not analyzed.
-- **Guests are the lab.** Each investigation runs in a disposable QEMU guest created from a clean base image and discarded afterwards. Everything inside a guest is treated as hostile.
+- **Guests are the lab.** Each investigation runs in a disposable guest created from a clean base image and discarded afterwards: Apple's Virtualization.framework by default, QEMU for Windows guests and memory capture (ADR 0005). Everything inside a guest is treated as hostile.
 - **The agent drives the guest, not the Mac.** The model works through narrow VM-control tools: start, snapshot and revert, run a command in the guest, collect a file, capture memory or network traffic. It is not given a general shell on the host; the one exception is a xonsh tool, on by default, confined by a macOS sandbox to the case folder, with no network (ADR 0004).
 - **Everything leaving a guest becomes evidence.** Collected files and captures are hashed on arrival, stored in the case workspace, and linked to the tool run that produced them. The host may parse them read-only; it never executes them.
 
@@ -19,7 +19,7 @@ This is the intended design; [Current status](#current-status) lists what exists
 
 Aïdi is being built to support:
 
-- orchestration of disposable QEMU guests: create, snapshot, revert, and destroy;
+- orchestration of disposable guests (Virtualization.framework first, QEMU second): create, snapshot, revert, and destroy;
 - static and dynamic analysis of samples and evidence inside guests;
 - collection from guests with hash-first registration of everything that comes out;
 - correlation across normalized events, entities, timelines, and tool runs;
@@ -40,6 +40,7 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 | Path | Responsibility |
 | --- | --- |
 | `apps/cli/` | Product composition root and executable startup |
+| `apps/vmd/` | VM helper (`aidi-vmd`, Swift): the only component that uses Virtualization.framework (ADR 0006) |
 | `engine/aidi/` | Controlled Pi-derived runtime fork |
 | `packages/core/` | Cases, evidence, provenance, policy, and findings |
 | `packages/pi-extension/` | Engine tools, commands, hooks, and renderers |

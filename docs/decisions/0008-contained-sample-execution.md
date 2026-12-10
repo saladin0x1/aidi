@@ -1,6 +1,6 @@
 # ADR 0008: Contained sample execution
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 
 ## Context

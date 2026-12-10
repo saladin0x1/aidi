@@ -1,6 +1,6 @@
 # ADR 0006: The `aidi-vmd` helper, the guest agent, and the VM panel
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 
 ## Context
@@ -36,12 +36,20 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    `com.apple.security.virtualization` only. It never requests
    `com.apple.vm.networking`. It is not distributed as a prebuilt download;
    doing so would require Developer ID signing and notarization.
-2. **A typed, versioned interface.** The harness talks to the helper over a
-   Unix socket in Aïdi's agent directory (mode 0600) using versioned request,
-   response, and event messages: capabilities, create, start, stop, destroy,
-   exec, collect, capture, status. Unknown or malformed requests are refused.
-   The harness and its permission gate decide; the helper enforces structural
-   limits regardless of what it is asked.
+2. **A typed, versioned interface over the helper's own pipes.** The harness
+   starts `aidi-vmd` as a child process for each session and speaks JSON-RPC
+   2.0 over its standard input and output, one message per line, with a size
+   limit per line. No socket file exists, so no other local process can drive
+   the helper. Requests carry ids; notifications carry events (lifecycle,
+   heartbeats, capture counters) for the panel. Methods are versioned:
+   capabilities, create, start, stop, destroy, exec, collect, capture, status.
+   Unknown or malformed requests are refused. Bulk data never travels in
+   messages: the helper writes files into the case workspace while hashing
+   them and replies with path, SHA-256, size, and truncation. The harness and
+   its permission gate decide; the helper enforces structural limits
+   regardless of what it is asked. A long-running daemon on a Unix socket
+   (mode 0600 with a peer check) is a later option, for a warm pool that
+   outlives a session.
 3. **A wiring allowlist.** A guest may receive only: a per-run boot disk
    overlay, read-only evidence or sample disks, one vsock device, a one-way
    serial log, and the network of ADR 0007. Never: shared directories, the
@@ -77,7 +85,26 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    takes Velociraptor's server-and-GUI role as a view only: actions go
    through tools and the permission gate, so the user and the agent drive the
    same operations.
-10. **Helper confinement.** The helper runs under a Seatbelt profile with
+10. **Guest wire format.** vmd and the guest agent exchange frames over vsock:
+    a 4-byte length, a small JSON header (type, request id, sequence), and
+    optional raw bytes. Every frame has caps on header size, chunk size, and
+    total bytes per file, plus timeouts; a frame that breaks them ends the
+    connection. This keeps the parser that faces hostile data small enough to
+    fuzz thoroughly, which is why gRPC is not used on this side.
+11. **Repository layout and provenance.** The helper lives in `apps/vmd/`
+    (Swift package, no third-party dependencies, its entitlements file
+    tracked), the guest agent in `guest/agent/`, golden image recipes in
+    `images/`, and the protocol schema in `schemas/vmd-protocol/`. Built
+    binaries and images are never committed. The build embeds
+    `git describe --always --dirty`; the helper reports it in
+    `capabilities` and in every tool run, so results trace to the exact
+    source, and dirty builds are visible.
+12. **Guest agent language: open.** Go cross-compiles to Linux, Windows, and
+    macOS guests with the installed toolchain. Swift would share protocol
+    types with the helper, but needs the Static Linux SDK for Linux guests and
+    a Windows build host for Windows guests. Decided before the agent is
+    built.
+13. **Helper confinement.** The helper runs under a Seatbelt profile with
     VZ's documented needs (`mach-lookup` of
     `com.apple.Virtualization.VirtualMachine`, sandbox extensions, the run
     directory), labelled a heuristic layer per ADR 0003. App Sandbox under

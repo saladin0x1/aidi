@@ -1,6 +1,6 @@
 # ADR 0005: Virtualization.framework first, QEMU second
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 
 ## Context

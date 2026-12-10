@@ -27,6 +27,7 @@ Aïdi must use its own agent and session directories. Never inherit, read, copy,
 ## Repository map
 
 - `apps/cli/` — Aïdi executable, composition root, configuration, and UI startup.
+- `apps/vmd/` — `aidi-vmd`, the Swift VM helper: the only component that uses Virtualization.framework or launches QEMU, reached through JSON-RPC on its stdio (ADR 0006).
 - `engine/aidi/` — controlled Pi-derived runtime fork: agent loop, providers, sessions, TUI, and extension host.
 - `packages/core/` — evidence, case, provenance, policy, and finding domain types. Must not import the engine.
 - `packages/pi-extension/` — engine tools, commands, lifecycle hooks, permission gates, and renderers.
@@ -37,7 +38,7 @@ Aïdi must use its own agent and session directories. Never inherit, read, copy,
 - `profiles/` — runtime profiles pairing a system prompt, toolset, and policy settings.
 - `skills/` — on-demand analyst workflows and domain instructions.
 - `prompts/` — reusable user-facing prompt templates; not system prompts.
-- `schemas/` — versioned schemas for profiles and persisted/exchanged data.
+- `schemas/` — versioned schemas for profiles and persisted/exchanged data, including the `aidi-vmd` protocol.
 - `tests/fixtures/synthetic/` — generated or redistributable test evidence only.
 - `docs/architecture.md` — system boundaries and dependency direction.
 - `docs/decisions/` — architecture decision records.
@@ -122,10 +123,12 @@ Allowed dependencies:
 | `packages/tool-adapters` | `packages/core` |
 | `packages/reporting` | `packages/core` |
 | `packages/core` | Standard library and domain-neutral utilities only |
+| `apps/vmd` | Apple system frameworks only; no repository package. Its contract is `schemas/vmd-protocol/` |
 
 Forbidden:
 
 - `packages/core` importing the engine, TUI, provider, or concrete forensic-tool packages.
+- any TypeScript package importing or linking `apps/vmd`; it is reached only as a child process through its versioned protocol.
 - `packages/tool-adapters` depending on UI code.
 - `packages/reporting` invoking forensic tools or changing case state.
 - circular package dependencies.
