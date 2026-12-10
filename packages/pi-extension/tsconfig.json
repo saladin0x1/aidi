@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"target": "ES2024",
+		"module": "Node16",
+		"lib": ["ES2024"],
+		"strict": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"moduleResolution": "Node16",
+		"allowImportingTsExtensions": true,
+		"paths": {
+			"@aidi/core": ["../core/src/index.ts"]
+		},
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": ["src"]
+}
