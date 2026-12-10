@@ -1,0 +1,488 @@
+/**
+ * xonsh adapter: one command per process, parsed once, run inside Seatbelt.
+ *
+ * The runner (runtime/xonsh_runner.py) parses the command and reports its
+ * structure before anything executes. The caller decides from that report and
+ * then asks the same process to execute the tree it already parsed, so the
+ * decision covers exactly what runs (ADR 0004). The process runs under a
+ * Seatbelt profile that is the authoritative boundary:
+ *
+ * - no network;
+ * - writes only under `<case>/working`;
+ * - reads limited to system locations, the xonsh installation, the case
+ *   folder, and the individual evidence files the case registered;
+ * - nothing under the case folder and no evidence file may be executed;
+ * - a minimal environment: no provider credentials, HOME is the work folder.
+ *
+ * Python mode can do anything that profile allows, so the profile, not the
+ * parse, is what keeps an approved command contained.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseShellAnalysis, type ShellAnalysis } from "@aidi/core";
+
+/** The runner script, resolved from this module (src/ or dist/). */
+export const XONSH_RUNNER_PATH = fileURLToPath(new URL("../runtime/xonsh_runner.py", import.meta.url));
+
+const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
+const SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin";
+const MAX_PROTOCOL_LINE = 4 * 1024 * 1024;
+const PROBE =
+	"import json, os, sys, xonsh; print(json.dumps({'prefix': sys.prefix, 'base_prefix': sys.base_prefix, " +
+	"'executable': os.path.realpath(sys.executable), 'version': xonsh.__version__}))";
+
+export interface XonshInstallation {
+	/** Absolute interpreter of the Python environment xonsh is installed in. */
+	readonly python: string;
+	/** xonsh version reported by that environment. */
+	readonly version: string;
+	/** Canonical folders the sandbox must be able to read to start Python. */
+	readonly toolRoots: readonly string[];
+}
+
+export type XonshDiscovery =
+	| { readonly ok: true; readonly installation: XonshInstallation }
+	| { readonly ok: false; readonly reason: string };
+
+export interface XonshSandbox {
+	/** Canonical case folder: readable, never executable. */
+	readonly caseDir: string;
+	/** Canonical `<case>/working`: the only writable location. */
+	readonly workDir: string;
+	/** Canonical registered evidence files: readable, never executable. */
+	readonly evidenceFiles: readonly string[];
+	/** Evidence paths that could not be resolved and are therefore not readable. */
+	readonly skippedEvidence: readonly string[];
+}
+
+export interface XonshExecuteOptions {
+	readonly timeoutMs: number;
+	readonly maxOutputBytes: number;
+	readonly signal?: AbortSignal;
+}
+
+export type XonshRunResult =
+	| {
+			readonly status: "exited";
+			readonly exitCode: number;
+			readonly output: string;
+			readonly truncated: boolean;
+			readonly error?: string;
+	  }
+	| { readonly status: "timed-out" | "aborted"; readonly output: string; readonly truncated: boolean }
+	| { readonly status: "failed"; readonly reason: string; readonly output: string; readonly truncated: boolean };
+
+export interface PendingXonshRun {
+	/** The structure of the command, reported before anything ran. */
+	readonly analysis: ShellAnalysis;
+	/** Runs the already-parsed command. May be called once. */
+	execute(options: XonshExecuteOptions): Promise<XonshRunResult>;
+	/** Discards the run without executing anything. Safe to call repeatedly. */
+	cancel(): void;
+}
+
+export class XonshAdapterError extends Error {
+	readonly stage: "discovery" | "sandbox" | "spawn" | "analysis";
+
+	constructor(stage: XonshAdapterError["stage"], message: string) {
+		super(message);
+		this.name = "XonshAdapterError";
+		this.stage = stage;
+	}
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+function canonical(path: string): string {
+	return realpathSync(path);
+}
+
+/** A read root this wide would expose the user's files to every command. */
+function isTooBroad(root: string): boolean {
+	const home = canonical(homedir());
+	return root === "/" || root === home || home.startsWith(`${root}/`);
+}
+
+function findOnPath(name: string, searchPath: string): string | undefined {
+	for (const dir of searchPath.split(delimiter)) {
+		if (!isAbsolute(dir)) continue;
+		const candidate = join(dir, name);
+		try {
+			if (statSync(candidate).isFile()) return candidate;
+		} catch {
+			// Not in this directory.
+		}
+	}
+	return undefined;
+}
+
+/** The absolute interpreter named by a script's `#!` line, if it names one directly. */
+function shebangInterpreter(script: string): string | undefined {
+	const buffer = Buffer.alloc(512);
+	const fd = openSync(script, "r");
+	let length: number;
+	try {
+		length = readSync(fd, buffer, 0, buffer.length, 0);
+	} finally {
+		closeSync(fd);
+	}
+	const line = buffer.subarray(0, length).toString("utf8").split("\n")[0] ?? "";
+	if (!line.startsWith("#!")) return undefined;
+	const interpreter = line.slice(2).trim().split(/\s+/)[0];
+	return interpreter && isAbsolute(interpreter) && !interpreter.endsWith("/env") ? interpreter : undefined;
+}
+
+/**
+ * Finds xonsh's Python environment: `AIDI_XONSH_PYTHON` when set, otherwise
+ * the interpreter on the `#!` line of `xonsh` found on PATH. Runs one fixed
+ * probe (no user input) to capture the version and the folders to allow.
+ */
+export function discoverXonsh(env: Readonly<Record<string, string | undefined>> = process.env): XonshDiscovery {
+	if (process.platform !== "darwin") return { ok: false, reason: "the xonsh sandbox requires macOS Seatbelt" };
+	if (!existsSync(SANDBOX_EXEC)) return { ok: false, reason: `${SANDBOX_EXEC} is missing` };
+	if (!existsSync(XONSH_RUNNER_PATH)) return { ok: false, reason: `runner is missing: ${XONSH_RUNNER_PATH}` };
+
+	let python = env.AIDI_XONSH_PYTHON;
+	if (python === undefined) {
+		const xonsh = findOnPath("xonsh", env.PATH ?? "");
+		if (!xonsh) return { ok: false, reason: "xonsh is not on PATH; install it or set AIDI_XONSH_PYTHON" };
+		python = shebangInterpreter(xonsh);
+		if (!python) return { ok: false, reason: `cannot tell which Python runs ${xonsh}; set AIDI_XONSH_PYTHON` };
+	}
+	if (!isAbsolute(python)) return { ok: false, reason: "AIDI_XONSH_PYTHON must be an absolute path" };
+
+	let probe: Record<string, unknown>;
+	try {
+		const output = execFileSync(python, ["-I", "-B", "-c", PROBE], {
+			encoding: "utf8",
+			timeout: 15_000,
+			env: { PATH: SAFE_PATH, LANG: "en_US.UTF-8" },
+		});
+		probe = JSON.parse(output) as Record<string, unknown>;
+	} catch (error) {
+		return { ok: false, reason: `cannot import xonsh with ${python}: ${errorMessage(error)}` };
+	}
+	const { prefix, base_prefix: basePrefix, executable, version } = probe;
+	if (![prefix, basePrefix, executable, version].every((value) => typeof value === "string" && value.length > 0)) {
+		return { ok: false, reason: "xonsh probe returned an unexpected shape" };
+	}
+
+	const roots = [prefix, basePrefix, dirname(executable as string), dirname(XONSH_RUNNER_PATH)].map((root) =>
+		canonical(root as string),
+	);
+	const tooBroad = roots.find(isTooBroad);
+	if (tooBroad) return { ok: false, reason: `refusing to expose ${tooBroad} to the xonsh sandbox` };
+	return {
+		ok: true,
+		installation: { python, version: version as string, toolRoots: [...new Set(roots)] },
+	};
+}
+
+/**
+ * Resolves the sandbox locations for a case. Evidence paths are resolved
+ * against the case folder (relative paths are recorded as supplied at ingest)
+ * and granted individually, never by their parent folder.
+ */
+export function prepareSandbox(caseDir: string, evidencePaths: readonly string[]): XonshSandbox {
+	let root: string;
+	try {
+		root = canonical(caseDir);
+	} catch (error) {
+		throw new XonshAdapterError("sandbox", `case folder is not accessible: ${errorMessage(error)}`);
+	}
+	if (isTooBroad(root)) throw new XonshAdapterError("sandbox", `refusing to use ${root} as a case folder`);
+	const work = join(root, "working");
+	mkdirSync(join(work, ".tmp"), { recursive: true });
+
+	const evidenceFiles: string[] = [];
+	const skippedEvidence: string[] = [];
+	for (const path of evidencePaths) {
+		try {
+			const file = canonical(resolve(root, path));
+			if (statSync(file).isFile()) evidenceFiles.push(file);
+			else skippedEvidence.push(path);
+		} catch {
+			skippedEvidence.push(path);
+		}
+	}
+	return {
+		caseDir: root,
+		workDir: canonical(work),
+		evidenceFiles: [...new Set(evidenceFiles)],
+		skippedEvidence,
+	};
+}
+
+/**
+ * The Seatbelt profile for a sandbox with the given numbers of tool roots and
+ * evidence files. Paths are never interpolated: they are passed as `-D`
+ * parameters and referenced with `(param ...)`. Structure adapted from OpenAI
+ * Codex's Seatbelt base policy (Apache-2.0), which follows Chromium's.
+ */
+export function seatbeltProfile(toolRootCount: number, evidenceCount: number): string {
+	const toolRoots = Array.from({ length: toolRootCount }, (_, i) => `  (subpath (param "TOOL_ROOT_${i}"))`);
+	const evidence = Array.from({ length: evidenceCount }, (_, i) => `  (literal (param "EVIDENCE_${i}"))`);
+	return [
+		"(version 1)",
+		"(deny default)",
+		"(allow process-exec)",
+		"(allow process-fork)",
+		"(allow signal (target same-sandbox))",
+		"(allow process-info* (target same-sandbox))",
+		"(allow sysctl-read)",
+		'(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))',
+		"(allow ipc-posix-sem)",
+		"(allow file-read-metadata)",
+		"(allow file-read*",
+		'  (literal "/")',
+		'  (subpath "/System")',
+		'  (subpath "/usr")',
+		'  (subpath "/bin")',
+		'  (subpath "/sbin")',
+		'  (subpath "/opt/homebrew")',
+		'  (subpath "/Library/Developer/CommandLineTools")',
+		'  (subpath "/private/var/select")',
+		'  (subpath "/private/etc")',
+		'  (subpath "/private/var/db/timezone")',
+		'  (subpath "/dev")',
+		...toolRoots,
+		'  (subpath (param "CASE_DIR"))',
+		...evidence,
+		")",
+		'(allow file-write* (subpath (param "WORK_DIR")))',
+		'(allow file-write-data (require-all (path "/dev/null") (vnode-type CHARACTER-DEVICE)))',
+		"; Never execute anything inside the case or any evidence file.",
+		"(deny process-exec",
+		'  (subpath (param "CASE_DIR"))',
+		...evidence,
+		")",
+		"",
+	].join("\n");
+}
+
+/** `sandbox-exec` arguments (profile and parameters) for an installation and case. */
+export function seatbeltArguments(installation: XonshInstallation, sandbox: XonshSandbox): string[] {
+	const args = ["-p", seatbeltProfile(installation.toolRoots.length, sandbox.evidenceFiles.length)];
+	installation.toolRoots.forEach((root, i) => args.push("-D", `TOOL_ROOT_${i}=${root}`));
+	args.push("-D", `CASE_DIR=${sandbox.caseDir}`, "-D", `WORK_DIR=${sandbox.workDir}`);
+	sandbox.evidenceFiles.forEach((file, i) => args.push("-D", `EVIDENCE_${i}=${file}`));
+	return args;
+}
+
+/** Keeps the newest bytes of combined stdout and stderr. */
+class OutputTail {
+	private limit: number;
+	private chunks: Buffer[] = [];
+	private size = 0;
+	truncated = false;
+
+	constructor(limit: number) {
+		this.limit = limit;
+	}
+
+	/** Changes the limit and trims what is already held to it. */
+	setLimit(limit: number): void {
+		this.limit = Math.max(0, Math.floor(limit));
+		this.trim();
+	}
+
+	push(chunk: Buffer): void {
+		this.chunks.push(chunk);
+		this.size += chunk.length;
+		this.trim();
+	}
+
+	private trim(): void {
+		while (this.size > this.limit && this.chunks.length > 0) {
+			const excess = this.size - this.limit;
+			const first = this.chunks[0]!;
+			if (first.length <= excess) {
+				this.chunks.shift();
+				this.size -= first.length;
+			} else {
+				this.chunks[0] = first.subarray(excess);
+				this.size -= excess;
+			}
+			this.truncated = true;
+		}
+	}
+
+	text(): string {
+		return Buffer.concat(this.chunks).toString("utf8");
+	}
+}
+
+/**
+ * Starts the sandboxed runner and waits for its analysis. Nothing has run
+ * when this resolves; call `execute` to run the reported tree or `cancel`.
+ */
+export async function startXonshRun(
+	installation: XonshInstallation,
+	sandbox: XonshSandbox,
+	command: string,
+	options: { readonly analysisTimeoutMs?: number } = {},
+): Promise<PendingXonshRun> {
+	const tmp = join(sandbox.workDir, ".tmp");
+	mkdirSync(tmp, { recursive: true });
+	const env = {
+		PATH: SAFE_PATH,
+		HOME: sandbox.workDir,
+		TMPDIR: `${tmp}/`,
+		LANG: "en_US.UTF-8",
+		LC_ALL: "en_US.UTF-8",
+		TERM: "dumb",
+		PYTHONDONTWRITEBYTECODE: "1",
+	};
+	const child = spawn(
+		SANDBOX_EXEC,
+		[...seatbeltArguments(installation, sandbox), installation.python, "-I", "-B", XONSH_RUNNER_PATH],
+		{ cwd: sandbox.caseDir, env, stdio: ["pipe", "pipe", "pipe", "pipe"], detached: true },
+	);
+
+	// Bounds anything printed before execution; execute() applies the caller's limit.
+	const output = new OutputTail(64 * 1024);
+	child.stdout?.on("data", (chunk: Buffer) => output.push(chunk));
+	child.stderr?.on("data", (chunk: Buffer) => output.push(chunk));
+
+	const messages: Record<string, unknown>[] = [];
+	const waiters: (() => void)[] = [];
+	let protocolError: string | undefined;
+	let pending = "";
+	const protocol = child.stdio[3] as NodeJS.ReadableStream;
+	protocol.on("data", (chunk: Buffer) => {
+		pending += chunk.toString("utf8");
+		if (pending.length > MAX_PROTOCOL_LINE) {
+			protocolError = "protocol message too large";
+			kill();
+		}
+		let newline = pending.indexOf("\n");
+		while (newline !== -1) {
+			const line = pending.slice(0, newline);
+			pending = pending.slice(newline + 1);
+			try {
+				const message = JSON.parse(line) as unknown;
+				if (typeof message === "object" && message !== null) messages.push(message as Record<string, unknown>);
+			} catch {
+				protocolError = "malformed protocol message";
+			}
+			newline = pending.indexOf("\n");
+		}
+		for (const notify of waiters.splice(0)) notify();
+	});
+
+	let exitCode: number | null | undefined;
+	let spawnError: string | undefined;
+	const closed = new Promise<void>((resolveClosed) => {
+		child.on("error", (error) => {
+			spawnError = errorMessage(error);
+			resolveClosed();
+		});
+		child.on("close", (code) => {
+			exitCode = code;
+			for (const notify of waiters.splice(0)) notify();
+			resolveClosed();
+		});
+	});
+
+	function kill(): void {
+		if (child.pid === undefined || exitCode !== undefined) return;
+		try {
+			process.kill(-child.pid, "SIGKILL");
+		} catch {
+			// Already gone.
+		}
+	}
+
+	function nextMessage(type: string, timeoutMs: number): Promise<Record<string, unknown> | undefined> {
+		return new Promise((resolveMessage) => {
+			const timer = setTimeout(() => resolveMessage(undefined), timeoutMs);
+			const check = () => {
+				const message = messages.find((candidate) => candidate.type === type);
+				if (message || exitCode !== undefined || spawnError || protocolError) {
+					clearTimeout(timer);
+					resolveMessage(message);
+				} else {
+					waiters.push(check);
+				}
+			};
+			check();
+		});
+	}
+
+	child.stdin?.on("error", () => {
+		// The runner may exit before reading; the close handler reports it.
+	});
+	child.stdin?.write(`${JSON.stringify({ command })}\n`);
+
+	const raw = await nextMessage("analysis", options.analysisTimeoutMs ?? 20_000);
+	if (!raw) {
+		kill();
+		await closed;
+		const detail = spawnError ?? protocolError ?? `runner exited with ${String(exitCode)} before reporting`;
+		throw new XonshAdapterError("analysis", `${detail}${output.text() ? `: ${output.text().slice(-500)}` : ""}`);
+	}
+
+	let analysis: ShellAnalysis;
+	try {
+		analysis = parseShellAnalysis({ ok: raw.ok, error: raw.error, version: raw.xonsh, statements: raw.statements }, "xonsh");
+	} catch (error) {
+		kill();
+		throw new XonshAdapterError("analysis", `invalid analysis from runner: ${errorMessage(error)}`);
+	}
+
+	let started = false;
+	return {
+		analysis,
+		cancel(): void {
+			if (started) return;
+			started = true;
+			kill();
+		},
+		async execute(executeOptions: XonshExecuteOptions): Promise<XonshRunResult> {
+			if (started) {
+				return { status: "failed", reason: "run already started or cancelled", output: "", truncated: false };
+			}
+			started = true;
+			if (!analysis.ok) {
+				kill();
+				return { status: "failed", reason: analysis.error, output: "", truncated: false };
+			}
+			output.setLimit(executeOptions.maxOutputBytes);
+			let outcome: "timed-out" | "aborted" | undefined;
+			const timer = setTimeout(() => {
+				outcome = "timed-out";
+				kill();
+			}, executeOptions.timeoutMs);
+			const onAbort = () => {
+				outcome = "aborted";
+				kill();
+			};
+			if (executeOptions.signal?.aborted) onAbort();
+			executeOptions.signal?.addEventListener("abort", onAbort, { once: true });
+			child.stdin?.end(`${JSON.stringify({ run: true })}\n`);
+			await closed;
+			clearTimeout(timer);
+			executeOptions.signal?.removeEventListener("abort", onAbort);
+
+			const text = output.text();
+			if (outcome) return { status: outcome, output: text, truncated: output.truncated };
+			const result = messages.find((message) => message.type === "result");
+			if (!result || typeof result.status !== "number") {
+				const reason = spawnError ?? protocolError ?? `runner exited with ${String(exitCode)} without a result`;
+				return { status: "failed", reason, output: text, truncated: output.truncated };
+			}
+			return {
+				status: "exited",
+				exitCode: result.status,
+				output: text,
+				truncated: output.truncated,
+				...(typeof result.error === "string" ? { error: result.error } : {}),
+			};
+		},
+	};
+}
