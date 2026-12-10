@@ -15,6 +15,7 @@
 		"build": "npm run build --workspace @aidi/core && npm run build --workspace @aidi/tool-adapters && npm run build --workspace @aidi/pi-extension && npm run build --workspace @aidi/cli",
 		"check": "npm run check --workspace @aidi/core && npm run check --workspace @aidi/tool-adapters && npm run check --workspace @aidi/pi-extension && npm run check --workspace @aidi/cli && npm run check:engine",
 		"check:engine": "npm --prefix engine/aidi run check",
+		"build:vmd": "zsh scripts/build-vmd.zsh",
 		"test": "npm run build && npm run test --workspace @aidi/core && npm run test --workspace @aidi/tool-adapters && npm run test --workspace @aidi/pi-extension && npm run test --workspace @aidi/cli"
 	}
 }

@@ -1,0 +1,174 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://aidi.local/schemas/vmd-protocol/v1.json",
+	"title": "aidi-vmd protocol, major version 1",
+	"description": "JSON-RPC 2.0 between the Aïdi harness and aidi-vmd over the helper's standard input and output, one message per line (ADR 0006). The harness starts the helper as a child process for one session. Requests are limited to 65536 bytes per line; a longer line is answered with error -32600 and id null. Every request must carry an integer or string id. A message without an id is a notification: as JSON-RPC 2.0 requires, it is never answered; this protocol defines none, so the helper logs it to standard error and ignores it. Batches (arrays) are answered with error -32600; text that is not JSON with -32700. A final line without a newline is ignored. Unknown members, methods, and params are rejected, never ignored.",
+	"oneOf": [
+		{ "$ref": "#/$defs/helloRequest" },
+		{ "$ref": "#/$defs/capabilitiesRequest" },
+		{ "$ref": "#/$defs/helloResponse" },
+		{ "$ref": "#/$defs/capabilitiesResponse" },
+		{ "$ref": "#/$defs/errorResponse" }
+	],
+	"$defs": {
+		"id": {
+			"description": "Echoed unchanged. An integer, or a string of 1 to 128 UTF-8 bytes. Null only in errors for requests whose id could not be read.",
+			"oneOf": [{ "type": "integer" }, { "type": "string", "minLength": 1, "maxLength": 128 }]
+		},
+		"helloRequest": {
+			"description": "Handshake. The helper answers with error -32000 when it does not speak the requested protocol.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "method", "params"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"method": { "const": "vmd.hello" },
+				"params": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["protocol"],
+					"properties": { "protocol": { "const": "aidi-vmd/1" } }
+				}
+			}
+		},
+		"capabilitiesRequest": {
+			"description": "Reports what this Mac and this helper build can do. Touches no virtual machine.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "method"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"method": { "const": "vmd.capabilities" },
+				"params": { "type": "object", "maxProperties": 0 }
+			}
+		},
+		"helper": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["version", "commit"],
+			"properties": {
+				"version": { "type": "string", "description": "Helper semantic version." },
+				"commit": {
+					"type": "string",
+					"description": "git describe --always --dirty at build time. A -dirty suffix means the build included uncommitted changes."
+				}
+			}
+		},
+		"helloResponse": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "result"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"result": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["protocol", "version", "commit"],
+					"properties": {
+						"protocol": { "const": "aidi-vmd/1" },
+						"version": { "type": "string" },
+						"commit": { "type": "string" }
+					}
+				}
+			}
+		},
+		"capabilitiesResponse": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "result"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"result": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["protocol", "helper", "host", "virtualization", "features"],
+					"properties": {
+						"protocol": { "const": "aidi-vmd/1" },
+						"helper": { "$ref": "#/$defs/helper" },
+						"host": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["arch", "translated", "model", "macos", "cpuCount", "memoryBytes"],
+							"properties": {
+								"arch": { "enum": ["arm64", "x86_64"], "description": "Architecture the helper was compiled for." },
+								"translated": { "type": "boolean", "description": "True when the helper runs under Rosetta 2." },
+								"model": { "type": "string", "description": "hw.model, for example MacBookPro16,2." },
+								"macos": { "type": "string", "description": "Host macOS version, for example 15.7.7." },
+								"cpuCount": { "type": "integer", "minimum": 1 },
+								"memoryBytes": { "type": "integer", "minimum": 0 }
+							}
+						},
+						"virtualization": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["supported", "entitled", "maxCPUs", "minMemoryBytes", "maxMemoryBytes"],
+							"properties": {
+								"supported": { "type": "boolean", "description": "VZVirtualMachine.isSupported on this host." },
+								"entitled": {
+									"type": "boolean",
+									"description": "Whether this binary's signature carries com.apple.security.virtualization. False for an unsigned build."
+								},
+								"maxCPUs": { "type": "integer", "minimum": 0 },
+								"minMemoryBytes": { "type": "integer", "minimum": 0 },
+								"maxMemoryBytes": { "type": "integer", "minimum": 0 }
+							}
+						},
+						"features": {
+							"type": "object",
+							"additionalProperties": false,
+							"description": "What the framework reports or the platform allows. Reported, not proven by booting a guest.",
+							"required": [
+								"linuxGuests",
+								"efiBoot",
+								"vsock",
+								"fileHandleNetwork",
+								"macOSGuests",
+								"saveRestore",
+								"rosetta",
+								"nestedVirtualization"
+							],
+							"properties": {
+								"linuxGuests": { "type": "boolean" },
+								"efiBoot": { "type": "boolean" },
+								"vsock": { "type": "boolean" },
+								"fileHandleNetwork": { "type": "boolean" },
+								"macOSGuests": { "type": "boolean", "description": "Apple silicon only." },
+								"saveRestore": { "type": "boolean", "description": "Apple silicon and macOS 14 or later only." },
+								"rosetta": { "enum": ["installed", "not-installed", "not-supported"] },
+								"nestedVirtualization": {
+									"type": "boolean",
+									"description": "VZGenericPlatformConfiguration.isNestedVirtualizationSupported (macOS 15 or later)."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"errorResponse": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "error"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+				"error": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["code", "message"],
+					"properties": {
+						"code": {
+							"enum": [-32700, -32600, -32601, -32602, -32603, -32000],
+							"description": "-32700 parse error, -32600 invalid request, -32601 method not found, -32602 invalid params, -32603 internal error, -32000 protocol mismatch."
+						},
+						"message": { "type": "string" }
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,36 @@
+# aidi-vmd
+
+Aïdi's VM helper: a small Swift program and the only component that uses Virtualization.framework or launches QEMU (ADRs 0005 and 0006). It imports no repository package; the harness reaches it only through the protocol in `schemas/vmd-protocol/`.
+
+## Status
+
+Milestone 1 implements the handshake and the capability report. It creates, starts, and touches no virtual machine.
+
+| Method | Purpose |
+| --- | --- |
+| `vmd.hello` | Protocol handshake: the client asks for `aidi-vmd/1`, the helper confirms or answers -32000 |
+| `vmd.capabilities` | Host architecture and macOS version, whether Virtualization.framework is supported and the binary is entitled, guest limits, and platform features (save and restore, macOS guests, Rosetta, nested virtualization) |
+
+Features are reported by the framework or derived from the platform. They are not proven by booting a guest.
+
+## Build
+
+Every Mac builds and signs its own copy; no binary is distributed. The Xcode Command Line Tools are enough, and no Apple developer account is needed.
+
+```text
+npm run build:vmd        # or: zsh scripts/build-vmd.zsh
+```
+
+The script embeds `git describe --always --dirty` (reported as `helper.commit` in every reply that carries it), builds a release binary, copies it to `apps/vmd/bin/aidi-vmd`, ad-hoc signs it with `aidi-vmd.entitlements`, and fails if the signature carries anything other than `com.apple.security.virtualization`. An unsigned `swift build` binary runs but reports `entitled: false` and cannot start VMs.
+
+Never add `com.apple.vm.networking`: guests get networking only through the file-handle cable (ADR 0007).
+
+## Running
+
+The harness starts the helper as a child process for one session. It reads one JSON-RPC 2.0 request per line on standard input, answers on standard output, and logs to standard error. It exits when standard input closes, so it never outlives the session. The only command-line argument is `--version`.
+
+```text
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"vmd.capabilities"}' | apps/vmd/bin/aidi-vmd
+```
+
+Input is parsed strictly: requests over 64 KiB, batches, unknown members, methods, or params are rejected with a JSON-RPC error rather than guessed at. Messages without an id are notifications, which JSON-RPC 2.0 forbids answering; the protocol defines none, so the helper logs and ignores them.

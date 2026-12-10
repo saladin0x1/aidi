@@ -1,0 +1,3 @@
+.build/
+bin/
+Sources/aidi-vmd/BuildInfo.generated.swift
