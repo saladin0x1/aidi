@@ -1,0 +1,30 @@
+{
+	"name": "@aidi/cli",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Aïdi case-workspace CLI — the preview composition root",
+	"type": "module",
+	"license": "MIT",
+	"author": "Aïdi Forensics Project",
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"bin": {
+		"aidi": "./dist/cli.js"
+	},
+	"main": "./dist/cli.js",
+	"types": "./dist/cli.d.ts",
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"check": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@aidi/core": "0.1.0"
+	},
+	"devDependencies": {
+		"@types/node": "22.19.19",
+		"typescript": "7.0.2",
+		"vitest": "4.1.12"
+	}
+}

@@ -1,0 +1,19 @@
+{
+	"name": "aidi",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Personal macOS lab for LLM-assisted digital forensics, binary analysis, and contained malware research",
+	"workspaces": [
+		"packages/*",
+		"apps/cli"
+	],
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"scripts": {
+		"build": "npm run build --workspace @aidi/core && npm run build --workspace @aidi/cli",
+		"check": "npm run check --workspace @aidi/core && npm run check --workspace @aidi/cli",
+		"test": "npm run test --workspace @aidi/core && npm run test --workspace @aidi/cli"
+	}
+}

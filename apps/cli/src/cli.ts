@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+/**
+ * aidi — the single composition root.
+ *
+ * One command, like pi: `aidi` starts the agent harness (interactive
+ * sessions, /resume, tools), and `aidi case …` manages the case workspace
+ * of the current folder. Everything that is not `case` is passed through to
+ * the engine CLI untouched, so no feature of the harness is duplicated here.
+ *
+ * Folder scoping mirrors pi sessions: a case is a directory with case.json,
+ * and every case command defaults to the current directory.
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { type Confidence, type EventId } from "@aidi/core";
+import { runInit } from "./commands/init.ts";
+import { runIngest } from "./commands/ingest.ts";
+import { runList } from "./commands/list.ts";
+import { runStatus } from "./commands/status.ts";
+import { parseConfidence, runFindingAdd, runFindingReview } from "./commands/finding.ts";
+import { runReport } from "./commands/report.ts";
+import { CliError } from "./cli-error.ts";
+import { resolveCaseDir } from "./layout.ts";
+import { CLI_VERSION } from "./version.ts";
+
+/** Path of the engine CLI bundle, resolved from this package's build output. */
+const ENGINE_CLI = "../../../engine/aidi/packages/forensic-agent/dist/bundle/cli.js";
+
+function engineCliPath(): string {
+	const here = dirname(fileURLToPath(import.meta.url));
+	return resolve(here, ENGINE_CLI);
+}
+
+/** Passes arguments through to the agent harness and mirrors its exit code. */
+function delegateToEngine(args: readonly string[]): void {
+	const engine = engineCliPath();
+	if (!existsSync(engine)) {
+		throw new CliError(`agent harness not built: ${engine}`);
+	}
+	const result = spawnSync(process.execPath, [engine, ...args], { stdio: "inherit" });
+	if (result.error) {
+		throw new CliError(`failed to start the agent harness: ${result.error.message}`);
+	}
+	// A signal death (Ctrl+C during the TUI) must not look like a crash.
+	process.exitCode = result.status ?? (result.signal ? 130 : 1);
+}
+
+interface ParsedTokens {
+	flags: Map<string, string[]>;
+	positionals: string[];
+}
+
+function parseTokens(tokens: readonly string[]): ParsedTokens {
+	const flags = new Map<string, string[]>();
+	const positionals: string[] = [];
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i]!;
+		if (token === "--") {
+			positionals.push(...tokens.slice(i + 1));
+			break;
+		}
+		if (!token.startsWith("--")) {
+			positionals.push(token);
+			continue;
+		}
+		const equals = token.indexOf("=");
+		const name = (equals === -1 ? token : token.slice(0, equals)).slice(2);
+		if (name.length === 0) throw new CliError("empty flag name");
+		const inlineValue = equals === -1 ? undefined : token.slice(equals + 1);
+		const value = inlineValue ?? tokens[++i];
+		if (value === undefined) throw new CliError(`flag --${name} needs a value`);
+		const existing = flags.get(name) ?? [];
+		existing.push(value);
+		flags.set(name, existing);
+	}
+	return { flags, positionals };
+}
+
+function requireFlag(flags: Map<string, string[]>, name: string): string {
+	const value = flags.get(name)?.[0];
+	if (value === undefined) throw new CliError(`missing required flag --${name}`);
+	return value;
+}
+
+function singleFlag(flags: Map<string, string[]>, name: string): string | undefined {
+	const values = flags.get(name);
+	if (values && values.length > 1) throw new CliError(`flag --${name} may appear only once`);
+	return values?.[0];
+}
+
+/** The case directory: --case <dir> when given, otherwise the current directory. */
+function caseDirFrom(flags: Map<string, string[]>): string {
+	const given = singleFlag(flags, "case");
+	return resolveCaseDir(given ?? ".");
+}
+
+const CASE_USAGE = `aidi case ${CLI_VERSION} — case workspace commands
+
+Usage (inside a case folder, or with --case <dir>):
+  aidi case init [dir] --name <name> [--description <text>]
+                (dir defaults to the current folder, like a pi session)
+  aidi case ingest <file>... [--case <dir>]
+  aidi case list [--case <dir>]
+  aidi case status [--case <dir>]
+  aidi case finding add --claim <text> [--confidence low|medium|high]
+                [--question <Q1024>] [--supports <eventIds,comma-separated>]
+                [--limitation <text>]... [--case <dir>]
+  aidi case finding review <findingId> --state confirmed|disproved [--case <dir>]
+  aidi case report [--case <dir>]
+  aidi case help
+
+A case folder contains case.json plus evidence/, derived/, audit/, indexes/,
+reports/, and working/. Commands without --case use the current directory and
+fail closed if it is not a case.
+
+Everything else you type after 'aidi' goes to the agent harness unchanged
+('aidi', 'aidi --help', 'aidi -r', ...), exactly like pi: sessions belong to
+folders and /resume lists this folder's sessions.`;
+
+async function runCaseCommand(rest: readonly string[]): Promise<void> {
+	const subcommand = rest[0];
+	const tokens = rest.slice(1);
+	if (subcommand === undefined || subcommand === "help" || subcommand === "--help") {
+		console.log(CASE_USAGE);
+		return;
+	}
+	const parsed = parseTokens(tokens);
+
+	switch (subcommand) {
+		case "init": {
+			const target = parsed.positionals[0] ?? ".";
+			if (target.startsWith("-")) {
+				throw new CliError("init target must be a directory path, not a flag");
+			}
+			runInit({
+				caseDir: resolveCaseDir(target),
+				name: requireFlag(parsed.flags, "name"),
+				description: singleFlag(parsed.flags, "description"),
+			});
+			return;
+		}
+		case "ingest": {
+			const files = parsed.positionals;
+			if (files.length === 0) {
+				throw new CliError("ingest needs at least one file path");
+			}
+			await runIngest({ caseDir: caseDirFrom(parsed.flags), files });
+			return;
+		}
+		case "list": {
+			runList({ caseDir: caseDirFrom(parsed.flags) });
+			return;
+		}
+		case "status": {
+			runStatus({ caseDir: caseDirFrom(parsed.flags) });
+			return;
+		}
+		case "finding": {
+			const caseDir = caseDirFrom(parsed.flags);
+			const action = parsed.positionals[0];
+			if (action === "add") {
+				const confidence = singleFlag(parsed.flags, "confidence") ?? "medium";
+				const supports = (singleFlag(parsed.flags, "supports") ?? "")
+					.split(",")
+					.map((id) => id.trim())
+					.filter((id) => id.length > 0);
+				runFindingAdd({
+					caseDir,
+					claim: requireFlag(parsed.flags, "claim"),
+					confidence: parseConfidence(confidence) as Confidence,
+					questionId: singleFlag(parsed.flags, "question"),
+					supports: supports as EventId[],
+					limitations: parsed.flags.get("limitation") ?? [],
+				});
+				return;
+			}
+			if (action === "review") {
+				const findingId = parsed.positionals[1];
+				if (findingId === undefined) {
+					throw new CliError("finding review needs a finding id");
+				}
+				const state = singleFlag(parsed.flags, "state");
+				if (state !== "confirmed" && state !== "disproved") {
+					throw new CliError("--state must be confirmed or disproved");
+				}
+				runFindingReview({ caseDir, findingId, state });
+				return;
+			}
+			throw new CliError("finding needs an action: add or review");
+		}
+		case "report": {
+			runReport({ caseDir: caseDirFrom(parsed.flags) });
+			return;
+		}
+		default:
+			throw new CliError(`unknown case command: ${subcommand} (try: aidi case help)`);
+	}
+}
+
+async function main(): Promise<void> {
+	const argv = process.argv.slice(2);
+	if (argv[0] === "case") {
+		await runCaseCommand(argv.slice(1));
+		return;
+	}
+	// `aidi help` shows both surfaces, then the harness help.
+	if (argv[0] === "help") {
+		console.log(CASE_USAGE);
+		console.log("\n--- agent harness ---\n");
+		delegateToEngine(["--help"]);
+		return;
+	}
+	delegateToEngine(argv);
+}
+
+main().catch((error: unknown) => {
+	if (error instanceof CliError) {
+		console.error(`error: ${error.message}`);
+	} else {
+		console.error(error);
+	}
+	process.exitCode = 1;
+});

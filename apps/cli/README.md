@@ -1,7 +1,31 @@
 # Aïdi CLI
 
-This application is the product composition root. It combines the local Pi-derived engine in `engine/aidi/` with Aïdi's integration layer, case storage, policy, toolsets, and terminal experience.
+The `aidi` composition root: one command, like pi. Everything that is not `case` passes through to the agent harness in `engine/aidi/`; case commands manage the forensic case workspace of the current folder.
 
-The CLI must explicitly select Aïdi's agent and session directories and must not inherit state from an existing Pi installation.
+## Usage
 
-Domain models and forensic-tool logic belong in the root packages. This directory coordinates those components; it is not a general-purpose library or evidence store.
+```text
+aidi                                  # interactive agent session (engine)
+aidi --help, aidi -r, …               # agent harness, unchanged
+aidi case init [dir] --name <name>    # make a folder a case (dir defaults to .)
+aidi case ingest <file>...            # hash and register evidence (SHA-256 first)
+aidi case list / status               # inspect the case
+aidi case finding add --claim …       # record a claim (cited events make it recorded)
+aidi case finding review <id> --state confirmed|disproved   # the human gate
+aidi case report                      # deterministic markdown report
+```
+
+Folder scoping mirrors pi sessions: every case command uses the current directory unless `--case <dir>` is given, and fails closed when the folder has no `case.json`.
+
+## Case workspace layout
+
+| Path | Purpose |
+| --- | --- |
+| `case.json` | Versioned snapshot of the case store (`@aidi/core` records) |
+| `evidence/`, `derived/`, `audit/`, `indexes/`, `reports/`, `working/` | Standard case layout from `docs/architecture.md` |
+
+Ingest never modifies the source file: it streams it once for hashing and records the tool run, evidence item, and `fs:file:ingested` event. The audit log is append-only JSONL; it is not tamper-evident.
+
+## Build
+
+The root npm workspace builds core then CLI: `npm run build`. The launcher resolves the engine bundle relative to this package, so build `engine/aidi` too (`npm run build` there) before using non-case commands.
