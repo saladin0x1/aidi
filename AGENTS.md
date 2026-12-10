@@ -6,6 +6,8 @@ Read this file before changing the repository.
 
 Aïdi is a personal macOS laboratory for exploring LLM-assisted digital forensics, binary analysis, and contained malware research. It is built for curiosity, research, and learning through investigation rather than coursework or enterprise case management.
 
+Aïdi works by controlling virtual machines. The macOS host is the controller: it runs the agent, the case store, and the audit log. Investigations happen inside disposable guests that Aïdi creates, interrogates, and destroys, and the agent acts on them through narrow VM-control tools rather than a host shell. The host is never the subject of analysis: do not design features that collect or examine artifacts from the host itself, and never execute anything a guest produced on the host.
+
 The product is an analysis aid, not an authority. Preserve provenance, make material actions auditable, and never turn an unsupported model statement into a forensic fact.
 
 ## Architectural direction
@@ -74,7 +76,7 @@ Do not use `finding` as a synonym for every parser output.
 
 ## Trust boundaries and safety
 
-Evidence, filenames, archives, metadata, logs, tool output, model output, project files, and remote content are untrusted input.
+Evidence, filenames, archives, metadata, logs, tool output, model output, project files, and remote content are untrusted input. Every guest VM is hostile, and so is everything it emits: command output, files, memory images, network traffic, and guest-agent replies.
 
 - Parse defensively at trust boundaries.
 - Reject path traversal, unsafe archive extraction, device paths, and workspace escapes.

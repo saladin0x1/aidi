@@ -1,21 +1,35 @@
 # Aïdi
 
-Aïdi is a personal macOS laboratory created by a research enthusiast and university student to explore LLM-assisted digital forensics, binary analysis, and contained malware research.
+Aïdi is a personal macOS laboratory for LLM-assisted digital forensics, binary analysis, and contained malware research, created by a research enthusiast and university student.
 
-Built for curiosity: inspect a sample, ask questions, follow the evidence, test ideas, and learn wherever the investigation leads. Aïdi is not coursework, a professional case platform, or a forensic authority. It is playful in purpose, rigorous with evidence, and strict about containment.
+**Aïdi works by controlling virtual machines.** It runs on the Mac as a controller: it starts disposable guests, places a sample or evidence inside, interrogates the running machine, and brings the results back as hashed, provenance-linked records. The Mac that runs Aïdi is never the subject of an investigation, and nothing a guest produces is ever executed on it.
+
+Built for curiosity: detonate a sample in a throwaway guest, ask questions, follow the evidence, test ideas, and learn wherever the investigation leads. Aïdi is not coursework, a professional case platform, or a forensic authority. It is playful in purpose, rigorous with evidence, and strict about containment.
+
+## How it works
+
+This is the intended design; [Current status](#current-status) lists what exists today.
+
+- **The host is the controller.** macOS runs the agent, the case store, and the audit log. It is trusted, and it is not analyzed.
+- **Guests are the lab.** Each investigation runs in a disposable QEMU guest created from a clean base image and discarded afterwards. Everything inside a guest is treated as hostile.
+- **The agent drives the guest, not the Mac.** The model works through narrow VM-control tools: start, snapshot and revert, run a command in the guest, collect a file, capture memory or network traffic. It is not given a shell on the host.
+- **Everything leaving a guest becomes evidence.** Collected files and captures are hashed on arrival, stored in the case workspace, and linked to the tool run that produced them. The host may parse them read-only; it never executes them.
 
 ## Project direction
 
 Aïdi is being built to support:
 
-- evidence registration and hash-first analysis;
-- static inspection of files, binaries, databases, and forensic artifacts;
+- orchestration of disposable QEMU guests: create, snapshot, revert, and destroy;
+- static and dynamic analysis of samples and evidence inside guests;
+- collection from guests with hash-first registration of everything that comes out;
 - correlation across normalized events, entities, timelines, and tool runs;
 - question-led exploration without fixed lessons or predetermined answers;
-- isolated dynamic experiments in disposable QEMU guests;
 - reproducible research notes and evidence-backed findings.
 
-The repository currently contains the controlled Pi-derived runtime and the first version of the forensic domain and correlation core. Evidence adapters, question packs, persistent storage, and QEMU analysis remain under development.
+## Current status
+
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), and a prototype permission gate loaded explicitly with `-e`.
+- **Not yet implemented:** VM orchestration and the guest-control tools, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Architecture
 
@@ -40,6 +54,8 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 
 ## Starting principles
 
+- The host controls; guests are analyzed. The Mac running Aïdi is never the subject of an investigation.
+- Samples run only inside disposable guests, never on the host.
 - Original evidence is immutable by default.
 - Analysis output is written to a separate case workspace.
 - Every material result carries provenance.
