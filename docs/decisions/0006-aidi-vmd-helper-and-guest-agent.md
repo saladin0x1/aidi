@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-10
+- Amended: 2026-12-11 (decisions 4, 10, and 12: guest agent transport,
+  framing, and language, from `docs/research/guest-agent.md`)
 
 ## Context
 
@@ -55,11 +57,25 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    serial log, and the network of ADR 0007. Never: shared directories, the
    Rosetta share, clipboard or display-agent channels, USB, audio, or port
    forwards.
-4. **A minimal guest agent.** The host dials the agent's vsock port; the
-   agent never initiates control. Commands: hello, run-collector,
-   stream-file, heartbeat. Every reply is framed, size-capped, and timed out.
-   Agent output is recorded as an observation tagged pre- or post-detonation;
-   post-detonation output is a signal only (ADR 0008).
+4. **A minimal guest agent.** The agent never initiates control. Commands:
+   hello, run-collector, stream-file, heartbeat; no exec or shell, no file
+   writes, no tunnel, no self-update, and file reads refuse symlinks. Every
+   reply is framed, size-capped, and timed out. Agent output is recorded as
+   an observation tagged pre- or post-detonation; post-detonation output is a
+   signal only (ADR 0008). The channel depends on the engine, because QEMU
+   on a macOS host has no vsock device:
+   - VZ guests (Linux, and macOS on Apple silicon): the agent listens on a
+     fixed vsock port and accepts only peer CID 2, failing closed when the
+     check cannot be made; the host dials with `connect(toPort:)` and
+     registers no socket listener, so the guest cannot connect to the host.
+   - QEMU guests (Windows, and Linux under QEMU): a virtio-serial port whose
+     host end is a chardev Unix socket owned by `aidi-vmd`; the agent opens
+     the port exclusively at boot (`\\.\Global\NAME` on Windows,
+     `/dev/virtio-ports/NAME` on Linux).
+   The host opens one long-lived session before detonation and records
+   connection events, heartbeat gaps, and handshake differences as signals.
+   The agent binary's hash is checked from the guest disk on the host, never
+   from the agent's own report.
 5. **Artifacts after Velociraptor.** Collections are defined as versioned YAML
    artifacts with parameters, preconditions, per-OS collectors, and result
    columns. Aïdi does not adopt Velociraptor's client, server, or transport.
@@ -85,12 +101,18 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    takes Velociraptor's server-and-GUI role as a view only: actions go
    through tools and the permission gate, so the user and the agent drive the
    same operations.
-10. **Guest wire format.** vmd and the guest agent exchange frames over vsock:
-    a 4-byte length, a small JSON header (type, request id, sequence), and
-    optional raw bytes. Every frame has caps on header size, chunk size, and
-    total bytes per file, plus timeouts; a frame that breaks them ends the
-    connection. This keeps the parser that faces hostile data small enough to
-    fuzz thoroughly, which is why gRPC is not used on this side.
+10. **Guest wire format.** One protocol runs unchanged over vsock and
+    virtio-serial, designed for the weaker channel: a single byte stream that
+    may hold bytes from an earlier session. Each session opens with a sync in
+    which both sides discard input until a fresh host nonce is echoed, then a
+    version handshake. Frames carry magic, version, type, request id, and a
+    length checked against a hard cap before any allocation, then a small
+    JSON header and optional raw bytes. One session at a time; file chunks
+    are acknowledged, capped per file, flagged when truncated, and hashed on
+    the host from the bytes received. Every call has a deadline and the host
+    never blocks other work on the agent. This keeps the parser that faces
+    hostile data small enough to fuzz on both sides, which is why gRPC is not
+    used here.
 11. **Repository layout and provenance.** The helper lives in `apps/vmd/`
     (Swift package, no third-party dependencies, its entitlements file
     tracked), the guest agent in `guest/agent/`, golden image recipes in
@@ -99,11 +121,16 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
     `git describe --always --dirty`; the helper reports it in
     `capabilities` and in every tool run, so results trace to the exact
     source, and dirty builds are visible.
-12. **Guest agent language: open.** Go cross-compiles to Linux, Windows, and
-    macOS guests with the installed toolchain. Swift would share protocol
-    types with the helper, but needs the Static Linux SDK for Linux guests and
-    a Windows build host for Windows guests. Decided before the agent is
-    built.
+12. **Guest agent language: Go.** Go cross-compiles static binaries for
+    Linux, Windows, and macOS guests from the Mac with the installed
+    toolchain; Swift would need the Static Linux SDK and a Windows build host.
+    The agent uses the standard library only: raw system calls for Linux
+    vsock, a plain file for virtio-serial, and a start-up scheduled task on
+    Windows. `golang.org/x/sys` is added only when macOS-guest vsock or a real
+    Windows service needs it, vendored and pinned, after the user approves the
+    download. Builds never touch the network (`GOTOOLCHAIN=local`,
+    `GOPROXY=off`, `CGO_ENABLED=0`, `-trimpath`); the host records each
+    binary's SHA-256 and `go version -m` output at build time.
 13. **Helper confinement.** The helper runs under a Seatbelt profile with
     VZ's documented needs (`mach-lookup` of
     `com.apple.Virtualization.VirtualMachine`, sandbox extensions, the run
