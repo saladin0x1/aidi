@@ -1,5 +1,13 @@
 # Aïdi
 
+**There are many agent harnesses, but this one has trust issues.** Aïdi is an AI
+harness for digital forensics and malware research on macOS that trusts
+nothing it cannot check: not the guest, not the evidence, and not its own model.
+
+> **Early, experimental research software.** Aïdi does not start virtual
+> machines yet, so it cannot contain anything. Do not use it with live malware
+> or real case evidence. See [Current status](#current-status).
+
 Aïdi is a personal macOS laboratory for LLM-assisted digital forensics, binary analysis, and contained malware research, created by a research enthusiast and university student.
 
 **Aïdi works by controlling virtual machines.** It runs on the Mac as a controller: it starts disposable guests, places a sample or evidence inside, interrogates the running machine, and brings the results back as hashed, provenance-linked records. The Mac that runs Aïdi is never the subject of an investigation, and nothing a guest produces is ever executed on it.
@@ -30,6 +38,37 @@ Aïdi is being built to support:
 
 - **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools and a sandboxed xonsh shell (ADR 0004), and the first milestone of the `aidi-vmd` helper: built and signed on each Mac, it answers a protocol handshake and a capability report (`aidi vm capabilities`) and starts no virtual machine yet.
 - **Not yet implemented:** starting and controlling guests, the guest agent and guest-control tools, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
+
+## Getting started
+
+Requirements: macOS 13 or later, Node.js 22.19 or later, and the Xcode Command
+Line Tools (`xcode-select --install`) for the VM helper.
+
+```text
+git clone https://github.com/saladin0x1/aidi.git && cd aidi
+npm install
+(cd engine/aidi && npm install --ignore-scripts && npm run build)
+npm run build
+npm run build:vmd                         # optional: build and ad-hoc sign the VM helper
+alias aidi="node $PWD/apps/cli/dist/cli.js"
+```
+
+Then:
+
+```text
+aidi vm capabilities                      # what this Mac and the helper can do
+mkdir lab && cd lab
+aidi case init --name "first case"        # make a folder a case workspace
+aidi case ingest <file>                   # hash, then register a file as evidence
+aidi case status
+aidi auth login <provider>                # store a model provider credential for Aïdi only
+aidi                                      # start an agent session in this case
+```
+
+Aïdi keeps its own agent and session directories and never reads an existing Pi
+installation. Every agent session starts with the permission gate loaded,
+read-only tools plus the sandboxed xonsh shell, and no project context files,
+extensions, or MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 
 ## Architecture
 
@@ -66,4 +105,22 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 - The Pi-derived engine boundary and upstream provenance remain explicit.
 - Forensic domain logic stays independent from the agent runtime.
 
-Read `AGENTS.md` before making changes and `docs/architecture.md` for the package boundaries.
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md): package boundaries, runtime data, and the security model.
+- [`docs/decisions/`](docs/decisions/): architecture decision records, including the engine fork (0002), permission planes (0003), the sandboxed xonsh shell (0004), VM engines (0005), the `aidi-vmd` helper and guest agent (0006), guest network isolation (0007), and contained sample execution (0008).
+- [`docs/research/`](docs/research/): the research behind those decisions, with sources and what remains unverified.
+- [`AGENTS.md`](AGENTS.md): the rules every contributor, human or agent, follows. Read it before making changes.
+
+## Security
+
+Aïdi is built to handle hostile input, so flaws in its containment matter.
+Please report vulnerabilities privately through GitHub's private vulnerability
+reporting (the repository's Security tab, then "Report a vulnerability"), not in
+a public issue.
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). Aïdi contains modified portions of the Pi agent
+toolkit by Earendil Inc., used under the MIT License; see [`NOTICE.md`](NOTICE.md).
+Aïdi is an independent project and is not an official Earendil or Pi distribution.
