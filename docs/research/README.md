@@ -16,6 +16,15 @@ from it.
   isolation on macOS: Virtualization.framework and QEMU by platform, the
   helper's trust boundary, vsock control, warm pools, memory acquisition,
   network isolation, signing, and host confinement. Feeds ADRs 0005 to 0008.
+- [`guest-agent.md`](./guest-agent.md) — the in-guest agent: vsock for VZ
+  guests and virtio-serial for QEMU guests, one framing protocol for both, Go
+  with the standard library only, offline traceable builds, prior-art agents,
+  and hardening against a hostile guest. Feeds ADR 0006.
+- [`windows-lab-guests.md`](./windows-lab-guests.md) — Windows guests: which
+  evaluation images exist, building a minimal image from Microsoft's ISO by
+  recipe, switching off Microsoft's interference, firmware limits under hvf,
+  warm starts from a saved RAM state, freshness after restore, and the
+  detection surface. Feeds ADRs 0005, 0006, and 0008.
 
 ## Method
 
