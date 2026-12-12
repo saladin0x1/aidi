@@ -25,6 +25,11 @@ from it.
   recipe, switching off Microsoft's interference, firmware limits under hvf,
   warm starts from a saved RAM state, freshness after restore, and the
   detection surface. Feeds ADRs 0005, 0006, and 0008.
+- [`mistral-vibe-harness.md`](./mistral-vibe-harness.md) — how Mistral Vibe
+  (Apache-2.0) runs its agent loop, foreground and background processes,
+  tools, subagents, hooks, approvals, and shared server, read from the
+  installed source; what `aidi-vmd` borrows and where Aïdi differs. Feeds
+  ADR 0006.
 
 ## Method
 
