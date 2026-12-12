@@ -13,6 +13,22 @@ Milestone 1 implements the handshake and the capability report. It creates, star
 
 Features are reported by the framework or derived from the platform. They are not proven by booting a guest.
 
+## Roadmap
+
+Each milestone is a thin slice that works end to end before the next starts. Linux under Virtualization.framework comes first because it needs no download and no Windows decision.
+
+| Milestone | Delivers | Blocked on |
+| --- | --- | --- |
+| M2 | Boot and destroy one air-gapped Linux guest: `vm.create`, `vm.start`, `vm.stop`, `vm.destroy`, `vm.status`, numbered `vm.event` notifications, operation receipts, and the guest states of ADR 0006 decision 14. Read-only image store under `~/.aidi/images/<sha256>/`, one copy-on-write clone per run under `~/.aidi/runs/`, boot disk, one-way serial log, and an entropy device only. Done when 20 boots in a row reach the login prompt in the serial log and leave nothing behind. | Nothing |
+| M3 | The Go guest agent answers `hello` and `heartbeat` over vsock, with the framing of decision 10; installed into the image at build time. | M2 |
+| M4 | Fixed collectors and acknowledged file streaming, hashed on the host; results enter the case through the harness as derived artifacts with tool runs. | M3 |
+| M5 | Agent tools (`vm_start`, `vm_wait`, `vm_log`, `vm_collect`, `vm_stop`) behind the permission gate, and the VM panel. | M4 |
+| M6 | The QEMU backend and the Windows golden image. | The Windows decisions in `docs/research/windows-lab-guests.md` section 10 |
+| M7 | The network cable and appliance (ADR 0007). | M5 |
+| M8 | Warm starts. | The restore validation test |
+
+The protocol additions of M2 follow `docs/research/mistral-vibe-harness.md`: operation ids and receipts from the start, because changing a protocol later costs more than getting it right in its first version.
+
 ## Build
 
 Every Mac builds and signs its own copy; no binary is distributed. The Xcode Command Line Tools are enough, and no Apple developer account is needed.

@@ -4,6 +4,9 @@
 - Date: 2026-12-10
 - Amended: 2026-12-11 (decisions 4, 10, and 12: guest agent transport,
   framing, and language, from `docs/research/guest-agent.md`)
+- Amended: 2026-12-12 (decision 2's daemon recipe and new decisions 14 and
+  15: operations, guest states, numbered events, agent-facing VM tools, and
+  concurrency, from `docs/research/mistral-vibe-harness.md`)
 
 ## Context
 
@@ -50,8 +53,11 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    them and replies with path, SHA-256, size, and truncation. The harness and
    its permission gate decide; the helper enforces structural limits
    regardless of what it is asked. A long-running daemon on a Unix socket
-   (mode 0600 with a peer check) is a later option, for a warm pool that
-   outlives a session.
+   is a later option, for a warm pool that outlives a session. If adopted, it
+   holds a lock file for its whole life (a second copy exits untouched),
+   removes its private environment before starting any process, binds a
+   mode 0600 socket inside its own mode 0700 run directory, and identifies
+   each peer by the kernel's audit token, never by a reusable process id.
 3. **A wiring allowlist.** A guest may receive only: a per-run boot disk
    overlay, read-only evidence or sample disks, one vsock device, a one-way
    serial log, and the network of ADR 0007. Never: shared directories, the
@@ -136,6 +142,35 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
     `com.apple.Virtualization.VirtualMachine`, sandbox extensions, the run
     directory), labelled a heuristic layer per ADR 0003. App Sandbox under
     launchd is a later option.
+14. **Operations, guest states, and events.** Every mutating request
+    (`create`, `start`, `stop`, `destroy`, `exec`, `collect`, `capture`)
+    carries a caller-chosen operation id. The helper keeps a receipt per
+    operation keyed by that id and the SHA-256 of the request: a repeat
+    returns the same receipt, and the same id with a different request is
+    refused as a conflict. Before a side effect the helper records it as
+    dispatched in the run directory, so after a crash it can tell "never
+    started" from "may have started". Each guest is one validated state
+    machine: `creating`, `booting`, `running`, `stopping`, `stopped`,
+    `failed`, and `orphaned`, the last meaning the helper cannot confirm the
+    guest is gone; an illegal transition is a helper bug and fails the
+    operation. A stop is staged: a guest shutdown request, a grace period, a
+    forced stop, removal of the overlay, and a report of anything left.
+    State changes are pushed as `vm.event` notifications carrying a
+    per-session sequence number. The helper keeps a bounded buffer of recent
+    events; a client asks for events after a sequence number and receives
+    them, or a `stale_cursor` error after which it reloads full state with
+    `status`. When standard input closes or the helper receives SIGTERM, it
+    stops every guest it started.
+15. **Agent-facing VM tools and concurrency.** Long operations return at
+    once with an operation id: `vm_start` does not wait for the guest to
+    boot. A `vm_wait` tool sleeps until any guest event arrives or a deadline
+    passes, and every notification names its guest and operation, so the
+    agent never polls. Serial logs and collection output are read by byte
+    cursor (`vm_log`) from files the helper writes, never streamed into the
+    conversation. The helper caps live guests and concurrent operations from
+    host memory (initially two or three guests on a 16 GiB Mac) and refuses
+    beyond the cap rather than queueing silently. Each guest has its own
+    overlay and run directory; stopping the session stops every guest.
 
 ## Consequences
 
@@ -146,6 +181,9 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
 - The helper is the most privileged Aïdi process; its protocol needs strict
   parsing tests, fuzzing, and its own threat model.
 - The panel adds UI state that must never become a source of truth.
+- Receipts, the dispatched record, and the event buffer add state the helper
+  must keep consistent across crashes; it starts with the smallest set of
+  states and receipts the milestones need.
 
 ## Alternatives considered
 
