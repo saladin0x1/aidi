@@ -48,9 +48,7 @@ describe("buildSystemPrompt", () => {
 				skills: [],
 			});
 
-			expect(defaultPrompt.startsWith("You are a coding assistant running inside pi, a coding agent harness.")).toBe(
-				true,
-			);
+			expect(defaultPrompt.startsWith("You are Aïdi, a forensic analysis agent for macOS.")).toBe(true);
 			expect(customPrompt.startsWith("You are Exact.\n\n<cwd>")).toBe(true);
 		});
 
@@ -110,20 +108,32 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain(expected);
 		});
 
-		test("instructs models to resolve pi docs and examples under absolute base paths", () => {
+		test("points models at local documentation that outranks general knowledge of Pi", () => {
 			const prompt = buildSystemPrompt({
 				contextFiles: [],
 				skills: [],
 				cwd: process.cwd(),
 			});
 
+			expect(prompt).toContain("- Start with docs/index.md, then read the topic document it links to.");
 			expect(prompt).toContain(
-				"- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
+				"- Local documentation and the active runtime configuration are authoritative when they differ from general knowledge of Pi.",
 			);
-			expect(prompt).toContain("environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)");
 			expect(prompt).toContain(
-				"Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.",
+				"- Before changing the harness, read the relevant local documents in full and follow their cross-references.",
 			);
+		});
+
+		test("states the Pi lineage and how Pi names map to Aïdi", () => {
+			const prompt = buildSystemPrompt({ cwd: "/tmp", selectedTools: [], contextFiles: [], skills: [] });
+
+			expect(prompt).toContain("Aïdi is a fork of Pi, the open-source (MIT) coding-agent harness by Earendil");
+			expect(prompt).toContain("imported from upstream commit b4eb35b");
+			expect(prompt).toContain("- command `pi` is `aidi`");
+			expect(prompt).toContain("- agent directory `~/.pi/agent` is `~/.aidi/agent`; Aïdi never reads `~/.pi`");
+			expect(prompt).toContain("environment variables use the `AIDI_` prefix");
+			expect(prompt).toContain("some inherited ones still use `PI_`");
+			expect(prompt).toContain("never suggest re-enabling them as a fix");
 		});
 	});
 
