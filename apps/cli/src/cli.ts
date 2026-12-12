@@ -2,13 +2,13 @@
 /**
  * aidi — the single composition root.
  *
- * One command, like pi: `aidi` starts the agent harness (interactive
+ * One command: `aidi` starts the agent harness (interactive
  * sessions, /resume, tools), `aidi case …` manages the case workspace of the
  * current folder, and `aidi vm …` talks to the aidi-vmd helper. Everything
  * else is passed through to the engine CLI untouched, so no feature of the
  * harness is duplicated here.
  *
- * Folder scoping mirrors pi sessions: a case is a directory with case.json,
+ * Folder scoping matches the engine's sessions: a case is a directory with case.json,
  * and every case command defaults to the current directory.
  */
 import { spawnSync } from "node:child_process";
@@ -119,7 +119,7 @@ const CASE_USAGE = `aidi case ${CLI_VERSION} — case workspace commands
 
 Usage (inside a case folder, or with --case <dir>):
   aidi case init [dir] --name <name> [--description <text>]
-                (dir defaults to the current folder, like a pi session)
+                (dir defaults to the current folder)
   aidi case ingest <file>... [--case <dir>]
   aidi case list [--case <dir>]
   aidi case status [--case <dir>]
@@ -136,8 +136,8 @@ fail closed if it is not a case.
 
 'aidi vm …' talks to the VM helper (see 'aidi vm help'). Everything else
 you type after 'aidi' goes to the agent harness
-('aidi', 'aidi --help', 'aidi -r', ...), like pi: sessions belong to folders
-and /resume lists this folder's sessions. Every session starts hardened:
+('aidi', 'aidi --help', 'aidi -r', ...). Sessions belong to folders, and
+/resume lists this folder's sessions. Every session starts hardened:
 permission gate loaded, default tools (${DEFAULT_TOOLS}: read-only built-ins
 and the sandboxed xonsh shell) unless you pass --tools, offline startup, and no project context files, extension discovery,
 or MCP servers.`;
