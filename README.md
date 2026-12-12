@@ -110,6 +110,7 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 - [`docs/architecture.md`](docs/architecture.md): package boundaries, runtime data, and the security model.
 - [`docs/decisions/`](docs/decisions/): architecture decision records, including the engine fork (0002), permission planes (0003), the sandboxed xonsh shell (0004), VM engines (0005), the `aidi-vmd` helper and guest agent (0006), guest network isolation (0007), contained sample execution (0008), and the folder as the case (0009).
 - [`docs/research/`](docs/research/): the research behind those decisions, with sources and what remains unverified.
+- [`docs/backlog.md`](docs/backlog.md): deferred work, with where each item came from and what done means.
 - [`AGENTS.md`](AGENTS.md): the rules every contributor, human or agent, follows. Read it before making changes.
 
 ## Security
