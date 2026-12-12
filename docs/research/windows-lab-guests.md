@@ -38,10 +38,12 @@ not a source.
    Windows Security during the build. Everything else is policy in the
    answer file. BitLocker device encryption must be prevented, or the host
    sees only ciphertext on the guest disk [MS].
-4. **Secure Boot is impossible under hvf here.** QEMU's Secure Boot firmware
-   requires SMM, and SMM is refused under hvf [local]. The build skips the
-   Windows 11 Secure Boot check; IoT Enterprise LTSC treats it as optional
-   [MS].
+4. **Secure Boot is not available with Homebrew's firmware.** Its Secure
+   Boot firmware requires SMM, SMM is refused under hvf, and its descriptor
+   declares no enrolled keys [local]. A firmware built without SMM can do
+   Secure Boot, more weakly against the guest kernel [src]; it is untested
+   here. The build skips the Windows 11 Secure Boot check; IoT Enterprise
+   LTSC treats it as optional [MS].
 5. **Warm starts: restore a saved RAM state, on demand, one guest at a time.**
    Save the idle guest once to an immutable state file (file migration with
    mapped-ram); each run restores it in a fresh QEMU process over a fresh
@@ -53,16 +55,24 @@ not a source.
    reseed, SID, MachineGuid, computer name, and MAC are shared by every run
    from one state. The clock is reset after restore; the rest is recorded in
    each run's provenance.
+7. **Every evaluation needs one online activation per bake.** Offline,
+   never-activated installs are reported unlicensed from first boot or after
+   a short grace [3p]; Microsoft documents no offline activation for the
+   evaluation channel. Keeping the guest air-gapped at run time therefore
+   means an approved, recorded network step at bake time (an ADR, under
+   AGENTS.md and ADR 0007), or a paid licence. Re-baking every 90 days to run
+   a lab indefinitely may itself fall outside the evaluation terms, which
+   were not read. Section 10 records the edition verdict.
 
 ## 1. What Microsoft offers (checked 2026-12-11)
 
 | Image | Arch | Length | Published hashes | Notes |
 | --- | --- | --- | --- | --- |
 | Windows 11 Enterprise Evaluation 26H2 | x64, Arm64 | 90 days | x64 only (KB5130867) [MS] | Build 26300.9457 [3p]; 24H2 and 25H2 evaluations withdrawn [MS] |
-| Windows 11 Enterprise LTSC 2024 Evaluation | x64 | 90 days | not listed [MS] | No Store, fewer feature updates |
-| Windows 11 IoT Enterprise LTSC 2024 Evaluation | x64, ARM64 | 90 days | PDF list including ARM64 [MS, not opened] | TPM and Secure Boot optional, BIOS boot allowed [MS] |
+| Windows 11 Enterprise LTSC 2024 Evaluation | x64 | 90 days | possibly in Microsoft's Enterprise hash PDF [MS, not opened] | No Store, fewer feature updates |
+| Windows 11 IoT Enterprise LTSC 2024 Evaluation | x64, ARM64 | 90 days | Microsoft's list does not match the served ISOs [3p] | TPM and Secure Boot optional, BIOS boot allowed [MS] |
 | Windows Server 2025 Evaluation | x64 | 180 days | none found | Must activate online within 10 days or it shuts down [MS] |
-| Windows 10 Enterprise Evaluation | x64 | — | — | Page redirects to an end-of-support post [MS]; LTSC 2021 reportedly still downloadable [3p] |
+| Windows 10 Enterprise Evaluation | x64 | — | — | Pages redirect to an end-of-support post [MS]; LTSC 2021 reportedly still served through an old link [3p]; its support ends 2027-01-12 [MS] |
 
 At expiry, or unactivated: black desktop, a "not genuine" notice, and a
 shutdown every hour [MS]. Rearm counts are undocumented for client
@@ -71,6 +81,24 @@ IT professionals evaluating for an organisation; whether that covers a
 personal lab was not established, and freezing the guest clock to dodge
 expiry would both risk the licence terms and break forensic invariant 6
 [inference]. The image is re-baked before it expires instead.
+
+Corrections from the edition review (section 10):
+
+- The 90 days appear to start at online activation. Offline installs are
+  reported unlicensed from first boot or after a short grace (error
+  0xC004F009), phone activation is retired, and rearm also appears to need
+  Microsoft's server [3p]. "Re-bake before it expires" therefore presumes
+  one online activation per bake.
+- A Microsoft-side moderator wrote in November 2026 that an evaluation
+  "should not be used beyond the permitted evaluation period" and that
+  network isolation does not change the terms [3p]. Serial re-baking is an
+  unclear licence position, not a settled one.
+- The IoT LTSC hash list holds values for the older 26100.1 ISOs. Users
+  compute `2CEE70BD...CB29` for the served x64 ISO (5,060,020,224 bytes,
+  26100.1742) and `3DCDBA9C...32E8` for ARM64; Microsoft has not confirmed
+  either, and the download page's hash link has been broken since at least
+  February 2025 [3p]. Only Enterprise 26H2 x64 has a Microsoft hash that no
+  one reports mismatching (KB5130867).
 
 ## 2. What malware sandboxes run
 
@@ -269,12 +297,51 @@ Pool: on 16 GiB with no page sharing, one guest at a time, at most two at
   performance" [doc].
 - Windows on Arm under QEMU `virt` with hvf, edk2-aarch64 firmware, and ARM64
   virtio-win works [3p]. Images: 26H2 Enterprise Arm64 evaluation (no
-  published hash) or IoT Enterprise LTSC 2024 ARM64 evaluation (hash list).
+  published hash) or IoT Enterprise LTSC 2024 ARM64 evaluation (Microsoft's
+  list does not match the served ISO; users compute `3DCDBA9C...32E8`).
 - Prism emulates x86 and x64 user-mode code only, no drivers, and
   `IsWow64Process2` reveals the Arm host [MS]: kernel-mode samples need the
   Intel Mac or TCG. QEMU 11.1 adds Arm nested virtualization; keep it off.
 - macOS 26 is the last release for Intel Macs [3p], so the Intel Windows path
   has a horizon.
+
+## 10. Edition verdict (swarm review, 2026-12-11)
+
+Four researchers built a dossier per edition, a red team attacked each, and
+three judges ranked them under different weights. Research only: no ISO,
+PDF, or tool was downloaded.
+
+| Judge (heaviest weights) | 1st | 2nd | 3rd | 4th |
+| --- | --- | --- | --- | --- |
+| Forensic provenance (provenance, sustainability) | Enterprise 26H2 | IoT LTSC 2024 | Enterprise LTSC 2024 | Server 2025 |
+| Malware realism (realism, control, host fit) | Enterprise 26H2 | IoT LTSC 2024 | Enterprise LTSC 2024 | Server 2025 |
+| Operator on this Mac (host fit, minimalism, control) | IoT LTSC 2024 | Enterprise LTSC 2024 | Server 2025 | Enterprise 26H2 |
+
+- **Majority: Windows 11 Enterprise Evaluation 26H2 x64.** It is the only
+  candidate whose ISO can be checked against a Microsoft hash no one reports
+  mismatching, it is current within months, and it has the best-documented
+  controls on a client edition.
+- **Fallback: Windows 11 IoT Enterprise LTSC 2024 x64.** It fits this host
+  best (TPM and Secure Boot optional, most minimal, stable for two years,
+  ARM64 sibling) but its hash is corroborated only by third parties, and its
+  fingerprint is rarer. The two majority judges' own dissents both argued
+  for it: the margin is small.
+- **Not chosen:** Enterprise LTSC 2024 (IoT LTSC dominates it) and Server
+  2025 (wrong default victim, unproven agent channel). Server stays a
+  possible later "server victim" profile. Windows 10 LTSC 2021 is not
+  offered and loses support in January 2027.
+- **Conditions shared by all three judges:**
+  1. an approved, recorded online activation per bake (temporary NIC, no
+     sample present, `slmgr /dlv` recorded, NIC removed before freezing);
+  2. the licence inside the ISO read first; if it bars personal research or
+     serial re-baking, the answer is a paid licence, not a workaround;
+  3. a throwaway bake that proves the setup bypass under hvf, vioserial,
+     Defender off, and activation surviving restore and per-run identity;
+  4. every run records the evasion surface (evaluation edition, no TPM,
+     Secure Boot off, no VBS, install age, frozen patch level).
+- **Horizon:** Homebrew has moved Intel macOS to Tier 3 and macOS 26 is the
+  last Intel release [3p]; pin the QEMU build in use. The 26H2 evaluation is
+  likely replaced in autumn 2027, so the recipe is re-validated yearly.
 
 ## Contradictions and corrections
 
@@ -282,17 +349,29 @@ Pool: on 16 GiB with no page sharing, one guest at a time, at most two at
    not mix with overlays. Overlays win here.
 2. Migration on Intel hvf needs `invtsc` off, while VM-detection hardening
    wants it on.
-3. Rearm counts are reported as 2, 3, or 6; `slmgr /dlv` in the guest is
-   authoritative.
-4. Smart App Control re-enabling: Microsoft's FAQ says possible, users say
-   not.
+3. Rearm counts are reported as 2, 3, or 6, and 2026 users report 1 on
+   Server 2025; `slmgr /dlv` in the guest is authoritative.
+4. Smart App Control re-enabling: Microsoft now says it can be toggled
+   without a clean install; on 26H2, `VerifiedAndReputablePolicyState=0`
+   plus `CiTool -r` turns it off [MS]. Older user reports said otherwise.
 5. Microsoft says Windows Server 2016 and later load only HLK-tested
    drivers, yet attestation-signed virtio-win drivers are reported working on
-   Server 2025 [3p].
+   Server 2025 [3p]. Microsoft's signing table marks attestation signing
+   unsupported for Server 2016 and later [MS], so vioserial on Server is
+   unproven until tested.
 6. Defender: some sources say offline registry edits or Safe Mode still work
    on 24H2 and later; others say no workaround exists.
 7. Microsoft limits RNG rewind detection to Hyper-V; a 2026 blog generalises
    it to any hypervisor with VM Generation ID.
+8. Activation and per-run variation pull apart. Section 8 and ADR 0006
+   point 7 vary MAC, machine identity, and possibly SMBIOS and disk serials
+   per run; a hardware change can trigger a reactivation that cannot
+   complete offline [3p][inference]. Per-run virtual hardware may have to
+   be frozen to its activation-time values, which would amend ADR 0006.
+9. BitLocker automatic device encryption needs a TPM and Secure Boot, so it
+   cannot start on this host [MS]; `PreventDeviceEncryption` stays as
+   insurance. Point-in-time restore is off by default on Enterprise 26H2
+   [3p].
 
 ## Not verified
 
@@ -302,8 +381,12 @@ Pool: on 16 GiB with no page sharing, one guest at a time, at most two at
 - `-cpu host,-hypervisor` under hvf.
 - The LabConfig setup bypasses on 26H2 and the IoT LTSC evaluation.
 - VM templating under hvf.
-- Whether the evaluation licence covers a personal research lab (the EULA
-  ships inside the ISO and was not read).
+- Whether the evaluation licence covers a personal research lab, or serial
+  re-baking (the licence ships inside the ISO and was not read).
+- How long a never-activated evaluation runs before the hourly shutdown, and
+  whether activation survives NIC removal, overlays, warm restore, and
+  per-run identity changes.
+- A paid licence with documented offline activation was not researched.
 - The ISO hash values themselves.
 
 ## Sources
