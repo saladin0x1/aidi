@@ -30,6 +30,10 @@ from it.
   tools, subagents, hooks, approvals, and shared server, read from the
   installed source; what `aidi-vmd` borrows and where Aïdi differs. Feeds
   ADR 0006.
+- [`windbg-native-tool.md`](./windbg-native-tool.md) — WinDbg as an Aïdi
+  tool: Microsoft's MCP server and its tools, Secure Mode and XPIA, which
+  debugger transports a Mac can reach, offline symbols, unattended install,
+  and open-source servers. Feeds ADR 0010.
 
 ## Method
 
