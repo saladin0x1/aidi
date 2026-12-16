@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/aidi-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/aidi-banner-light.png">
+  <img src="docs/assets/aidi-banner-dark.png" width="100%" alt="Aïdi: a pixel-art Aidi dog beside the line 'There are many agent harnesses, but this one has trust issues', and an illustrative case ledger where a model's claim stays claimed until a captured event confirms it.">
+</picture>
+
 # Aïdi
 
 **There are many agent harnesses, but this one has trust issues.** Aïdi is an AI
