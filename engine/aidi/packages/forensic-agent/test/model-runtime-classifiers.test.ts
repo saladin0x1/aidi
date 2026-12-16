@@ -34,6 +34,7 @@ describe("ModelRuntime classifiers", () => {
 			writeFileSync(modelsPath, JSON.stringify(modelsJson));
 		}
 		return ModelRuntime.create({
+			builtinProviders: "all",
 			credentials: AuthStorage.inMemory(),
 			modelsStore: new InMemoryModelsStore(),
 			modelsPath,

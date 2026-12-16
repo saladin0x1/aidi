@@ -2,6 +2,7 @@ import type { AuthInteraction, AuthPrompt, AuthType, Provider } from "@aidi/ai";
 import { replaceControlCharacters } from "@aidi/tui";
 import { APP_NAME, getAuthPath } from "../config.ts";
 import { CredentialSynchronizationError, type ModelRuntime } from "../core/model-runtime.ts";
+import { deferredProviderNote } from "../core/provider-availability.ts";
 import { findMatchingProviders } from "../core/provider-matching.ts";
 import { displayUrl, webUrl } from "../utils/web-url.ts";
 
@@ -46,6 +47,8 @@ export async function runAuthLogin(args: string[], options: AuthLoginOptions): P
 			.map((candidate) => candidate.id)
 			.sort();
 		terminal.error(`Unknown provider "${replaceControlCharacters(providerRef)}".`);
+		const deferred = deferredProviderNote(providerRef);
+		if (deferred) terminal.error(replaceControlCharacters(deferred));
 		terminal.error(`Providers: ${loginProviders.join(", ")}`);
 		return 1;
 	}

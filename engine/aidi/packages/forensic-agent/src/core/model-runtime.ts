@@ -72,6 +72,7 @@ import { operationSignal, raceWithAbortSignal } from "../utils/abort.ts";
 import { AuthStorage as DefaultAuthStorage } from "./auth-storage.ts";
 import { ModelConfig } from "./model-config.ts";
 import { FileModelsStore, InMemoryCodingAgentModelsStore } from "./models-store.ts";
+import { enabledBuiltinProviders } from "./provider-availability.ts";
 import {
 	type AuthStatus,
 	type CompatibilityRequestConfig,
@@ -108,6 +109,12 @@ interface ModelRuntimeSnapshot {
 }
 
 export interface CreateModelRuntimeOptions {
+	/**
+	 * Which built-in providers to register. "enabled" (default) applies Aïdi's provider availability
+	 * (see provider-availability.ts); "all" registers every provider inherited from Pi with all its
+	 * logins, for engine tests of inherited behavior. Aïdi's own entry points never pass "all".
+	 */
+	builtinProviders?: "enabled" | "all";
 	/** Credential storage. Defaults to the file at authPath. */
 	credentials?: CredentialStore;
 	authPath?: string;
@@ -224,7 +231,9 @@ export class ModelRuntime implements Models {
 				? new FileModelsStore(options.modelsStorePath ?? join(dirname(modelsPath), "models-store.json"))
 				: new InMemoryCodingAgentModelsStore());
 		const builtinModelDataGeneratedAt = builtinProviderCatalog.getBuiltinModelDataGeneratedAt();
-		const providers = builtinProviderCatalog.builtinProviders().map((provider) => {
+		const inherited = builtinProviderCatalog.builtinProviders();
+		const selected = options.builtinProviders === "all" ? inherited : enabledBuiltinProviders(inherited);
+		const providers = selected.map((provider) => {
 			// OpenRouter narrows the catalog to the models, limits and prices of the user's key.
 			if (provider.id === "openrouter") {
 				return withPersonalizedCatalog(

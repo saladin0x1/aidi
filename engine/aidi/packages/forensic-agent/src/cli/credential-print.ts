@@ -1,6 +1,7 @@
 import type { Api, CredentialInfo, Model } from "@aidi/ai";
 import { resolveCliModel, resolveModelReference } from "../core/model-resolver.ts";
 import type { ModelRuntime } from "../core/model-runtime.ts";
+import { deferredProviderNote } from "../core/provider-availability.ts";
 import type { Args } from "./args.ts";
 import { AuthCommandError, type AuthCommandKind, getAuthCredential, validateAuthCommandArgs } from "./auth-command.ts";
 
@@ -29,7 +30,9 @@ export async function resolveCredentialForPrint(
 	if (cliProvider) {
 		const provider = modelRuntime.getProvider(cliProvider);
 		if (!provider) {
-			throw new AuthCommandError(`Unknown provider "${cliProvider}". Use --list-models to see available providers.`);
+			throw new AuthCommandError(
+				`Unknown provider "${cliProvider}". ${deferredProviderNote(cliProvider) ?? "Use --list-models to see available providers."}`,
+			);
 		}
 		if (cliModel) {
 			const resolved = resolveCliModel({ cliProvider: provider.id, cliModel, modelRuntime });

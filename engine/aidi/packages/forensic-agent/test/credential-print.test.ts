@@ -9,6 +9,7 @@ import { main } from "../src/main.ts";
 
 async function createRuntime(credentials: AuthStorage): Promise<ModelRuntime> {
 	return ModelRuntime.create({
+		builtinProviders: "all",
 		credentials,
 		modelsPath: null,
 		modelsStore: new InMemoryModelsStore(),

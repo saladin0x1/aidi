@@ -83,6 +83,7 @@ describe("ModelRuntime image generation", () => {
 			writeFileSync(modelsPath, JSON.stringify(modelsJson));
 		}
 		return ModelRuntime.create({
+			builtinProviders: "all",
 			credentials: AuthStorage.inMemory(),
 			modelsStore: new InMemoryModelsStore(),
 			modelsPath,
