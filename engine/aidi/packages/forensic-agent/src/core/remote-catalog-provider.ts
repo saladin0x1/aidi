@@ -11,7 +11,9 @@ import { VERSION } from "../config.ts";
 import { getAidiUserAgent } from "../utils/aidi-user-agent.ts";
 import { fetchWithRetry } from "../utils/management-http.ts";
 
-const DEFAULT_CATALOG_BASE_URL = "https://pi.dev";
+// Aïdi has no default remote catalog: upstream Pi fetched one from pi.dev, which would send every
+// built-in provider name and Aïdi's version to Pi's servers. A catalog server is used only when a
+// caller passes its base URL; otherwise the built-in model data is the catalog.
 const REMOTE_CATALOG_ATTEMPT_TIMEOUT_MS = 4_000;
 export const REMOTE_CATALOG_REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
 /**
@@ -50,7 +52,7 @@ function parseCatalog(providerId: string, value: unknown): AnyModel[] {
 		.map((model) => ({ ...model, provider: providerId }) as AnyModel);
 }
 
-/** Read a successful pi.dev catalog response. A missing or invalid Last-Modified header is 0. */
+/** Read a successful remote catalog response. A missing or invalid Last-Modified header is 0. */
 async function readCatalog(
 	providerId: string,
 	response: Response,
@@ -63,7 +65,7 @@ async function readCatalog(
 	};
 }
 
-/** Whether a pi.dev catalog is newer than the model data shipped with pi. */
+/** Whether a remote catalog is newer than the model data shipped with Aïdi. */
 function isNewer(lastModified: number | undefined, localGeneratedAt: number | undefined): boolean {
 	return localGeneratedAt === undefined || (lastModified !== undefined && lastModified > localGeneratedAt);
 }
@@ -73,8 +75,8 @@ function remoteModels(entry: ModelsStoreEntry | undefined, localGeneratedAt: num
 }
 
 /**
- * Request one provider's catalog from pi.dev. The User-Agent carries this pi's version, and pi.dev
- * serves the newest catalog published for a minimum version at or below it (see
+ * Request one provider's catalog from the configured catalog server. The User-Agent carries this
+ * Aïdi's version, and an upstream-compatible server serves the newest catalog published for a minimum version at or below it (see
  * `scripts/model-catalog-minimum-version.mjs` and `selectModelCatalog()` in
  * `scripts/model-catalog-protocol.ts`). So a client receives catalogs published after its release,
  * and those catalogs must work with this client's code.
@@ -107,12 +109,11 @@ export type PersonalizeCatalog = (
 	context: RefreshModelsContext,
 ) => Promise<readonly AnyModel[]>;
 
-/** Add a persisted pi.dev catalog overlay to a static built-in provider. */
-export function withRemoteCatalog(
-	provider: Provider,
-	catalogBaseUrl: string = DEFAULT_CATALOG_BASE_URL,
-	localGeneratedAt?: number,
-): Provider {
+/**
+ * Add a persisted remote catalog overlay to a static built-in provider. Without `catalogBaseUrl`
+ * the stored overlay is still restored, but nothing is requested over the network.
+ */
+export function withRemoteCatalog(provider: Provider, catalogBaseUrl?: string, localGeneratedAt?: number): Provider {
 	let dynamicModels: readonly AnyModel[] = [];
 
 	return {
@@ -123,7 +124,8 @@ export function withRemoteCatalog(
 				dynamicModels.filter((model) => isModelType(model, "chat")),
 			),
 		getAllModels: () => mergeModels(provider.getAllModels?.() ?? provider.getModels(), dynamicModels),
-		// pi.dev serves the catalog, so a stale provider login must not block or fail its refresh.
+		// The catalog server, not the provider, serves the catalog, so a stale provider login must not
+		// block or fail its refresh.
 		refreshModelsAuth: "configured",
 		refreshModels: async (context) => {
 			const stored = context.stored;
@@ -137,9 +139,9 @@ export function withRemoteCatalog(
 			) {
 				return;
 			}
-			if (!context.allowNetwork || context.signal.aborted) return;
-			// Skip the request if pi.dev was checked less than REMOTE_CATALOG_REFRESH_INTERVAL_MS ago.
-			// An entry without lastModified (saved by an older pi, or after a failed first request) is
+			if (catalogBaseUrl === undefined || !context.allowNetwork || context.signal.aborted) return;
+			// Skip the request if the catalog was checked less than REMOTE_CATALOG_REFRESH_INTERVAL_MS ago.
+			// An entry without lastModified (saved by an older version, or after a failed first request) is
 			// always refetched: remoteModels() ignores it, so waiting would leave the overlay empty.
 			if (
 				!context.force &&
@@ -210,16 +212,17 @@ function migrateOpenRouterChatImageApi(models: readonly AnyModel[]): readonly An
 
 /**
  * Like `withRemoteCatalog`, but on each network refresh the catalog (built-in models plus a newer
- * pi.dev catalog) is passed through `personalize` and the result is saved. The saved entry holds
- * the personalized list, not the pi.dev catalog, and replaces the catalog, including offline.
+ * remote catalog, when a catalog server is configured) is passed through `personalize` and the
+ * result is saved. The saved entry holds the personalized list, not the remote catalog, and
+ * replaces the catalog, including offline.
  * The refresh interval and etag revalidation are skipped. An empty list (nothing saved yet, or an
- * empty catalog saved by an older pi after a failed or missing pi.dev catalog) falls back to the
+ * empty catalog saved by an older version after a failed or missing remote catalog) falls back to the
  * built-in models.
  */
 export function withPersonalizedCatalog(
 	provider: Provider,
 	personalize: PersonalizeCatalog,
-	catalogBaseUrl: string = DEFAULT_CATALOG_BASE_URL,
+	catalogBaseUrl?: string,
 	localGeneratedAt?: number,
 ): Provider {
 	let personalModels: readonly AnyModel[] = [];
@@ -245,13 +248,16 @@ export function withPersonalizedCatalog(
 			}
 			if (!context.allowNetwork || context.signal.aborted) return;
 
-			const response = await requestCatalog(provider.id, catalogBaseUrl, context.signal);
-			if (context.signal.aborted) return;
 			let remote: readonly AnyModel[] = [];
-			if (response.status !== 404 && response.status !== 501) {
-				if (!response.ok) throw new Error(`Model catalog request failed for ${provider.id}: ${response.status}`);
-				const catalog = await readCatalog(provider.id, response);
-				if (isNewer(catalog.lastModified, localGeneratedAt)) remote = migrateOpenRouterChatImageApi(catalog.models);
+			if (catalogBaseUrl !== undefined) {
+				const response = await requestCatalog(provider.id, catalogBaseUrl, context.signal);
+				if (context.signal.aborted) return;
+				if (response.status !== 404 && response.status !== 501) {
+					if (!response.ok) throw new Error(`Model catalog request failed for ${provider.id}: ${response.status}`);
+					const catalog = await readCatalog(provider.id, response);
+					if (isNewer(catalog.lastModified, localGeneratedAt))
+						remote = migrateOpenRouterChatImageApi(catalog.models);
+				}
 			}
 			const personalized = await personalize(mergeModels(builtinModels(), remote), context);
 			if (context.signal.aborted) return;

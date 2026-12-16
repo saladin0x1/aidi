@@ -52,7 +52,7 @@ function builtinProvider(): Provider {
 }
 
 function testProvider(localGeneratedAt?: number) {
-	return withRemoteCatalog(builtinProvider(), "https://pi.dev", localGeneratedAt);
+	return withRemoteCatalog(builtinProvider(), "https://catalog.example", localGeneratedAt);
 }
 
 async function refreshProvider(
@@ -286,7 +286,32 @@ describe("remote catalog provider", () => {
 		expect((await store.read(provider.id))?.models.map((entry) => entry.id)).toEqual(["newer"]);
 	});
 
-	it("fetches the pi.dev catalog without refreshing a stale OAuth login", async () => {
+	it("requests nothing when no catalog server is configured", async () => {
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		const provider = withRemoteCatalog(builtinProvider());
+		const models = createModels({
+			credentials: new InMemoryCredentialStore(),
+			modelsStore: new InMemoryModelsStore(),
+		});
+		models.setProvider(provider);
+
+		expect((await models.refresh({ force: true })).errors.size).toBe(0);
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
+	});
+
+	it("personalizes the built-in models without a request when no catalog server is configured", async () => {
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		const personalize: PersonalizeCatalog = async (catalog) => catalog;
+		const store = new InMemoryModelsStore();
+		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
+
+		await refreshProvider(provider, store, { allowNetwork: true });
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
+	});
+
+	it("fetches a configured catalog without refreshing a stale OAuth login", async () => {
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
 			async () =>
 				new Response(JSON.stringify({ dynamic: model("dynamic") }), {
@@ -296,19 +321,22 @@ describe("remote catalog provider", () => {
 		const oauthRefresh = vi.fn(async (): Promise<never> => {
 			throw new Error("invalid_grant");
 		});
-		const provider = withRemoteCatalog({
-			...builtinProvider(),
-			auth: {
-				oauth: {
-					name: "Test OAuth",
-					login: async () => {
-						throw new Error("not used");
+		const provider = withRemoteCatalog(
+			{
+				...builtinProvider(),
+				auth: {
+					oauth: {
+						name: "Test OAuth",
+						login: async () => {
+							throw new Error("not used");
+						},
+						refresh: oauthRefresh,
+						toAuth: async (credential) => ({ apiKey: credential.access }),
 					},
-					refresh: oauthRefresh,
-					toAuth: async (credential) => ({ apiKey: credential.access }),
 				},
 			},
-		});
+			"https://catalog.example",
+		);
 		const credentials = new InMemoryCredentialStore();
 		await credentials.modify(provider.id, async () => ({
 			type: "oauth",
@@ -325,7 +353,7 @@ describe("remote catalog provider", () => {
 		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static", "dynamic"]);
 	});
 
-	it("treats unimplemented pi.dev catalog routes as an unavailable overlay", async () => {
+	it("treats unimplemented catalog routes as an unavailable overlay", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("not implemented", { status: 501 }));
 		const provider = testProvider();
 		const store = new InMemoryModelsStore();
@@ -358,7 +386,7 @@ describe("personalized catalog provider", () => {
 		const personalize: PersonalizeCatalog = async () => {
 			throw new Error("user models request failed");
 		};
-		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
+		const provider = withPersonalizedCatalog(builtinProvider(), personalize, "https://catalog.example");
 
 		await expect(refreshProvider(provider, store)).rejects.toThrow("user models request failed");
 		expect(provider.getModels().map((entry) => entry.id)).toEqual(["allowed"]);
@@ -372,8 +400,8 @@ describe("personalized catalog provider", () => {
 		const store = new InMemoryModelsStore();
 		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
 
-		// pi versions before per-key lists stored the plain pi.dev catalog here, and saved an empty list
-		// after a missing pi.dev catalog or a failed first request. Only such an entry can be empty.
+		// Versions before per-key lists stored the plain remote catalog here, and saved an empty list
+		// after a missing remote catalog or a failed first request. Only such an entry can be empty.
 		await store.write(provider.id, { models: [], checkedAt: 1 });
 		await refreshProvider(provider, store, { allowNetwork: false });
 		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
@@ -422,7 +450,7 @@ describe("personalized catalog provider", () => {
 		);
 		const personalize: PersonalizeCatalog = async (catalog) => catalog;
 		const store = new InMemoryModelsStore();
-		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
+		const provider = withPersonalizedCatalog(builtinProvider(), personalize, "https://catalog.example");
 
 		await refreshProvider(provider, store, { allowNetwork: true });
 		expect(provider.getAllModels?.()).toEqual([model("static"), model("remote"), imageModel]);

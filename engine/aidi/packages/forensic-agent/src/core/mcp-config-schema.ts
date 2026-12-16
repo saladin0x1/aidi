@@ -106,18 +106,16 @@ const mcpOAuthJson = obj(
 			annotated(mcpOAuthProperties.clientName.schema, {
 				description:
 					"client_name sent with dynamic client registration, for servers that only accept known clients. " +
-					"Default: pi.",
+					"Default: aidi.",
 			}),
 		),
 		clientRegistration: opt(
 			annotated(mcpOAuthProperties.clientRegistration.schema, {
 				description:
-					"How pi identifies itself without clientId. auto (default): pi's Client ID Metadata Document on " +
-					"pi.dev when the authorization server supports it, otherwise dynamic client registration; with " +
-					"clientName or a callbackUrl other than /callback on localhost or 127.0.0.1, always dynamic " +
-					"client registration. dcr: always dynamic client registration. cimd: always the document; " +
-					"cannot be combined with clientId or clientName, and callbackUrl must be /callback on " +
-					"localhost or 127.0.0.1.",
+					"How Aïdi identifies itself without clientId. auto (default) and dcr: dynamic client " +
+					"registration. cimd: a Client ID Metadata Document; Aïdi publishes none, so sign-in with cimd " +
+					"fails with an explicit error. cimd cannot be combined with clientId or clientName, and " +
+					"callbackUrl must be /callback on localhost or 127.0.0.1.",
 			}),
 		),
 	},
