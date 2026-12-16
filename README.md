@@ -70,6 +70,28 @@ installation. Every agent session starts with the permission gate loaded,
 read-only tools plus the sandboxed xonsh shell, and no project context files,
 extensions, or MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 
+### Model providers
+
+Four providers are enabled, each with an API key: **Anthropic**, **OpenAI**,
+**Mistral**, and **OpenRouter**. OpenAI and OpenRouter also offer a browser
+login, because both register or name the calling app as Aïdi. The engine still
+contains the other providers it inherited from Pi; they are deferred until
+reviewed, and naming one says so. Logins that would need a client registered
+for Aïdi, or present Aïdi as another product, are switched off: Claude
+subscription tokens are refused because they work only when presenting as
+Claude Code ([`docs/backlog.md`](docs/backlog.md), B14 and B15).
+
+Whatever the agent reads can be sent to the provider you choose. For
+confidential evidence, choose deliberately.
+
+### Sharing a session
+
+`/share` uploads the session file as a **secret** GitHub gist through the `gh`
+command and prints its link; anyone with the link can read it, so never share a
+session that holds confidential evidence. A viewer link is printed only when
+`AIDI_SHARE_VIEWER_URL` is set. Aïdi has no hosted sharing service and never
+uploads to Pi's.
+
 ## Architecture
 
 The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of Aïdi. Evidence handling, provenance, policy, tool adapters, correlation, and reporting remain in independent packages so the agent runtime never becomes the evidence system of record.

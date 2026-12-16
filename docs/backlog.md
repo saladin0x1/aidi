@@ -4,7 +4,7 @@ Work that is decided or known but deliberately deferred. Each item says why
 it exists, where it came from, and what "done" means. Add an item when a task
 is postponed; move it to the done list with the commit that closes it.
 
-Last updated 2026-12-12.
+Last updated 2026-12-16.
 
 ## Open
 
@@ -22,6 +22,11 @@ Last updated 2026-12-12.
   MCP, security), plus the Pi-to-Aïdi name mapping, the permission gate, the
   xonsh shell, and `aidi-vmd`; the package README describes Aïdi; a test
   checks that every path the prompt names exists.
+- **Also cover:** `/share` (secret gist only, `AIDI_SHARE_VIEWER_URL`), the
+  enabled and deferred providers, OAuth logins that are off, MCP sign-in
+  without Client ID Metadata Documents, and no default model catalog. These
+  changed on 2026-12-12 and 2026-12-16 and are described today only in the
+  root README and commit messages.
 - **Until then:** the prompt points at missing files. Pointing `<docs>` at
   the repository's `README.md`, `AGENTS.md`, `docs/architecture.md`, and
   `docs/decisions/` is the interim fix if one is needed.
@@ -129,17 +134,35 @@ Last updated 2026-12-12.
 - An Aïdi hook contract that may deny or rewrite but never approve, failing
   closed (`docs/research/mistral-vibe-harness.md` section 7).
 
-### B14. Decide on logins that borrow other products' identities
+### B14. Aïdi's own OAuth logins
 
-- **Why:** `AGENTS.md` says Aïdi uses its own provider attribution and OAuth
-  clients. Some subscription logins borrow other products' identities:
-  Anthropic uses Claude Code's client ID and a `claude-cli` user agent,
-  GitHub Copilot presents as VS Code, Meta uses Muse's CLI client, and Kimi
-  uses the Kimi CLI client.
-- **Source:** 2026-12-12 engine audit; the user chose to backlog the
-  decision.
-- **Options:** remove them (API keys only for those providers), or keep them
-  and record the exception in `AGENTS.md` and an ADR.
+- **Decided 2026-12-16:** logins that need a client registered for Aïdi, or
+  that present Aïdi as another product, are off. Anthropic takes API keys
+  only, and Claude subscription tokens are refused, because that path worked
+  only by presenting as Claude Code (its user agent, app header, and tool
+  names). GitHub Copilot (presented as VS Code), Meta (Muse's CLI client),
+  Kimi (Kimi CLI client), xAI (Grok CLI client), and OpenAI Codex (Codex CLI
+  client) are deferred providers (B15). OpenAI's agent login and OpenRouter's
+  login stay, because they register or name the calling app as Aïdi.
+- **Open:** whether to register Aïdi's own OAuth applications with providers
+  that support it, so subscription logins can return under Aïdi's name.
+- **Where:** `OAUTH_LOGIN_PROVIDERS` in
+  `engine/aidi/packages/forensic-agent/src/core/provider-availability.ts`.
+
+### B15. Review deferred providers before enabling them
+
+- **Why:** the engine inherited about 40 providers from Pi. Aïdi enables four
+  (Anthropic, Mistral, OpenAI, OpenRouter) by API key; the rest stay in the
+  code but are not registered, and naming one explains that it is deferred.
+- **Source:** user decision, 2026-12-16.
+- **Done when, per provider:** its login uses Aïdi's own identity or a plain
+  API key; it sends nothing to a third party beyond the provider; its model
+  data loads offline; it has a test; then it is added to
+  `ENABLED_BUILTIN_PROVIDERS` in
+  `engine/aidi/packages/forensic-agent/src/core/provider-availability.ts`.
+- **Note:** OpenAI Codex sends `originator: aidi`; whether OpenAI accepts an
+  unknown originator is untested. If it does not, Codex subscription login
+  stays off rather than borrowing Pi's name.
 
 ## Done
 
