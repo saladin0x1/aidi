@@ -125,6 +125,8 @@ describe("issues #7027 and #7113 credential refresh hang", () => {
 });
 
 describe("post-login model discovery", () => {
+	const providerId = "openai";
+	const defaultModelId = defaultModelPerProvider[providerId] ?? "";
 	let harness: Harness | undefined;
 	afterEach(() => {
 		vi.useRealTimers();
@@ -162,7 +164,7 @@ describe("post-login model discovery", () => {
 			maybeWarnAboutAnthropicSubscriptionAuth: vi.fn(),
 			ui: { requestRender: vi.fn() },
 		};
-		await complete.call(context, "radius", "Radius", "oauth", unknownModel);
+		await complete.call(context, providerId, "OpenAI", "oauth", unknownModel);
 		expect(context.showStatus).toHaveBeenCalledWith(expect.stringContaining("Credentials saved"));
 		expect(context.showError).not.toHaveBeenCalled();
 		expect(setModel).not.toHaveBeenCalled();
@@ -172,24 +174,31 @@ describe("post-login model discovery", () => {
 			setModel,
 			currentModel,
 			async discover(ids: string[]) {
-				availableModels.mockReturnValue(ids.map((id) => ({ ...model, provider: "radius", id })));
+				availableModels.mockReturnValue(ids.map((id) => ({ ...model, provider: providerId, id })));
 				finishRefresh();
 				await vi.advanceTimersByTimeAsync(0);
 			},
 		};
 	}
 
-	it.each([
-		{ models: ["fast", "balanced"], selected: "balanced" },
-		{ models: ["fast", "powerful"], selected: "fast" },
-	])("selects $selected from the refreshed catalog $models", async ({ models, selected }) => {
-		expect(defaultModelPerProvider.radius).toBe("balanced");
+	it("selects the provider's default model from the refreshed catalog", async () => {
+		expect(defaultModelId).not.toBe("");
 		const login = await startLogin();
-		await login.discover(models);
-		expect(login.setModel).toHaveBeenCalledWith(expect.objectContaining({ provider: "radius", id: selected }), {
-			persist: true,
-		});
+		await login.discover(["fast", defaultModelId]);
+		expect(login.setModel).toHaveBeenCalledWith(
+			expect.objectContaining({ provider: providerId, id: defaultModelId }),
+			{ persist: true },
+		);
 		expect(login.showError).not.toHaveBeenCalled();
+	});
+
+	it("reports a default model missing from the refreshed catalog instead of picking another", async () => {
+		const login = await startLogin();
+		await login.discover(["fast", "powerful"]);
+		expect(login.setModel).not.toHaveBeenCalled();
+		expect(login.showError).toHaveBeenCalledWith(
+			expect.stringContaining(`its default model "${defaultModelId}" is not available`),
+		);
 	});
 
 	it("reports an empty catalog only after refresh", async () => {
@@ -202,7 +211,7 @@ describe("post-login model discovery", () => {
 	it("preserves a model selected during refresh", async () => {
 		const login = await startLogin();
 		login.currentModel.mockReturnValue(harness!.getModel());
-		await login.discover(["fast", "balanced"]);
+		await login.discover(["fast", defaultModelId]);
 		expect(login.setModel).not.toHaveBeenCalled();
 		expect(login.showError).not.toHaveBeenCalled();
 	});

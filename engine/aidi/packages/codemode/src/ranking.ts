@@ -167,7 +167,7 @@ function stem(term: string): string {
 	return term;
 }
 
-/** Lowercase with characters invalid in script identifiers as `_`, so `dev-radius` matches `dev_radius`. */
+/** Lowercase with characters invalid in script identifiers as `_`, so `dev-tools` matches `dev_tools`. */
 function normalizeName(name: string): string {
 	return name
 		.trim()

@@ -141,8 +141,6 @@ async function runAuthLoginCommand(args: string[]): Promise<number> {
 		return await runAuthLogin(args, {
 			modelRuntime,
 			terminal: createProcessLoginTerminal(interrupt),
-			agentDir,
-			cwd,
 			getDeviceId: () => settingsManager.getOrCreateDeviceId(),
 			signal: controller.signal,
 		});

@@ -1,5 +1,4 @@
-import { calculateCost } from "../models.ts";
-import type { AnyModel, ProviderRequestOptions, Usage } from "../types.ts";
+import type { AnyModel, ProviderRequestOptions } from "../types.ts";
 import { headersToRecord, providerHeadersToRecord } from "../utils/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { retryProviderRequest } from "../utils/provider-retry.ts";
@@ -30,10 +29,6 @@ function timeoutError(timeoutMs: number): JsonHttpError {
 	error.headers = undefined;
 	error.body = "";
 	return error;
-}
-
-function finiteNonNegative(value: unknown): number {
-	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
 /**
@@ -91,52 +86,4 @@ export async function postJsonRequest<TModel extends AnyModel>(
 			noRetryStatuses,
 		},
 	);
-}
-
-/**
- * Parses a canonical pi `Usage` object returned by `pi-decision` / `pi-image` backends.
- * Trusts a provider-reported `cost.total` when present; otherwise computes cost from the model catalog.
- */
-export function parsePiUsage(value: unknown, model: AnyModel): Usage | undefined {
-	if (!isRecord(value)) return undefined;
-	const hasTokens = typeof value.input === "number" || typeof value.output === "number";
-	const rawCost = isRecord(value.cost) ? value.cost : undefined;
-	const hasProviderCost = rawCost !== undefined && typeof rawCost.total === "number" && Number.isFinite(rawCost.total);
-	if (!hasTokens && !hasProviderCost) return undefined;
-	const input = finiteNonNegative(value.input);
-	const output = finiteNonNegative(value.output);
-	const cacheRead = finiteNonNegative(value.cacheRead);
-	const cacheWrite = finiteNonNegative(value.cacheWrite);
-	const totalTokens =
-		typeof value.totalTokens === "number" && Number.isFinite(value.totalTokens) && value.totalTokens >= 0
-			? value.totalTokens
-			: input + output + cacheRead + cacheWrite;
-	const usage: Usage = {
-		input,
-		output,
-		cacheRead,
-		cacheWrite,
-		// Optional splits stay undefined when the backend does not report them.
-		...(typeof value.reasoning === "number" && Number.isFinite(value.reasoning) && value.reasoning >= 0
-			? { reasoning: value.reasoning }
-			: {}),
-		...(typeof value.imageOutput === "number" && Number.isFinite(value.imageOutput) && value.imageOutput >= 0
-			? { imageOutput: value.imageOutput }
-			: {}),
-		totalTokens,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-	};
-	if (hasProviderCost) {
-		usage.cost = {
-			input: finiteNonNegative(rawCost.input),
-			output: finiteNonNegative(rawCost.output),
-			cacheRead: finiteNonNegative(rawCost.cacheRead),
-			cacheWrite: finiteNonNegative(rawCost.cacheWrite),
-			total: finiteNonNegative(rawCost.total),
-			...(typeof rawCost.totalFromProvider === "boolean" ? { totalFromProvider: rawCost.totalFromProvider } : {}),
-		};
-	} else {
-		calculateCost(model, usage);
-	}
-	return usage;
 }
