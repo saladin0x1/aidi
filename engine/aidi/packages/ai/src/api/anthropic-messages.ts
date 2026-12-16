@@ -106,9 +106,7 @@ function getCacheControl(
 	};
 }
 
-// Stealth mode: Mimic Claude Code's tool naming exactly
-const claudeCodeVersion = "2.1.322";
-
+// Claude Code's tool names. Used only on the subscription-token path, which Aïdi refuses (see createClient).
 // Claude Code 2.x tool names (canonical casing)
 // Source: https://cchistory.mariozechner.at/data/prompts-2.1.11.md
 // To update: https://github.com/badlogic/cchistory
@@ -1175,27 +1173,13 @@ function createClient(
 		return { client, isOAuthToken: false };
 	}
 
-	// OAuth: Bearer auth, Claude Code identity headers instead of the client identity.
+	// Claude subscription (OAuth) tokens work only when a client presents itself as Claude Code
+	// (its user agent, app header, and tool names). Aïdi does not borrow another product's identity,
+	// so it refuses them; API keys are the supported path (docs/backlog.md B14).
 	if (apiKey && isOAuthToken(apiKey)) {
-		const client = new PiAnthropic({
-			apiKey: null,
-			authToken: apiKey,
-			baseURL: model.baseUrl,
-			dangerouslyAllowBrowser: true,
-			fetch,
-			defaultHeaders: mergeHeaders(
-				{
-					accept: "application/json",
-					"anthropic-dangerous-direct-browser-access": "true",
-					"user-agent": `claude-cli/${claudeCodeVersion}`,
-					"x-app": "cli",
-				},
-				model.headers,
-				optionsHeaders,
-			),
-		});
-
-		return { client, isOAuthToken: true };
+		throw new Error(
+			"Claude subscription tokens are not supported in Aïdi: they require presenting as Claude Code. Use an Anthropic API key (ANTHROPIC_API_KEY) instead.",
+		);
 	}
 
 	// API key, header-owned auth, or workload identity federation.
