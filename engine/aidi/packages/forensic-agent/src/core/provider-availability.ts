@@ -9,7 +9,14 @@ import * as builtinProviderCatalog from "@aidi/ai/providers/all";
  * from /login, --provider, and the model list, and naming one explains that it is deferred
  * (docs/backlog.md B15). Enabling one later is a change to `ENABLED_BUILTIN_PROVIDERS`.
  */
-export const ENABLED_BUILTIN_PROVIDERS: ReadonlySet<string> = new Set(["anthropic", "mistral", "openai", "openrouter"]);
+export const ENABLED_BUILTIN_PROVIDERS: ReadonlySet<string> = new Set([
+	"anthropic",
+	"deepseek",
+	"mistral",
+	"openai",
+	"openrouter",
+	"zai",
+]);
 
 /**
  * Enabled providers whose browser (OAuth) login identifies as Aïdi itself: OpenAI's agent login

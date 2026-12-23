@@ -81,8 +81,18 @@ extensions, or MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 
 ### Model providers
 
-Four providers are enabled, each with an API key: **Anthropic**, **OpenAI**,
-**Mistral**, and **OpenRouter**. OpenAI and OpenRouter also offer a browser
+Six providers are enabled, each with an API key:
+
+| Provider | Key | Endpoint |
+| --- | --- | --- |
+| Anthropic | `ANTHROPIC_API_KEY` | |
+| DeepSeek | `DEEPSEEK_API_KEY` | `api.deepseek.com` |
+| Mistral | `MISTRAL_API_KEY` | |
+| OpenAI | `OPENAI_API_KEY` | |
+| OpenRouter | `OPENROUTER_API_KEY` | |
+| Z.AI | `ZAI_API_KEY` | the GLM Coding Plan endpoint, `api.z.ai/api/coding/paas/v4` |
+
+Save a key with `/login` in a session, or set the variable. OpenAI and OpenRouter also offer a browser
 login, because both register or name the calling app as Aïdi. The engine still
 contains the other providers it inherited from Pi; they are deferred until
 reviewed, and naming one says so. Logins that would need a client registered

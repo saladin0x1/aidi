@@ -159,8 +159,8 @@ Last updated 2026-12-23.
 
 ### B15. Review deferred providers before enabling them
 
-- **Why:** the engine inherited about 40 providers from Pi. Aïdi enables four
-  (Anthropic, Mistral, OpenAI, OpenRouter) by API key; the rest stay in the
+- **Why:** the engine inherited about 40 providers from Pi. Aïdi enables six
+  (Anthropic, DeepSeek, Mistral, OpenAI, OpenRouter, Z.AI) by API key; the rest stay in the
   code but are not registered, and naming one explains that it is deferred.
 - **Source:** user decision, 2026-12-16.
 - **Done when, per provider:** its login uses Aïdi's own identity or a plain
