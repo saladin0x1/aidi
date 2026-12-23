@@ -1,4 +1,64 @@
-const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" aria-hidden="true"><path fill="#F09082" d="M165.29 165.29H517.36V400H400V282.65H165.29Z"/><path fill="#4D9ABF" d="M165.29 282.65H282.65V400H400V517.36H282.65V634.72H165.29Z"/><path fill="#F1BE58" d="M517.36 400H634.72V634.72H517.36Z"/></svg>`;
+/**
+ * The Aïdi dog from the terminal header (`aidi-logo.ts` in forensic-agent) at twice its resolution, so it can show how
+ * the sign-in went. One character per pixel; keep all rows the same width.
+ *
+ *   e  ear    c  coat    m  muzzle    p  pigment (eyes, nose, mouth)    t  tongue    w  tear
+ */
+// biome-ignore format: one row per line keeps the pixel grid editable
+const DOGS = {
+	happy: [
+		"eeee........eeee",
+		"eeee........eeee",
+		"eeccccccccccccee",
+		"eeccccccccccccee",
+		"..ccppccccppcc..",
+		"..cpccpccpccpc..",
+		"....cccccccc....",
+		"....cccccccc....",
+		"....mmppppmm....",
+		"....mmmppmmm....",
+		".....mpttpm.....",
+		"......mttm......",
+		".......tt.......",
+	],
+	sad: [
+		"................",
+		"....cccccccc....",
+		"..cccccccccccc..",
+		".ecccccccccccce.",
+		"eecccpccccpcccee",
+		"eeccppccccppccee",
+		"ee.cwcccccccc.ee",
+		"ee..wccccccc..ee",
+		"ee..mmppppmm..ee",
+		"....mmmppmmm....",
+		".....mmppmm.....",
+		".....mpmmpm.....",
+		"......mmmm......",
+	],
+} as const;
+
+type Mood = keyof typeof DOGS;
+
+const DOG_COLORS: Readonly<Record<string, string>> = {
+	e: "#8e6744",
+	c: "#c69c6d",
+	m: "#f2eadb",
+	p: "#1e1713",
+	t: "#e58a8a",
+	w: "#7cc4e8",
+};
+
+function dogSvg(mood: Mood): string {
+	const rows = DOGS[mood];
+	const paths = Object.entries(DOG_COLORS).map(([key, color]) => {
+		const squares = rows.flatMap((row, y) =>
+			[...row].flatMap((pixel, x) => (pixel === key ? [`M${x} ${y}h1v1h-1z`] : [])),
+		);
+		return squares.length > 0 ? `<path fill="${color}" d="${squares.join("")}"/>` : "";
+	});
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" role="img" aria-label="${mood} dog">${paths.join("")}</svg>`;
+}
 
 function escapeHtml(value: string): string {
 	return value
@@ -9,7 +69,13 @@ function escapeHtml(value: string): string {
 		.replaceAll("'", "&#39;");
 }
 
-function renderPage(options: { title: string; heading: string; message: string; details?: string }): string {
+function renderPage(options: {
+	mood: Mood;
+	title: string;
+	heading: string;
+	message: string;
+	details?: string;
+}): string {
 	const title = escapeHtml(options.title);
 	const heading = escapeHtml(options.heading);
 	const message = escapeHtml(options.message);
@@ -52,8 +118,8 @@ function renderPage(options: { title: string; heading: string; message: string; 
       justify-content: center;
     }
     .logo {
-      width: 72px;
-      height: 72px;
+      width: 128px;
+      height: 104px;
       display: block;
       margin-bottom: 24px;
     }
@@ -82,7 +148,7 @@ function renderPage(options: { title: string; heading: string; message: string; 
 </head>
 <body>
   <main>
-    <div class="logo">${LOGO_SVG}</div>
+    <div class="logo">${dogSvg(options.mood)}</div>
     <h1>${heading}</h1>
     <p>${message}</p>
     ${details ? `<div class="details">${details}</div>` : ""}
@@ -93,6 +159,7 @@ function renderPage(options: { title: string; heading: string; message: string; 
 
 export function oauthSuccessHtml(message: string): string {
 	return renderPage({
+		mood: "happy",
 		title: "Authentication successful",
 		heading: "Authentication successful",
 		message,
@@ -101,6 +168,7 @@ export function oauthSuccessHtml(message: string): string {
 
 export function oauthErrorHtml(message: string, details?: string): string {
 	return renderPage({
+		mood: "sad",
 		title: "Authentication failed",
 		heading: "Authentication failed",
 		message,
