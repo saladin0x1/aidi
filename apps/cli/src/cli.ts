@@ -13,6 +13,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { type Confidence, type EventId } from "@aidi/core";
@@ -23,6 +24,7 @@ import { runStatus } from "./commands/status.ts";
 import { parseConfidence, runFindingAdd, runFindingReview } from "./commands/finding.ts";
 import { runReport } from "./commands/report.ts";
 import { runVmCapabilities } from "./commands/vm.ts";
+import { runVmImage } from "./commands/vm-image.ts";
 import { CliError } from "./cli-error.ts";
 import { DEFAULT_TOOLS, engineArgs, isSessionlessSubcommand } from "./engine-args.ts";
 import { resolveCaseDir } from "./layout.ts";
@@ -36,6 +38,9 @@ const PERMISSION_GATE = "../../../packages/pi-extension/src/permission-gate.ts";
 
 /** The aidi-vmd helper, built and signed on this Mac by scripts/build-vmd.zsh. */
 const VMD_HELPER = "../../vmd/bin/aidi-vmd";
+
+/** Golden image recipes (ADR 0006, decision 11). */
+const IMAGE_RECIPES = "../../../images";
 
 function fromBuildOutput(relative: string): string {
 	const here = dirname(fileURLToPath(import.meta.url));
@@ -226,6 +231,10 @@ const VM_USAGE = `aidi vm ${CLI_VERSION} — VM helper commands (aidi-vmd, ADR 0
 
 Usage:
   aidi vm capabilities [--json]   what this Mac and the helper build can do
+  aidi vm image bake <recipe>     golden image from a recipe in images/, reused once baked
+       --allow-network            permit downloading the source named in the recipe
+       --from <path>              use a local copy of that source instead
+  aidi vm image list              golden images in ~/.aidi/images
   aidi vm help
 
 The helper is built and ad-hoc signed on this Mac by scripts/build-vmd.zsh.
@@ -242,6 +251,11 @@ async function runVmCommand(rest: readonly string[]): Promise<void> {
 			const extra = rest.slice(1).filter((token) => token !== "--json");
 			if (extra.length > 0) throw new CliError(`unexpected argument: ${extra[0]} (try: aidi vm help)`);
 			console.log(await runVmCapabilities(fromBuildOutput(VMD_HELPER), { json: rest.includes("--json") }));
+			return;
+		}
+		case "image": {
+			const dirs = { recipesDir: fromBuildOutput(IMAGE_RECIPES), storeDir: join(homedir(), ".aidi", "images") };
+			console.log(await runVmImage(rest.slice(1), dirs, (step) => console.error(`${step} ...`)));
 			return;
 		}
 		default:

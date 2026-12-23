@@ -38,6 +38,7 @@ Aïdi must use its own agent and session directories. Never inherit, read, copy,
 - `profiles/` — runtime profiles pairing a system prompt, toolset, and policy settings.
 - `skills/` — on-demand analyst workflows and domain instructions.
 - `prompts/` — reusable user-facing prompt templates; not system prompts.
+- `images/` — golden image recipes for guests; the images themselves live in `~/.aidi/images/` and are never committed.
 - `schemas/` — versioned schemas for profiles and persisted/exchanged data, including the `aidi-vmd` protocol.
 - `tests/fixtures/synthetic/` — generated or redistributable test evidence only.
 - `docs/architecture.md` — system boundaries and dependency direction.

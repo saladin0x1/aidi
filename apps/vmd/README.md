@@ -27,6 +27,8 @@ Each milestone is a thin slice that works end to end before the next starts. Lin
 | M7 | The network cable and appliance (ADR 0007). | M5 |
 | M8 | Warm starts. | The restore validation test |
 
+The image store of M2 exists: `aidi vm image bake <recipe>` runs in the harness, so the helper needs neither network access nor an image parser (see `images/README.md`). Per-run clones and booting are still to come.
+
 The protocol additions of M2 follow `docs/research/mistral-vibe-harness.md`: operation ids and receipts from the start, because changing a protocol later costs more than getting it right in its first version.
 
 ## Build

@@ -25,3 +25,14 @@ export type {
 	VmdStartOptions,
 } from "./vmd.ts";
 export { parseCapabilities, parseHelperInfo, startVmd, VMD_PROTOCOL, VmdError } from "./vmd.ts";
+export type {
+	BakeOptions,
+	GoldenImage,
+	GoldenImageErrorCode,
+	GoldenImageManifest,
+	GuestArch,
+	ImageRecipe,
+	ImageSource,
+	SourceChoice,
+} from "./golden-image.ts";
+export { ensureGoldenImage, GoldenImageError, listGoldenImages, parseImageRecipe } from "./golden-image.ts";

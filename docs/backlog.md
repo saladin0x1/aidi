@@ -4,7 +4,7 @@ Work that is decided or known but deliberately deferred. Each item says why
 it exists, where it came from, and what "done" means. Add an item when a task
 is postponed; move it to the done list with the commit that closes it.
 
-Last updated 2026-12-16.
+Last updated 2026-12-23.
 
 ## Open
 
@@ -43,7 +43,9 @@ Last updated 2026-12-16.
 ### B3. `aidi-vmd` milestones M2 to M8
 
 - **Source:** `apps/vmd/README.md` (Roadmap), ADR 0006 decisions 14 and 15.
-- **Next:** M2, boot and destroy one air-gapped Linux guest.
+- **Next:** M2, boot and destroy one air-gapped Linux guest. Its golden image
+  store and the `ubuntu-24.04` recipe are done (`images/README.md`); the
+  per-run clone, the cloud-init seed, and the boot are not.
 
 ### B4. Windows lab guest decisions
 
@@ -163,6 +165,16 @@ Last updated 2026-12-16.
 - **Note:** OpenAI Codex sends `originator: aidi`; whether OpenAI accepts an
   unknown originator is untested. If it does not, Codex subscription login
   stays off rather than borrowing Pi's name.
+
+### B16. Move the Ubuntu recipe to a current release
+
+- **Source:** the user chose the copy in Lima's cache (release 20251213) as
+  the first golden image and deferred signature checks, 2026-12-23.
+- **Problem:** Ubuntu retired that release, so a Mac without a local copy
+  cannot bake it, and there is no arm64 source.
+- **Next:** pin a current release for both architectures, with hashes compared
+  with the publisher's signed `SHA256SUMS`; decide whether a bake should check
+  signatures itself.
 
 ## Done
 
