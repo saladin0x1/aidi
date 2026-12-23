@@ -1,0 +1,40 @@
+{
+	"navigation": [
+		{
+			"title": "Aïdi",
+			"items": [
+				{ "title": "Overview", "path": "index.md" },
+				{ "title": "Harness", "path": "harness.md" },
+				{ "title": "Forensic policy", "path": "forensic-policy.md" },
+				{ "title": "Security", "path": "security.md" }
+			]
+		},
+		{
+			"title": "Use",
+			"items": [
+				{ "title": "Tools", "path": "tools.md" },
+				{ "title": "Virtual machines", "path": "virtual-machines.md" },
+				{ "title": "xonsh", "path": "xonsh.md" },
+				{ "title": "Sessions", "path": "sessions.md" },
+				{ "title": "Configuration", "path": "configuration.md" }
+			]
+		},
+		{
+			"title": "Models",
+			"items": [
+				{ "title": "Providers", "path": "providers.md" },
+				{ "title": "Models", "path": "models.md" },
+				{ "title": "Models configuration", "path": "models-configuration.md" }
+			]
+		},
+		{
+			"title": "Extend",
+			"items": [
+				{ "title": "Extensions", "path": "extensions.md" },
+				{ "title": "Virtual models", "path": "virtual-models.md" },
+				{ "title": "MCP", "path": "mcp.md" },
+				{ "title": "Code mode", "path": "codemode.md" }
+			]
+		}
+	]
+}

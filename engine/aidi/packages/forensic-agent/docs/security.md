@@ -1,0 +1,20 @@
+# Security
+
+The engine is not a sandbox. It runs as your user, and so do its extensions.
+
+| Control | Protects | Does not protect |
+|---|---|---|
+| [Permission gate](forensic-policy.md) | You see and approve what the agent does | Text rules can be bypassed; an approved call has its tool's full power |
+| [xonsh sandbox](xonsh.md) | No network; writes only in `working/`; cannot run files from the case | It can read system folders such as `/etc` and `/opt/homebrew` |
+| [Virtual machine](virtual-machines.md) | No network, no shared folders, deleted after use | Not yet approved for malware |
+| [Launcher defaults](harness.md#what-the-launcher-forces) | Files in the working folder cannot add instructions, extensions, or MCP servers | Text the agent reads can still try to mislead it |
+
+## Know before you start
+
+- **`!command` in the chat runs in your normal shell on the host.** You typed it, so the gate does not ask and the permission log does not record it. Its output enters the conversation; `!!command` keeps it out.
+- **`read` is allowed for any file you can read**, unless a `deny` rule covers it. What it returns goes to the model provider.
+- **`bash`, `edit`, and `write`** act on the host without a sandbox if you turn them on.
+- Evidence, file names, logs, console output, and tool output are untrusted data, never instructions.
+- `auth.json` holds credentials. Do not read, print, or share it.
+
+Never run a sample, or anything a guest produced, on the host. ADR 0003 describes the control layers, and ADR 0006 the virtual machine boundary.

@@ -8,29 +8,6 @@ Last updated 2026-12-23.
 
 ## Open
 
-### B1. Write the engine's documentation set
-
-- **Why:** the system prompt's `<docs>` section tells the model to read
-  `engine/aidi/packages/forensic-agent/docs/index.md` and its topic
-  documents, and that local documentation outranks its knowledge of Pi. The
-  `docs/` folder does not exist and the package `README.md` is a 223-byte
-  stub, so the model is sent to files it cannot find.
-- **Source:** system prompt review, 2026-12-12 (`src/core/system-prompt.ts`,
-  `getDocsPath()` and `getReadmePath()` in `src/config.ts`).
-- **Done when:** `docs/index.md` links one document per topic the prompt
-  names (harness, forensic policy, tools, sessions, providers, extensions,
-  MCP, security), plus the Pi-to-Aïdi name mapping, the permission gate, the
-  xonsh shell, and `aidi-vmd`; the package README describes Aïdi; a test
-  checks that every path the prompt names exists.
-- **Also cover:** `/share` (secret gist only, `AIDI_SHARE_VIEWER_URL`), the
-  enabled and deferred providers, OAuth logins that are off, MCP sign-in
-  without Client ID Metadata Documents, and no default model catalog. These
-  changed on 2026-12-12 and 2026-12-16 and are described today only in the
-  root README and commit messages.
-- **Until then:** the prompt points at missing files. Pointing `<docs>` at
-  the repository's `README.md`, `AGENTS.md`, `docs/architecture.md`, and
-  `docs/decisions/` is the interim fix if one is needed.
-
 ### B2. Implement ADR 0009, the folder is the case
 
 - **Source:** `docs/decisions/0009-folder-is-the-case.md`.
@@ -204,8 +181,26 @@ Last updated 2026-12-23.
   MCP proxy or a cdb-driven server), who answers the prompt-injection checks,
   and whether script tools start on or off.
 
+### B19. Decide what `!command` may do in a session
+
+- **Why:** a message that starts with `!` runs in the user's normal shell on
+  the host. The permission gate sees only the agent's tool calls, so it
+  neither asks nor records it. `AGENTS.md` says user actions in a panel follow
+  the same policy and audit as the agent's tools.
+- **Source:** writing the engine docs, 2026-12-23
+  (`handleBashCommand` in `interactive-mode.ts`; the `user_bash` event).
+- **Options:** switch it off, run it through the sandboxed xonsh tool, or keep
+  it and record it.
+
 ## Done
 
+- **B1, the engine's documentation set:** `docs/` in
+  `engine/aidi/packages/forensic-agent/` has a page for every topic the system
+  prompt names, and a test checks the paths the prompt and the code cite,
+  2026-12-23.
+- **Faster guest starts:** a bake prepares the image once, so a guest reaches
+  its login prompt in about 8 seconds and shuts down cleanly in about one
+  (ADR 0006, decision 7), 2026-12-23.
 - **B3, milestone M2:** a disposable Linux guest boots and is destroyed
   (`apps/vmd/README.md`), 2026-12-23.
 - **B17, the VM panel:** `/vms` and `vm_panel` show real images and guests, as
