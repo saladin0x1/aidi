@@ -11,7 +11,7 @@ beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "aidi-vm-image-"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
-const run = (...args: string[]) => runVmImage(args, { recipesDir, storeDir: join(dir, "images") }, () => {});
+const run = (...args: string[]) => runVmImage(args, { recipesDir, homeDir: dir, helperPath: process.execPath }, () => {});
 
 test("the shipped Ubuntu recipe is valid and discloses its download instead of starting it", async () => {
 	await expect(run("bake", "ubuntu-24.04")).rejects.toThrow(/https:\/\/cloud-images\.ubuntu\.com\/.*\n.*--allow-network/);

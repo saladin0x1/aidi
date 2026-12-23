@@ -193,11 +193,15 @@
 				"params": {
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["operation", "vm", "image"],
+					"required": ["operation", "vm", "image", "purpose"],
 					"properties": {
 						"operation": { "$ref": "#/$defs/name" },
 						"vm": { "$ref": "#/$defs/name" },
-						"image": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+						"image": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+						"purpose": {
+							"enum": ["run", "prepare"],
+							"description": "prepare: finish the first boot of a stock cloud image, print AIDI-PREPARED-1 on the console, and power off, so that its disk can become a golden image."
+						}
 					}
 				}
 			}

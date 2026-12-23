@@ -18,7 +18,7 @@ Tests drive a stand-in helper (`test/fake-vmd.mjs`) through hostile replies, and
 
 ## Golden images (`src/golden-image.ts`, `src/qcow2.ts`)
 
-Bakes a recipe from `images/` into a read-only raw disk under `~/.aidi/images/<sha256>/`, with a provenance manifest (ADR 0006). `ensureGoldenImage()` accepts a source only if its size and SHA-256 match the recipe, downloads only when told the user allowed it, and leaves either a complete image or nothing. `listGoldenImages()` treats a damaged entry as an error.
+Bakes a recipe from `images/` into a read-only raw disk under `~/.aidi/images/<sha256>/`, with a provenance manifest (ADR 0006). `ensureGoldenImage()` accepts a source only if its size and SHA-256 match the recipe, downloads only when told the user allowed it, and leaves either a complete image or nothing. `listGoldenImages()` treats a damaged entry as an error. `ensurePreparedImage()` (`src/prepare-image.ts`) boots a stock image once through the helper and stores the result as a second image that starts faster.
 
 ## Guest session (`src/guest-session.ts`)
 

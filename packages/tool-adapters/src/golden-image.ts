@@ -42,6 +42,8 @@ export interface GoldenImageManifest {
 	readonly arch: GuestArch;
 	readonly source: ImageSource & { readonly obtained: "download" | "local-file"; readonly hashOrigin: string };
 	readonly disk: { readonly file: "disk.raw"; readonly bytes: number; readonly sha256: string };
+	/** Present when the stock image was booted once to finish its setup (see prepare-image.ts). */
+	readonly prepared?: { readonly fromDisk: string; readonly version: 1; readonly helper: string };
 	readonly bakedAt: string;
 	readonly bakedBy: { readonly aidi: string; readonly node: string };
 }
@@ -58,6 +60,7 @@ export type GoldenImageErrorCode =
 	| "download-failed"
 	| "source-mismatch"
 	| "unsupported-image"
+	| "preparation-failed"
 	| "damaged-store";
 
 export class GoldenImageError extends Error {
@@ -146,10 +149,16 @@ export function parseImageRecipe(value: unknown): ImageRecipe {
 	}
 }
 
+function preparedOf(value: unknown): NonNullable<GoldenImageManifest["prepared"]> {
+	const fields = record(value, "prepared", ["fromDisk", "version", "helper"]);
+	if (fields.version !== 1) throw new Error("prepared.version must be 1");
+	return { fromDisk: text(fields, "fromDisk", "prepared", HEX64), version: 1, helper: text(fields, "helper", "prepared") };
+}
+
 function parseManifest(value: unknown): GoldenImageManifest {
 	const root = record(value, "manifest", [
 		"schemaVersion", "recipe", "release", "publisher", "arch", "source", "disk", "bakedAt", "bakedBy",
-	]);
+	], ["prepared"]);
 	if (root.schemaVersion !== 1) throw new Error("manifest.schemaVersion must be 1");
 	if (root.arch !== "x86_64" && root.arch !== "arm64") throw new Error("manifest.arch is invalid");
 	const source = record(root.source, "source", ["url", "format", "bytes", "sha256", "obtained", "hashOrigin"]);
@@ -165,6 +174,7 @@ function parseManifest(value: unknown): GoldenImageManifest {
 		arch: root.arch,
 		source: { ...sourceOf(source, "source"), obtained: source.obtained, hashOrigin: text(source, "hashOrigin", "source") },
 		disk: { file: "disk.raw", bytes: size(disk, "bytes", "disk"), sha256: text(disk, "sha256", "disk", HEX64) },
+		...(root.prepared === undefined ? {} : { prepared: preparedOf(root.prepared) }),
 		bakedAt: text(root, "bakedAt", "manifest"),
 		bakedBy: { aidi: text(bakedBy, "aidi", "bakedBy"), node: text(bakedBy, "node", "bakedBy") },
 	};
@@ -173,7 +183,8 @@ function parseManifest(value: unknown): GoldenImageManifest {
 // --------------------------------------------------------------------- store
 
 /**
- * Golden images in the store, sorted by recipe and release. A damaged entry is
+ * Golden images in the store, sorted by recipe and release, prepared ones last,
+ * so the last match for a recipe is the one to boot. A damaged entry is
  * an error, not a gap. Disks are checked for size and write protection here,
  * not re-hashed.
  */
@@ -194,11 +205,11 @@ export async function listGoldenImages(storeDir: string): Promise<GoldenImage[]>
 			throw new GoldenImageError("damaged-store", `${dir}: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
-	const key = ({ manifest: m }: GoldenImage) => `${m.recipe} ${m.release} ${m.arch} ${m.disk.sha256}`;
+	const key = ({ manifest: m }: GoldenImage) => `${m.recipe} ${m.release} ${m.arch} ${m.prepared ? 1 : 0} ${m.bakedAt}`;
 	return images.sort((a, b) => (key(a) < key(b) ? -1 : 1));
 }
 
-async function hashFile(file: FileHandle, signal?: AbortSignal): Promise<{ bytes: number; sha256: string }> {
+export async function hashFile(file: FileHandle, signal?: AbortSignal): Promise<{ bytes: number; sha256: string }> {
 	const hash = createHash("sha256");
 	const buffer = Buffer.allocUnsafe(4 * 1024 * 1024);
 	let bytes = 0;
@@ -252,7 +263,7 @@ export async function ensureGoldenImage(recipe: ImageRecipe, options: BakeOption
 	const source = recipe.sources[options.arch];
 	if (!source) throw new GoldenImageError("no-source", `${recipe.name} has no ${options.arch} source`);
 	const existing = (await listGoldenImages(options.storeDir)).find(
-		({ manifest }) => manifest.arch === options.arch && manifest.source.sha256 === source.sha256,
+		({ manifest }) => manifest.arch === options.arch && manifest.source.sha256 === source.sha256 && !manifest.prepared,
 	);
 	if (existing) return { ...existing, reused: true };
 	if (options.source.kind === "download" && !options.source.allowed) {

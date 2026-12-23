@@ -74,6 +74,38 @@ private func systemError(_ what: String) -> RPCError {
 	RPCError(.hostFailure, "\(what): \(String(cString: strerror(errno)))")
 }
 
+/// What a guest is for. A "prepare" guest finishes Ubuntu's first boot so that
+/// its disk can become a golden image; every other guest is a "run".
+enum GuestPurpose: String {
+	case run, prepare
+}
+
+/// Printed on the console when preparation succeeded.
+private let preparedMarker = "AIDI-PREPARED-1"
+
+/// Turns a stock Ubuntu cloud image into one that boots fast and offline. It
+/// switches off services that need a network or repeat first-boot work, sends
+/// boot messages to the serial log, and removes every identity a clone must
+/// not share: machine id, random seed, and SSH host keys.
+private let prepareScript = """
+set -eu
+systemctl mask snapd.service snapd.socket snapd.seeded.service snapd.apparmor.service snapd.autoimport.service \\
+  snapd.core-fixup.service snapd.recovery-chooser-trigger.service systemd-networkd-wait-online.service \\
+  apport.service pollinate.service ModemManager.service multipathd.service multipathd.socket unattended-upgrades.service \\
+  fwupd-refresh.timer motd-news.timer apt-daily.timer apt-daily-upgrade.timer update-notifier-download.timer \\
+  update-notifier-motd.timer e2scrub_reap.service plymouth-quit-wait.service
+mkdir -p /etc/default/grub.d
+echo 'GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=hvc0"
+GRUB_TIMEOUT=0' > /etc/default/grub.d/99-aidi.cfg
+update-grub
+touch /etc/cloud/cloud-init.disabled
+rm -f /etc/ssh/ssh_host_* /var/lib/systemd/random-seed /var/lib/dbus/machine-id
+truncate -s 0 /etc/machine-id
+fstrim -a || true
+sync
+echo \(preparedMarker) > /dev/hvc0
+"""
+
 /// First-boot settings for cloud images, read by cloud-init's NoCloud source.
 /// No account is created. The guest has no network device, and Ubuntu would
 /// wait two minutes for one before offering a login, so it gets a dummy
@@ -85,7 +117,12 @@ private let seedFiles = [
 	"network-config": "version: 2\ndummy-devices:\n  aidi0:\n    addresses: [192.0.2.1/32]\n    link-local: []\n",
 ]
 
-private func writeSeedDisk(in dir: URL) throws -> URL {
+private func writeSeedDisk(in dir: URL, _ purpose: GuestPurpose) throws -> URL {
+	var seedFiles = seedFiles
+	if purpose == .prepare {
+		let script = Data(prepareScript.utf8).base64EncodedString()
+		seedFiles["user-data"]! += "write_files:\n  - {path: /run/aidi-prepare, encoding: b64, content: \(script)}\nruncmd:\n  - [sh, /run/aidi-prepare]\npower_state: {mode: poweroff, delay: now, condition: true}\n"
+	}
 	let folder = dir.appendingPathComponent("seed")
 	try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
 	for (name, text) in seedFiles { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
@@ -216,7 +253,7 @@ final class GuestManager {
 	/// reusing its operation id for anything else is refused.
 	func operate(_ request: RPCRequest) -> Result<Receipt, RPCError> {
 		let creating = request.method == "vm.create"
-		let names: Set<String> = creating ? ["operation", "vm", "image"] : ["operation", "vm"]
+		let names: Set<String> = creating ? ["operation", "vm", "image", "purpose"] : ["operation", "vm"]
 		guard Set(request.params.keys) == names,
 		      let operation = request.params["operation"] as? String, isName(operation),
 		      let id = request.params["vm"] as? String, isName(id)
@@ -227,8 +264,12 @@ final class GuestManager {
 		if creating, image.map(isDigest) != true {
 			return .failure(RPCError(.invalidParams, "image must be a lowercase SHA-256"))
 		}
+		let purpose = (request.params["purpose"] as? String).flatMap(GuestPurpose.init(rawValue:))
+		if creating, purpose == nil {
+			return .failure(RPCError(.invalidParams, "purpose must be run or prepare"))
+		}
 
-		let text = [request.method, id, image ?? ""].joined(separator: "\n")
+		let text = [request.method, id, image ?? "", purpose?.rawValue ?? ""].joined(separator: "\n")
 		let digest = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
 		if let known = receipts[operation] {
 			return known.request == digest
@@ -240,7 +281,7 @@ final class GuestManager {
 		}
 		let outcome = Result { () throws -> Receipt in
 			switch request.method {
-			case "vm.create": return Receipt(operation: operation, guest: try create(id, image: image!, operation))
+			case "vm.create": return Receipt(operation: operation, guest: try create(id, image: image!, purpose!, operation))
 			case "vm.start": return Receipt(operation: operation, guest: try start(id, operation))
 			case "vm.stop": return Receipt(operation: operation, guest: try stop(id, operation))
 			default: return Receipt(operation: operation, guest: try destroy(id, operation))
@@ -262,7 +303,7 @@ final class GuestManager {
 		return StatusReport(lastSeq: lastSeq, guests: own + orphans)
 	}
 
-	private func create(_ id: String, image: String, _ operation: String) throws -> GuestReport {
+	private func create(_ id: String, image: String, _ purpose: GuestPurpose, _ operation: String) throws -> GuestReport {
 		let live = guests.values.filter { $0.state != .stopped && $0.state != .failed }.count
 		let limit = max(1, min(3, Int(ProcessInfo.processInfo.physicalMemory >> 30) / 5))
 		guard live < limit else { throw RPCError(.limitReached, "this Mac runs at most \(limit) guests at once") }
@@ -291,7 +332,7 @@ final class GuestManager {
 			let serial = try SerialLog(path: dir.appendingPathComponent("serial.log").path)
 			let guest = Guest(id: id, image: image, dir: dir, lock: lock, serial: serial, manager: self)
 			do {
-				let machine = VZVirtualMachine(configuration: try configuration(dir: dir, disk: disk, seed: try writeSeedDisk(in: dir), serial: serial), queue: vmQueue)
+				let machine = VZVirtualMachine(configuration: try configuration(dir: dir, disk: disk, seed: try writeSeedDisk(in: dir, purpose), serial: serial), queue: vmQueue)
 				machine.delegate = guest
 				guest.machine = machine
 			} catch {

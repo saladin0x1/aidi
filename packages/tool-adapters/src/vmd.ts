@@ -122,7 +122,7 @@ export interface VmdClient {
 	readonly helper: VmdHelperInfo;
 	capabilities(options?: VmdRequestOptions): Promise<VmdCapabilities>;
 	/** Clones the golden disk with this SHA-256 for a new guest. */
-	createGuest(vm: string, image: string, options?: VmdRequestOptions): Promise<VmdGuest>;
+	createGuest(vm: string, image: string, purpose: "run" | "prepare", options?: VmdRequestOptions): Promise<VmdGuest>;
 	/** Starting and stopping only begin here; `onGuest` reports the outcome. */
 	operateGuest(method: VmdOperation, vm: string, options?: VmdRequestOptions): Promise<VmdGuest>;
 	/** This session's guests and any orphaned run folders. */
@@ -481,7 +481,7 @@ export async function startVmd(helperPath: string, options: VmdStartOptions = {}
 	return {
 		helper,
 		capabilities: (requestOptions = {}) => call("vmd.capabilities", undefined, requestOptions, parseCapabilities),
-		createGuest: (vm, image, requestOptions = {}) => operate("vm.create", { vm, image }, requestOptions),
+		createGuest: (vm, image, purpose, requestOptions = {}) => operate("vm.create", { vm, image, purpose }, requestOptions),
 		operateGuest: (method, vm, requestOptions = {}) => operate(method, { vm }, requestOptions),
 		guests: (requestOptions = {}) =>
 			call("vm.status", undefined, requestOptions, (result) => {

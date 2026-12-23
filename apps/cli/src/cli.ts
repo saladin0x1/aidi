@@ -245,7 +245,7 @@ async function runVmCommand(rest: readonly string[]): Promise<void> {
 			return;
 		}
 		case "image": {
-			const dirs = { recipesDir: IMAGE_RECIPES_DIR, storeDir: join(homedir(), ".aidi", "images") };
+			const dirs = { recipesDir: IMAGE_RECIPES_DIR, homeDir: join(homedir(), ".aidi"), helperPath: VMD_HELPER_PATH };
 			console.log(await runVmImage(rest.slice(1), dirs, (step) => console.error(`${step} ...`)));
 			return;
 		}

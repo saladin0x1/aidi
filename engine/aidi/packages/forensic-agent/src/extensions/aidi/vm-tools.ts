@@ -175,7 +175,7 @@ export function registerVmTools(
 		tool(
 			"vm_start",
 			"Start a fresh, disposable Linux VM from a golden image (no network)",
-			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; the login prompt usually appears in vm_log after 15 to 60 seconds.
+			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; the login prompt usually appears in vm_log within about 10 seconds.
 
 Every VM is a fresh copy, starts once, and has no network and no shared folders. You can watch it boot, but you cannot yet log in, run commands in it, or move files in or out. Do not use it for malware. Stop each VM with vm_stop when you are done; all of them are destroyed when the session ends.`,
 			{ recipe: { type: "string", description: "Golden image recipe, for example ubuntu-24.04" } },

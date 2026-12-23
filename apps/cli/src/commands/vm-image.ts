@@ -7,23 +7,27 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
 	ensureGoldenImage,
+	ensurePreparedImage,
 	type GoldenImage,
 	GoldenImageError,
 	type GuestArch,
 	listGoldenImages,
 	parseImageRecipe,
+	VmdError,
 } from "@aidi/tool-adapters";
 import { CliError } from "../cli-error.ts";
 import { CLI_VERSION } from "../version.ts";
 
 export interface VmImageDirs {
 	readonly recipesDir: string;
-	readonly storeDir: string;
+	/** Aïdi's home, normally `~/.aidi`. */
+	readonly homeDir: string;
+	readonly helperPath: string;
 }
 
 function describe({ manifest, diskPath }: GoldenImage): string {
 	return [
-		`${manifest.recipe} ${manifest.release} ${manifest.arch}`,
+		`${manifest.recipe} ${manifest.release} ${manifest.arch}${manifest.prepared ? "" : " (stock, slow first boot; bake again to prepare it)"}`,
 		`  disk     ${diskPath}`,
 		`  sha256   ${manifest.disk.sha256}`,
 		`  source   ${manifest.source.url} (${manifest.source.obtained})`,
@@ -58,8 +62,10 @@ export async function runVmImage(args: readonly string[], dirs: VmImageDirs, onS
 	const [command, ...rest] = args;
 	try {
 		if (command === "list" && rest.length === 0) {
-			const images = await listGoldenImages(dirs.storeDir);
-			return images.length > 0 ? images.map(describe).join("\n\n") : "no golden images baked yet";
+			const images = await listGoldenImages(join(dirs.homeDir, "images"));
+			const prepared = new Set(images.map(({ manifest }) => manifest.prepared?.fromDisk));
+			const shown = images.filter(({ manifest }) => !prepared.has(manifest.disk.sha256));
+			return shown.length > 0 ? shown.map(describe).join("\n\n") : "no golden images baked yet";
 		}
 		if (command === "bake") {
 			let name: string | undefined;
@@ -76,16 +82,19 @@ export async function runVmImage(args: readonly string[], dirs: VmImageDirs, onS
 			}
 			if (!name) throw new CliError("usage: aidi vm image bake <recipe> [--allow-network | --from <path>]");
 			if (from && allowNetwork) throw new CliError("--from and --allow-network cannot be combined");
-			const image = await ensureGoldenImage(loadRecipe(dirs.recipesDir, name), {
-				storeDir: dirs.storeDir,
+			if (!existsSync(dirs.helperPath)) throw new CliError(`aidi-vmd is not built: ${dirs.helperPath} (run scripts/build-vmd.zsh)`);
+			const stock = await ensureGoldenImage(loadRecipe(dirs.recipesDir, name), {
+				storeDir: join(dirs.homeDir, "images"),
 				arch: hostArch(),
 				source: from ? { kind: "local-file", path: resolve(from) } : { kind: "download", allowed: allowNetwork },
 				aidiVersion: CLI_VERSION,
 				onStep,
 			});
+			const image = await ensurePreparedImage(stock, { homeDir: dirs.homeDir, helperPath: dirs.helperPath, onStep });
 			return `${image.reused ? "already baked" : "baked"}: ${describe(image)}`;
 		}
 	} catch (error) {
+		if (error instanceof VmdError) throw new CliError(`aidi-vmd ${error.stage} error: ${error.message}`);
 		if (error instanceof GoldenImageError) {
 			const hint = error.code === "network-not-allowed" ? "\nallow it with --allow-network, or use a local copy with --from <path>" : "";
 			throw new CliError(`${error.message}${hint}`);

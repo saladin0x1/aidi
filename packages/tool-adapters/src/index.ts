@@ -40,3 +40,4 @@ export type {
 export { ensureGoldenImage, GoldenImageError, listGoldenImages, parseImageRecipe } from "./golden-image.ts";
 export type { AvailableImage, GuestLog, GuestRecord, GuestSessionOptions } from "./guest-session.ts";
 export { GuestSession, GuestSessionError, IMAGE_RECIPES_DIR, plainText, VMD_HELPER_PATH } from "./guest-session.ts";
+export { ensurePreparedImage, type PrepareOptions } from "./prepare-image.ts";

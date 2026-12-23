@@ -40,10 +40,10 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 	test("numbers events, refuses wrong transitions, and cleans up when its input closes", async () => {
 		const states: string[] = [];
 		const client = await startVmd(REAL, { homeDir: home, onGuest: (guest: VmdGuest) => states.push(guest.state) });
-		await expect(client.createGuest("g1", "b".repeat(64))).rejects.toMatchObject({ code: -32003 });
-		await expect(client.createGuest("../g1", IMAGE)).rejects.toMatchObject({ code: -32602 });
-		expect((await client.createGuest("g1", IMAGE)).state).toBe("creating");
-		await expect(client.createGuest("g1", IMAGE)).rejects.toMatchObject({ code: -32001 });
+		await expect(client.createGuest("g1", "b".repeat(64), "run")).rejects.toMatchObject({ code: -32003 });
+		await expect(client.createGuest("../g1", IMAGE, "run")).rejects.toMatchObject({ code: -32602 });
+		expect((await client.createGuest("g1", IMAGE, "run")).state).toBe("creating");
+		await expect(client.createGuest("g1", IMAGE, "run")).rejects.toMatchObject({ code: -32001 });
 		await expect(client.operateGuest("vm.stop", "g1")).rejects.toMatchObject({ code: -32002 });
 		await client.operateGuest("vm.start", "g1");
 		await expect.poll(() => states.at(-1), { timeout: 10_000 }).toBe("running");
@@ -66,7 +66,7 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 			for (const line of lines) replies.push(JSON.parse(line));
 		});
 		const send = (id: number, vm: string) =>
-			child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id, method: "vm.create", params: { operation: "op", vm, image: IMAGE } })}\n`);
+			child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id, method: "vm.create", params: { operation: "op", vm, image: IMAGE, purpose: "run" } })}\n`);
 		send(1, "g1");
 		send(2, "g1");
 		send(3, "g2");
@@ -84,7 +84,7 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 
 	test("reports what a killed helper left as orphaned, and removes it on request", async () => {
 		const child = spawn(REAL, [], { env: { AIDI_VMD_HOME: home }, stdio: ["pipe", "pipe", "ignore"] });
-		child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vm.create", params: { operation: "op", vm: "g1", image: IMAGE } })}\n`);
+		child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vm.create", params: { operation: "op", vm: "g1", image: IMAGE, purpose: "run" } })}\n`);
 		await expect.poll(() => existsSync(join(home, "runs", "g1", "seed.iso")), { timeout: 10_000 }).toBe(true);
 
 		const client = await startVmd(REAL, { homeDir: home });

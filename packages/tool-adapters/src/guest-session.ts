@@ -140,7 +140,7 @@ export class GuestSession {
 		}
 		const vm = `vm-${randomUUID().slice(0, 8)}`;
 		return this.withClient(async (client) => {
-			const guest = await client.createGuest(vm, image.manifest.disk.sha256);
+			const guest = await client.createGuest(vm, image.manifest.disk.sha256, "run");
 			const now = Date.now();
 			this.guests.set(vm, { guest, recipe, startedAt: now, events: [{ at: now, state: guest.state, reason: guest.reason }] });
 			try {

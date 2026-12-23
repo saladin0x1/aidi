@@ -9,6 +9,7 @@
   concurrency, from `docs/research/mistral-vibe-harness.md`)
 - Amended: 2026-12-23 (decision 3: a read-only seed disk; decision 15:
   `vm_log` waits, so there is no separate `vm_wait` yet)
+- Amended: 2026-12-23 (decision 7: prepared golden images)
 - Amended by: ADR 0010 (decision 9: the panel is part of the engine)
 
 ## Context
@@ -101,6 +102,11 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    after restore, and reseeding. Every clone gets a fresh MAC address and
    machine identifier, host-supplied entropy after restore, and its clock set
    from the host, with the measured offset recorded.
+   A golden image may be *prepared*: booted once, air-gapped, by the helper to
+   finish the publisher's first-boot setup, stripped of per-machine
+   identities, and stored as a new image whose manifest names its parent disk.
+   It runs only the publisher's image and Aïdi's fixed script. Its hash is not
+   reproducible, so provenance rests on the parent hash and the manifest.
 8. **Provenance and audit.** Each helper operation is a tool run: helper,
    engine, and macOS versions, golden image hash, configuration, timings,
    status, and truncation. Lifecycle events go to the case audit log.

@@ -13,6 +13,15 @@ committed.
 4. Hash the raw disk, make it read-only, and store it with a provenance
    manifest under `~/.aidi/images/<sha256 of the raw disk>/`.
 
+5. Boot the stock disk once, without a network, to finish its first-boot
+   setup, and store the result as a second, *prepared* image that starts
+   faster. This needs the VM helper (`npm run build:vmd`) and about a minute.
+
+A prepared image's manifest names the stock disk it came from and the helper
+that made it. Its hash identifies that one disk: preparing the same stock
+image again gives a different hash, because a booted system writes times and
+logs. The stock image is kept, and guests use the prepared one.
+
 An image that is already baked is reused without network access. The network
 step contacts only the host in the recipe's URL, over HTTPS, and follows no
 redirect.

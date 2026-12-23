@@ -10,7 +10,7 @@ Milestones 1 and 2 work: the helper reports what this Mac can do, and boots and 
 | --- | --- |
 | `vmd.hello` | Protocol handshake: the client asks for `aidi-vmd/1`, the helper confirms or answers -32000 |
 | `vmd.capabilities` | Host architecture and macOS version, whether Virtualization.framework is supported and the binary is entitled, guest limits, and platform features (save and restore, macOS guests, Rosetta, nested virtualization) |
-| `vm.create` | Clones a golden disk into a new run folder |
+| `vm.create` | Clones a golden disk into a new run folder. `purpose` is `run` for a normal guest or `prepare` for the one boot that prepares an image |
 | `vm.start`, `vm.stop` | Begin booting or shutting down, and answer at once |
 | `vm.destroy` | Deletes a guest that is not running, or an orphaned one |
 | `vm.status` | This session's guests and any orphaned ones |
@@ -20,9 +20,15 @@ A guest gets 2 virtual CPUs, 1 GiB of memory, a copy-on-write clone of a golden 
 
 Each guest lives in `~/.aidi/runs/<name>/`, which `vm.destroy` deletes. The helper destroys every guest when its input closes or it receives SIGTERM, SIGINT, or SIGHUP. If it is killed outright, the folder it leaves is reported as `orphaned`, and any later session can destroy it.
 
+### Prepared images
+
+A stock cloud image repeats its first-boot setup in every guest. A bake therefore boots the stock image once with purpose `prepare`: the guest finishes that setup, switches off cloud-init, snapd, and other services that are useless offline, removes its machine id, random seed, and SSH host keys so clones do not share them, and powers off. The harness stores the resulting disk as a second golden image and prefers it.
+
+Measured on the development Mac (Intel) on 2026-12-23, over five boots: login prompt after 7.3 to 9.1 seconds, down from 13 to 18, and a clean shutdown and delete in about 1.1 seconds, down from about 20.
+
 Known gaps:
 
-- A guest stopped within seconds of its first login prompt is still finishing first boot. It ignores the shutdown request and is forced off after 20 seconds.
+- A guest cloned from an unprepared image and stopped within seconds of its login prompt is still finishing first boot. It ignores the shutdown request and is forced off after 20 seconds. Prepared images do not have this problem.
 - `running` means the virtual CPUs run. Only the serial log suggests that a guest finished booting.
 - The buffer of past events and `stale_cursor` (ADR 0006 decision 14) are not built: events travel over a pipe that cannot drop them, and the client ends the session if a number is skipped.
 - The helper is not yet under its own Seatbelt profile (decision 13).
