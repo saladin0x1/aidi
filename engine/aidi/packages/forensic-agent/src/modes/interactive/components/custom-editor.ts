@@ -1,5 +1,6 @@
 import { Editor, type EditorOptions, type EditorTheme, type TUI, visibleWidth } from "@aidi/tui";
 import type { AppKeybinding, KeybindingsManager } from "../../../core/keybindings.ts";
+import { theme } from "../theme/theme.ts";
 import type { StatusIndicator } from "./status-indicator.ts";
 
 export type CustomEditorOptions = EditorOptions & {
@@ -27,6 +28,18 @@ export class CustomEditor extends Editor {
 		super(tui, theme, options);
 		this.keybindings = keybindings;
 		this.embedWorkingStatus = options?.embedWorkingStatus ?? false;
+	}
+
+	/** Dims the frame while something else, such as the VM panel, has the keyboard. */
+	override render(width: number): string[] {
+		if (this.focused) return super.render(width);
+		const active = this.borderColor;
+		this.borderColor = (text) => theme.fg("borderMuted", text);
+		try {
+			return super.render(width);
+		} finally {
+			this.borderColor = active;
+		}
 	}
 
 	setWorkingStatusIndicator(indicator: StatusIndicator | undefined): void {

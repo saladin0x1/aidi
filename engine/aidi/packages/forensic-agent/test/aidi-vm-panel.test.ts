@@ -111,6 +111,8 @@ test("q closes the panel from any view, and an unfocused panel says how to hide 
 	expect(text()).toContain("q Close");
 	panel.handleInput("q");
 	expect(close).toHaveBeenCalledOnce();
+	expect(text()).toMatch(/^┏/);
 	panel.focused = false;
+	expect(text()).toMatch(/^╭/);
 	expect(text()).toContain("/vms close Hide it");
 });

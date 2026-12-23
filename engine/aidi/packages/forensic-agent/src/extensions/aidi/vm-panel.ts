@@ -30,7 +30,7 @@ export type AuthorizeUser = (tool: string, resource: string) => string | undefin
 
 export interface PanelTheme {
 	fg(
-		token: "accent" | "border" | "borderAccent" | "dim" | "error" | "muted" | "success" | "text" | "warning",
+		token: "accent" | "borderMuted" | "borderAccent" | "dim" | "error" | "muted" | "success" | "text" | "warning",
 		text: string,
 	): string;
 	bold(text: string): string;
@@ -271,16 +271,20 @@ export class VmPanel implements Component {
 		const guests = this.guests.list().length;
 		const title = record ? `${record.guest.vm} · ${VIEWS[this.view]}` : "Virtual machines";
 		const aside = record ? record.guest.state : guests === 0 ? "none running" : `${guests}`;
-		const border = (text: string) => this.theme.fg(this.focused ? "borderAccent" : "border", text);
-		const left = ` ${this.theme.bold(this.theme.fg("text", title))} `;
+		// A heavy bright frame marks the panel that has the keyboard, by shape as well as color.
+		const border = (text: string) => this.theme.fg(this.focused ? "borderAccent" : "borderMuted", text);
+		const [topLeft, topRight, bottomLeft, bottomRight, flat, side] = this.focused
+			? ["┏", "┓", "┗", "┛", "━", "┃"]
+			: ["╭", "╮", "╰", "╯", "─", "│"];
+		const left = ` ${this.theme.bold(this.theme.fg(this.focused ? "accent" : "muted", title))} `;
 		const right = ` ${this.theme.fg(record ? this.tone(record) : "dim", aside)} `;
-		const rule = "─".repeat(Math.max(1, inner - visibleWidth(left) - visibleWidth(right)));
+		const rule = flat.repeat(Math.max(1, inner - visibleWidth(left) - visibleWidth(right)));
 		return [
-			`${border("╭")}${left}${border(rule)}${right}${border("╮")}`,
+			`${border(topLeft)}${left}${border(rule)}${right}${border(topRight)}`,
 			...["", ...lines, "", this.footer(record)].map(
-				(line) => `${border("│")}${truncateToWidth(line, inner, "…", true)}${border("│")}`,
+				(line) => `${border(side)}${truncateToWidth(line, inner, "…", true)}${border(side)}`,
 			),
-			border(`╰${"─".repeat(inner)}╯`),
+			border(`${bottomLeft}${flat.repeat(inner)}${bottomRight}`),
 		];
 	}
 

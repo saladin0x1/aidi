@@ -52,6 +52,7 @@ describe("status indicators", () => {
 			embedWorkingStatus: true,
 		});
 		expect(editor.embedWorkingStatus).toBe(true);
+		editor.focused = true;
 		editor.borderColor = theme.getThinkingBorderColor("high");
 		const indicator = new WorkingStatusIndicator(tui, "Working", undefined, (text) => editor.borderColor(text));
 		editor.setWorkingStatusIndicator(indicator);
@@ -60,6 +61,12 @@ describe("status indicators", () => {
 		expect(stripAnsi(topBorder)).toBe("── ⠋ Working ───────");
 		expect(visibleWidth(topBorder)).toBe(20);
 		expect(topBorder.split(theme.getFgAnsi("thinkingHigh"))).toHaveLength(5);
+
+		// Without the keyboard, for example while the VM panel has it, the frame is dim; only the label keeps its color.
+		editor.focused = false;
+		const dimBorder = editor.render(20)[0]!;
+		expect(dimBorder).toContain(theme.getFgAnsi("borderMuted"));
+		expect(dimBorder.split(theme.getFgAnsi("thinkingHigh"))).toHaveLength(3);
 		indicator.dispose();
 	});
 
