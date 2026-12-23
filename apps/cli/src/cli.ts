@@ -24,6 +24,7 @@ import { runStatus } from "./commands/status.ts";
 import { parseConfidence, runFindingAdd, runFindingReview } from "./commands/finding.ts";
 import { runReport } from "./commands/report.ts";
 import { runVmCapabilities } from "./commands/vm.ts";
+import { runVmBootCheck } from "./commands/vm-boot-check.ts";
 import { runVmImage } from "./commands/vm-image.ts";
 import { CliError } from "./cli-error.ts";
 import { DEFAULT_TOOLS, engineArgs, isSessionlessSubcommand } from "./engine-args.ts";
@@ -235,10 +236,12 @@ Usage:
        --allow-network            permit downloading the source named in the recipe
        --from <path>              use a local copy of that source instead
   aidi vm image list              golden images in ~/.aidi/images
+  aidi vm boot-check <recipe>     boot a disposable guest, wait for its login prompt, destroy it
+       --count <n>                repeat 1 to 20 times
   aidi vm help
 
 The helper is built and ad-hoc signed on this Mac by scripts/build-vmd.zsh.
-These commands start no virtual machine yet.`;
+Guests have no network and are not ready for malware.`;
 
 async function runVmCommand(rest: readonly string[]): Promise<void> {
 	const subcommand = rest[0];
@@ -256,6 +259,10 @@ async function runVmCommand(rest: readonly string[]): Promise<void> {
 		case "image": {
 			const dirs = { recipesDir: fromBuildOutput(IMAGE_RECIPES), storeDir: join(homedir(), ".aidi", "images") };
 			console.log(await runVmImage(rest.slice(1), dirs, (step) => console.error(`${step} ...`)));
+			return;
+		}
+		case "boot-check": {
+			await runVmBootCheck(rest.slice(1), fromBuildOutput(VMD_HELPER), console.log);
 			return;
 		}
 		default:

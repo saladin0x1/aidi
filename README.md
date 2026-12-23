@@ -10,8 +10,9 @@
 harness for digital forensics and malware research on macOS that trusts
 nothing it cannot check: not the guest, not the evidence, and not its own model.
 
-> **Early, experimental research software.** Aïdi does not start virtual
-> machines yet, so it cannot contain anything. Do not use it with live malware
+> **Early, experimental research software.** Aïdi can boot and destroy
+> disposable Linux guests, but it cannot run a sample in one yet, and its
+> containment is untested. Do not use it with live malware
 > or real case evidence. See [Current status](#current-status).
 
 Aïdi is a personal macOS laboratory for LLM-assisted digital forensics, binary analysis, and contained malware research, created by a research enthusiast and university student.
@@ -42,8 +43,8 @@ Aïdi is being built to support:
 
 ## Current status
 
-- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools and a sandboxed xonsh shell (ADR 0004), and the first milestone of the `aidi-vmd` helper: built and signed on each Mac, it answers a protocol handshake and a capability report (`aidi vm capabilities`) and starts no virtual machine yet.
-- **Not yet implemented:** starting and controlling guests, the guest agent and guest-control tools, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it (`vm_start`, `vm_log`, `vm_stop`).
+- **Not yet implemented:** anything inside a running guest (commands, sample delivery, file collection, the guest agent), Windows guests, the VM panel, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Getting started
 
@@ -63,6 +64,8 @@ Then:
 
 ```text
 aidi vm capabilities                      # what this Mac and the helper can do
+aidi vm image bake ubuntu-24.04 --from <path>   # golden image from a local copy (images/README.md)
+aidi vm boot-check ubuntu-24.04           # boot a guest, see its login prompt, destroy it
 mkdir lab && cd lab
 aidi case init --name "first case"        # make a folder a case workspace
 aidi case ingest <file>                   # hash, then register a file as evidence
@@ -73,7 +76,7 @@ aidi                                      # start an agent session in this case
 
 Aïdi keeps its own agent and session directories and never reads an existing Pi
 installation. Every agent session starts with the permission gate loaded,
-read-only tools plus the sandboxed xonsh shell, and no project context files,
+read-only tools plus the sandboxed xonsh shell and the disposable-guest tools, and no project context files,
 extensions, or MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 
 ### Model providers

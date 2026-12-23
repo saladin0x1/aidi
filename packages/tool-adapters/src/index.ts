@@ -20,11 +20,13 @@ export type {
 	VmdClient,
 	VmdErrorStage,
 	VmdExit,
+	VmdGuest,
 	VmdHelperInfo,
+	VmdOperation,
 	VmdRequestOptions,
 	VmdStartOptions,
 } from "./vmd.ts";
-export { parseCapabilities, parseHelperInfo, startVmd, VMD_PROTOCOL, VmdError } from "./vmd.ts";
+export { parseCapabilities, parseGuest, parseHelperInfo, startVmd, VMD_PROTOCOL, VmdError } from "./vmd.ts";
 export type {
 	BakeOptions,
 	GoldenImage,
@@ -36,3 +38,5 @@ export type {
 	SourceChoice,
 } from "./golden-image.ts";
 export { ensureGoldenImage, GoldenImageError, listGoldenImages, parseImageRecipe } from "./golden-image.ts";
+export type { GuestLog, GuestSessionOptions } from "./guest-session.ts";
+export { GuestSession, GuestSessionError, plainText } from "./guest-session.ts";

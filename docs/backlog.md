@@ -40,12 +40,17 @@ Last updated 2026-12-23.
   gate; xonsh's writable directory moved; architecture, README, and CLI help
   updated.
 
-### B3. `aidi-vmd` milestones M2 to M8
+### B3. `aidi-vmd` milestones M3 to M8
 
-- **Source:** `apps/vmd/README.md` (Roadmap), ADR 0006 decisions 14 and 15.
-- **Next:** M2, boot and destroy one air-gapped Linux guest. Its golden image
-  store and the `ubuntu-24.04` recipe are done (`images/README.md`); the
-  per-run clone, the cloud-init seed, and the boot are not.
+- **Vision:** the agent gets its own disposable machine when it needs one.
+  It asks, the user approves, a fresh guest boots from a recipe on any
+  supported Mac, the agent works inside it through narrow tools, and nothing
+  is left afterwards. It relies on no Lima, Docker, or other VM manager.
+- **Works now:** booting, watching, and destroying an Ubuntu guest, from the
+  agent and from `aidi vm boot-check`.
+- **Next:** M3, the Go guest agent over vsock, then M4, collectors and file
+  streaming. Until then the agent can only watch a guest boot.
+- **Source:** `apps/vmd/README.md` (roadmap and known gaps), ADR 0006.
 
 ### B4. Windows lab guest decisions
 
@@ -176,6 +181,18 @@ Last updated 2026-12-23.
   with the publisher's signed `SHA256SUMS`; decide whether a bake should check
   signatures itself.
 
+### B17. Land the VM panel
+
+- **Source:** the user's preview on the branch
+  `feature/vm-management-tui-preview`
+  (`packages/pi-extension/src/vm-tui-preview.ts`, uncommitted on 2026-12-23),
+  and ADR 0006 decision 9.
+- **State:** `/vms` opens a floating panel with synthetic guests. It uses the
+  same guest states the helper now reports.
+- **Done when:** the panel shows this session's real guests and their serial
+  logs from `GuestSession`, and stopping a guest goes through the gate.
+
 ## Done
 
-None yet.
+- **B3, milestone M2:** a disposable Linux guest boots and is destroyed
+  (`apps/vmd/README.md`), 2026-12-23.

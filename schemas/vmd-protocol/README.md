@@ -4,7 +4,7 @@ The contract between the Aïdi harness and the `aidi-vmd` helper (ADR 0006): JSO
 
 | File | Protocol |
 | --- | --- |
-| `v1.json` | `aidi-vmd/1`: `vmd.hello`, `vmd.capabilities` |
+| `v1.json` | `aidi-vmd/1`: `vmd.hello`, `vmd.capabilities`, `vm.create`, `vm.start`, `vm.stop`, `vm.destroy`, `vm.status`, and the `vm.event` notification |
 
 Rules:
 

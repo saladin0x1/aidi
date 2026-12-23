@@ -12,12 +12,15 @@
  * or abort ends the helper, because its state can no longer be known.
  */
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 
 export const VMD_PROTOCOL = "aidi-vmd/1";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_LINE_BYTES = 1024 * 1024;
+/** The helper gives its guests 8 seconds to stop when it shuts down. */
+const SHUTDOWN_MS = 12_000;
 const STDERR_TAIL_BYTES = 8 * 1024;
 const SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 
@@ -76,9 +79,30 @@ export interface VmdCapabilities {
 	};
 }
 
+const GUEST_STATES = ["creating", "booting", "running", "stopping", "stopped", "failed", "orphaned"] as const;
+
+export interface VmdGuest {
+	readonly vm: string;
+	/** SHA-256 of the golden disk; null for an orphaned guest. */
+	readonly image: string | null;
+	/** "running" means the virtual CPUs run, not that the guest finished booting. */
+	readonly state: (typeof GUEST_STATES)[number];
+	readonly reason: string | null;
+	/** Host path of the guest's console output, which is hostile data. */
+	readonly serialLog: string | null;
+	readonly serialBytes: number;
+	readonly serialTruncated: boolean;
+}
+
+export type VmdOperation = "vm.start" | "vm.stop" | "vm.destroy";
+
 export interface VmdStartOptions {
 	/** Extra arguments; only tests use this, to run a stand-in helper. */
 	readonly args?: readonly string[];
+	/** Replaces `~/.aidi` as the home of images/ and runs/; used by tests. */
+	readonly homeDir?: string;
+	/** Called for every guest state change, in order. */
+	readonly onGuest?: (guest: VmdGuest) => void;
 	/** Per-request timeout, including the handshake. */
 	readonly timeoutMs?: number;
 	/** Longest accepted reply line. */
@@ -97,7 +121,13 @@ export interface VmdClient {
 	/** What the helper reported in the handshake. */
 	readonly helper: VmdHelperInfo;
 	capabilities(options?: VmdRequestOptions): Promise<VmdCapabilities>;
-	/** Closes the helper's input, waits briefly for it to exit, then kills it. */
+	/** Clones the golden disk with this SHA-256 for a new guest. */
+	createGuest(vm: string, image: string, options?: VmdRequestOptions): Promise<VmdGuest>;
+	/** Starting and stopping only begin here; `onGuest` reports the outcome. */
+	operateGuest(method: VmdOperation, vm: string, options?: VmdRequestOptions): Promise<VmdGuest>;
+	/** This session's guests and any orphaned run folders. */
+	guests(options?: VmdRequestOptions): Promise<VmdGuest[]>;
+	/** Closes the helper's input, on which it removes its guests and exits; kills it after 12 seconds. */
 	close(): Promise<VmdExit>;
 }
 
@@ -214,6 +244,24 @@ export function parseCapabilities(value: unknown): VmdCapabilities {
 	};
 }
 
+function nullableString(fields: Fields, key: string, where: string): string | null {
+	return fields[key] === null ? null : string(fields, key, where);
+}
+
+/** Validates one guest report against schema v1. Exported for tests. */
+export function parseGuest(value: unknown): VmdGuest {
+	const fields = object(value, "guest", ["vm", "image", "state", "reason", "serialLog", "serialBytes", "serialTruncated"]);
+	return {
+		vm: string(fields, "vm", "guest"),
+		image: nullableString(fields, "image", "guest"),
+		state: oneOf(fields, "state", "guest", GUEST_STATES),
+		reason: nullableString(fields, "reason", "guest"),
+		serialLog: nullableString(fields, "serialLog", "guest"),
+		serialBytes: count(fields, "serialBytes", "guest"),
+		serialTruncated: boolean(fields, "serialTruncated", "guest"),
+	};
+}
+
 // ------------------------------------------------------------------ process
 
 interface Pending {
@@ -233,11 +281,12 @@ export async function startVmd(helperPath: string, options: VmdStartOptions = {}
 	// The helper needs no environment: no credentials, no inherited variables.
 	const child: ChildProcessWithoutNullStreams = spawn(helperPath, [...(options.args ?? [])], {
 		stdio: ["pipe", "pipe", "pipe"],
-		env: { PATH: SAFE_PATH, LANG: "en_US.UTF-8" },
+		env: { PATH: SAFE_PATH, LANG: "en_US.UTF-8", ...(options.homeDir ? { AIDI_VMD_HOME: options.homeDir } : {}) },
 	});
 
 	const pending = new Map<number, Pending>();
 	let nextId = 1;
+	let lastSeq = 0;
 	let failure: VmdError | undefined;
 	let exit: VmdExit | undefined;
 	let stderrTail = Buffer.alloc(0);
@@ -267,7 +316,15 @@ export async function startVmd(helperPath: string, options: VmdStartOptions = {}
 		}
 		for (const waiter of pending.values()) waiter.reject(failure);
 		pending.clear();
-		if (exit === undefined) child.kill("SIGKILL");
+		if (exit === undefined) stop();
+	}
+
+	/** SIGTERM lets the helper remove its guests; a helper that hangs is killed. */
+	function stop(): void {
+		child.kill("SIGTERM");
+		setTimeout(() => {
+			if (exit === undefined) child.kill("SIGKILL");
+		}, SHUTDOWN_MS).unref();
 	}
 
 	child.on("error", (error) => {
@@ -319,6 +376,9 @@ export async function startVmd(helperPath: string, options: VmdStartOptions = {}
 		}
 		const fields = message as Fields;
 		const keys = Object.keys(fields).sort().join(",");
+		if (fields.jsonrpc === "2.0" && fields.method === "vm.event" && keys === "jsonrpc,method,params") {
+			return receiveEvent(fields.params);
+		}
 		if (fields.jsonrpc !== "2.0" || (keys !== "id,jsonrpc,result" && keys !== "error,id,jsonrpc")) {
 			return fail(new VmdError("protocol", "helper message is not a JSON-RPC 2.0 response"));
 		}
@@ -335,6 +395,19 @@ export async function startVmd(helperPath: string, options: VmdStartOptions = {}
 		const error = errorOf(fields);
 		if (error === undefined) return fail(new VmdError("protocol", "helper error reply is malformed"));
 		waiter.reject(new VmdError("remote", error.message, { code: error.code }));
+	}
+
+	function receiveEvent(value: unknown): void {
+		let guest: VmdGuest;
+		try {
+			const params = object(value, "event", ["seq", "guest"]);
+			if (count(params, "seq", "event") !== lastSeq + 1) throw new VmdError("protocol", "helper skipped a guest event");
+			guest = parseGuest(params.guest);
+		} catch (error) {
+			return fail(error instanceof VmdError ? error : new VmdError("protocol", String(error)));
+		}
+		lastSeq += 1;
+		options.onGuest?.(guest);
 	}
 
 	function errorOf(fields: Fields): { code: number; message: string } | undefined {
@@ -384,24 +457,44 @@ export async function startVmd(helperPath: string, options: VmdStartOptions = {}
 		throw failure ?? reason;
 	}
 
+	/** Sends a request and validates its result; an invalid result ends the helper. */
+	async function call<T>(method: string, params: Fields | undefined, requestOptions: VmdRequestOptions, parse: (result: unknown) => T): Promise<T> {
+		const result = await request(method, params, requestOptions);
+		try {
+			return parse(result);
+		} catch (error) {
+			const reason = error instanceof VmdError ? error : new VmdError("protocol", String(error));
+			fail(reason);
+			throw reason;
+		}
+	}
+
+	function operate(method: string, params: Fields, requestOptions: VmdRequestOptions): Promise<VmdGuest> {
+		const operation = randomUUID();
+		return call(method, { operation, ...params }, requestOptions, (result) => {
+			const receipt = object(result, "receipt", ["operation", "guest"]);
+			if (receipt.operation !== operation) throw new VmdError("protocol", "helper answered with another operation's receipt");
+			return parseGuest(receipt.guest);
+		});
+	}
+
 	return {
 		helper,
-		async capabilities(requestOptions = {}) {
-			const result = await request("vmd.capabilities", undefined, requestOptions);
-			try {
-				return parseCapabilities(result);
-			} catch (error) {
-				const reason = error instanceof VmdError ? error : new VmdError("protocol", String(error));
-				fail(reason);
-				throw reason;
-			}
-		},
+		capabilities: (requestOptions = {}) => call("vmd.capabilities", undefined, requestOptions, parseCapabilities),
+		createGuest: (vm, image, requestOptions = {}) => operate("vm.create", { vm, image }, requestOptions),
+		operateGuest: (method, vm, requestOptions = {}) => operate(method, { vm }, requestOptions),
+		guests: (requestOptions = {}) =>
+			call("vm.status", undefined, requestOptions, (result) => {
+				const status = object(result, "status", ["lastSeq", "guests"]);
+				if (!Array.isArray(status.guests)) throw new VmdError("protocol", "status.guests is not an array");
+				return status.guests.map(parseGuest);
+			}),
 		async close() {
 			if (exit) return exit;
 			child.stdin.end();
 			const timer = setTimeout(() => {
 				if (exit === undefined) child.kill("SIGKILL");
-			}, 2_000);
+			}, SHUTDOWN_MS);
 			const result = await exited;
 			clearTimeout(timer);
 			return result;

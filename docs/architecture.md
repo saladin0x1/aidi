@@ -49,7 +49,7 @@ Composes the local engine, resources, extension, storage, and UI into the `aidi`
 
 ### `apps/vmd`
 
-`aidi-vmd`, a small Swift program built and ad-hoc signed on each Mac, and the only component that uses Virtualization.framework or launches QEMU (ADRs 0005 and 0006). The harness starts it as a child process per session and speaks JSON-RPC 2.0 over its standard input and output; the protocol is versioned in `schemas/vmd-protocol/`. It imports no repository package, and no TypeScript package links it: it is reached only through that protocol, by the client in `packages/tool-adapters`. It configures guests and carries data; it makes no policy decisions and parses no hostile content.
+`aidi-vmd`, a small Swift program built and ad-hoc signed on each Mac, and the only component that uses Virtualization.framework or launches QEMU (ADRs 0005 and 0006). The harness starts it as a child process per session and speaks JSON-RPC 2.0 over its standard input and output; the protocol is versioned in `schemas/vmd-protocol/`. It imports no repository package, and no TypeScript package links it: it is reached only through that protocol, by the client in `packages/tool-adapters`. It configures guests and carries data; it makes no policy decisions and parses no hostile content. It boots a copy-on-write clone of a golden disk per guest and deletes it afterwards. The harness bakes golden disks from the recipes in `images/`, so network access and image parsing stay outside the helper; the agent reaches guests only through the `vm_*` tools and the permission gate.
 
 ## Runtime data
 

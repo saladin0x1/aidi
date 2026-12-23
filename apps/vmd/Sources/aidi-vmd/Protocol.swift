@@ -36,6 +36,11 @@ enum RPCErrorCode: Int {
 	case invalidParams = -32602
 	case internalError = -32603
 	case protocolMismatch = -32000
+	case conflict = -32001
+	case invalidState = -32002
+	case notFound = -32003
+	case limitReached = -32004
+	case hostFailure = -32005
 }
 
 struct RPCError: Error, Encodable {
@@ -136,20 +141,20 @@ private struct ErrorEnvelope: Encodable {
 	let error: RPCError
 }
 
-private let encoder: JSONEncoder = {
+let messageEncoder: JSONEncoder = {
 	let encoder = JSONEncoder()
 	encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
 	return encoder
 }()
 
 func encodeSuccess<Result: Encodable>(_ id: RPCId, _ result: Result) -> Data {
-	(try? encoder.encode(SuccessEnvelope(id: id, result: result)))
+	(try? messageEncoder.encode(SuccessEnvelope(id: id, result: result)))
 		?? encodeError(id, RPCError(.internalError, "result could not be encoded"))
 }
 
 func encodeError(_ id: RPCId, _ error: RPCError) -> Data {
 	// Encoding a fixed, small struct cannot fail; fall back to a literal anyway.
-	(try? encoder.encode(ErrorEnvelope(id: id, error: error)))
+	(try? messageEncoder.encode(ErrorEnvelope(id: id, error: error)))
 		?? Data(#"{"error":{"code":-32603,"message":"internal error"},"id":null,"jsonrpc":"2.0"}"#.utf8)
 }
 
@@ -202,9 +207,14 @@ final class LineReader {
 	}
 }
 
-/// Writes one message and a newline to standard output. Returns false when the
+private let outputLock = NSLock()
+
+/// Writes one message and a newline to standard output, whole, from any
+/// thread: guest events and replies share it. Returns false when the
 /// parent has gone away, so the caller can exit instead of writing into a void.
 func writeMessage(_ data: Data) -> Bool {
+	outputLock.lock()
+	defer { outputLock.unlock() }
 	var bytes = [UInt8](data)
 	bytes.append(0x0A)
 	var offset = 0

@@ -3,10 +3,8 @@
 // Started by the harness as a child process for one session. It reads
 // JSON-RPC requests from standard input and answers on standard output; logs
 // go to standard error. When the harness closes its end (or exits), standard
-// input ends and aidi-vmd exits, so it never outlives the session.
-//
-// Milestone 1 implements the handshake and capability report only. It does
-// not create, start, or touch any virtual machine.
+// input ends; aidi-vmd then forces its guests off, removes their files, and
+// exits, so neither it nor a guest outlives the session.
 import Foundation
 
 func log(_ message: String) {
@@ -18,6 +16,11 @@ struct Hello: Encodable {
 	let version: String
 	let commit: String
 }
+
+/// Aïdi's home: images/ holds golden disks, runs/ one folder per live guest.
+let home = ProcessInfo.processInfo.environment["AIDI_VMD_HOME"].map { URL(fileURLWithPath: $0) }
+	?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".aidi")
+let guests = GuestManager(home: home)
 
 /// Answers one request. Every method is listed here; nothing else is reachable.
 func handle(_ request: RPCRequest) -> Data {
@@ -35,6 +38,16 @@ func handle(_ request: RPCRequest) -> Data {
 			return encodeError(request.id, RPCError(.invalidParams, "vmd.capabilities takes no params"))
 		}
 		return encodeSuccess(request.id, detectCapabilities())
+	case "vm.status":
+		guard request.params.isEmpty else {
+			return encodeError(request.id, RPCError(.invalidParams, "vm.status takes no params"))
+		}
+		return encodeSuccess(request.id, vmQueue.sync { guests.status() })
+	case "vm.create", "vm.start", "vm.stop", "vm.destroy":
+		switch vmQueue.sync(execute: { guests.operate(request) }) {
+		case .success(let receipt): return encodeSuccess(request.id, receipt)
+		case .failure(let error): return encodeError(request.id, error)
+		}
 	default:
 		return encodeError(request.id, RPCError(.methodNotFound, "unknown method: \(request.method)"))
 	}
@@ -53,6 +66,22 @@ if !arguments.isEmpty {
 // A vanished parent must end this process through a failed write, not a signal.
 signal(SIGPIPE, SIG_IGN)
 
+/// Cleans up and exits. The first caller wins; any other waits for the exit.
+let quitLock = NSLock()
+func quit() -> Never {
+	quitLock.lock()
+	guests.shutdown()
+	exit(0)
+}
+
+let quitSignals = [SIGTERM, SIGINT, SIGHUP].map { number in
+	signal(number, SIG_IGN)
+	let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+	source.setEventHandler { quit() }
+	source.resume()
+	return source
+}
+
 let reader = LineReader(fd: STDIN_FILENO, limit: maxRequestBytes)
 while let next = reader.next() {
 	let reply: Data
@@ -69,6 +98,6 @@ while let next = reader.next() {
 			continue
 		}
 	}
-	if !writeMessage(reply) { exit(0) }
+	if !writeMessage(reply) { break }
 }
-exit(0)
+quit()

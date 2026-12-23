@@ -88,7 +88,9 @@ function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolea
 	let handler: Handler = () => Promise.resolve(undefined);
 	let tool: Tool | undefined;
 	permissionGate(
-		{ on: (_event, registered) => (handler = registered as unknown as Handler), registerTool: (registered) => (tool = registered) },
+		{ on: (_event, registered) => (handler = registered as unknown as Handler), registerTool: (registered: { name: string }) => {
+				if (registered.name === "xonsh") tool = registered as typeof tool;
+			} },
 		{ xonsh: new XonshCalls(adapter) },
 	);
 	return { handler, tool: tool!, caseDir, agentDir, started };

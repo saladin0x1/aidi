@@ -7,6 +7,8 @@
 - Amended: 2026-12-12 (decision 2's daemon recipe and new decisions 14 and
   15: operations, guest states, numbered events, agent-facing VM tools, and
   concurrency, from `docs/research/mistral-vibe-harness.md`)
+- Amended: 2026-12-23 (decision 3: a read-only seed disk; decision 15:
+  `vm_log` waits, so there is no separate `vm_wait` yet)
 
 ## Context
 
@@ -59,7 +61,7 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    mode 0600 socket inside its own mode 0700 run directory, and identifies
    each peer by the kernel's audit token, never by a reusable process id.
 3. **A wiring allowlist.** A guest may receive only: a per-run boot disk
-   overlay, read-only evidence or sample disks, one vsock device, a one-way
+   overlay, a read-only first-boot seed disk written by the helper, read-only evidence or sample disks, one vsock device, a one-way
    serial log, and the network of ADR 0007. Never: shared directories, the
    Rosetta share, clipboard or display-agent channels, USB, audio, or port
    forwards.
@@ -165,7 +167,8 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
     once with an operation id: `vm_start` does not wait for the guest to
     boot. A `vm_wait` tool sleeps until any guest event arrives or a deadline
     passes, and every notification names its guest and operation, so the
-    agent never polls. Serial logs and collection output are read by byte
+    agent never polls. Until operations beyond boot exist, `vm_log` with a
+    wait serves this purpose, and `vm_stop` also destroys the guest. Serial logs and collection output are read by byte
     cursor (`vm_log`) from files the helper writes, never streamed into the
     conversation. The helper caps live guests and concurrent operations from
     host memory (initially two or three guests on a 16 GiB Mac) and refuses

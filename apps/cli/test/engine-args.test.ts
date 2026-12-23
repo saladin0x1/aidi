@@ -16,7 +16,7 @@ const HARDENED = [
 describe("engineArgs: hardened harness composition", () => {
 	test("a plain session gets the gate, the default loadout, and every isolation flag", () => {
 		expect(launch([])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
-		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls,xonsh");
+		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls,xonsh,vm_start,vm_log,vm_stop");
 	});
 
 	test("hardening is prepended, so user arguments, `--`, and dangling flags cannot swallow it", () => {
@@ -42,17 +42,17 @@ describe("engineArgs: hardened harness composition", () => {
 
 	test("+name / -name tool entries adjust Aïdi's default loadout, not the engine's", () => {
 		// Unresolved, the engine would apply these to read,bash,edit,write.
-		expect(launch(["--tools", "-xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls"]);
-		expect(launch(["-t", "-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh"]);
+		expect(launch(["--tools", "-xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,vm_start,vm_log,vm_stop"]);
+		expect(launch(["-t", "-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh,vm_start,vm_log,vm_stop"]);
 		expect(launch(["--tools", "+xonsh"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
-		expect(launch(["--tools", "+bash"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh,bash"]);
-		expect(launch(["--tools", "-read,-grep,-find,-ls,-xonsh"])).toEqual([...HARDENED, "--tools", ""]);
+		expect(launch(["--tools", "+bash"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh,vm_start,vm_log,vm_stop,bash"]);
+		expect(launch(["--tools", "-read,-grep,-find,-ls,-xonsh,-vm_start,-vm_log,-vm_stop"])).toEqual([...HARDENED, "--tools", ""]);
 		expect(launch(["--tools", "-xonsh", "--tools", "-ls"])).toEqual([
 			...HARDENED,
 			"--tools",
-			"read,grep,find,ls",
+			"read,grep,find,ls,vm_start,vm_log,vm_stop",
 			"--tools",
-			"read,grep,find,xonsh",
+			"read,grep,find,xonsh,vm_start,vm_log,vm_stop",
 		]);
 	});
 

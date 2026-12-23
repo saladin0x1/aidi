@@ -4,12 +4,12 @@
  *
  * Aïdi does its forensic work by controlling disposable guests, so the agent
  * on the host is a controller and must not get a general-purpose host surface
- * by default. Until guest-control tools exist, a launch therefore gets:
+ * by default. A launch therefore gets:
  *
  * - the permission gate, always, as an explicit extension (intent policy and
  *   audit residue; it is not a sandbox, see ADR 0003);
- * - read-only built-in tools plus the sandboxed xonsh shell (ADR 0004),
- *   unless the operator names tools explicitly;
+ * - read-only built-in tools plus the sandboxed xonsh shell (ADR 0004)
+ *   and the disposable-guest tools (ADR 0006), unless the operator names tools explicitly;
  * - no project context files: the inherited engine would inject AGENTS.md /
  *   CLAUDE.md from the launch folder and every ancestor as trusted
  *   instructions, and that folder may hold hostile evidence;
@@ -20,11 +20,11 @@
  */
 
 /**
- * The default loadout until guest-control tools exist: read-only built-ins and
- * the sandboxed xonsh shell. The gate registers xonsh inactive, so it is on
- * only because this list names it; `--tools -xonsh` turns it off.
+ * The default loadout: read-only built-ins, the sandboxed xonsh shell, and the
+ * disposable-guest tools. The gate registers the last two inactive, so they
+ * are on only because this list names them; `--tools -xonsh` turns one off.
  */
-export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh";
+export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh,vm_start,vm_log,vm_stop";
 
 export interface EngineLaunchOptions {
 	/** Absolute path of the permission-gate extension source. */

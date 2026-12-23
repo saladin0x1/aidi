@@ -12,6 +12,9 @@
  * decision is made from the command's parsed structure, not its text, and the
  * tool executes only the run this gate approved.
  *
+ * The `vm_*` tools (ADR 0006, decision 15) are registered here too. Starting
+ * and destroying a guest asks; reading its console log is allowed by default.
+ *
  * Loaded by the `aidi` composition root on every session (extensions run
  * in-process).
  */
@@ -29,6 +32,8 @@ import {
 	type PermissionRequest,
 	type ShellAnalysis,
 } from "@aidi/core";
+import type { GuestSession } from "@aidi/tool-adapters";
+import { registerVmTools, VM_TOOLS, type VmExtensionApi } from "./vm-tools.ts";
 import { XONSH_TOOL, XonshCalls, xonshToolDefinition } from "./xonsh-tool.ts";
 
 /** Structural contract with the engine's tool_call event. */
@@ -61,6 +66,8 @@ interface GateExtensionApi {
 export interface PermissionGateOptions {
 	/** Replaces the real sandboxed xonsh adapter; used by tests. */
 	readonly xonsh?: XonshCalls;
+	/** Replaces the real aidi-vmd session; used by tests. */
+	readonly guests?: GuestSession;
 }
 
 interface LoadedPolicy {
@@ -84,7 +91,7 @@ interface PermissionAuditEntry {
 	readonly scope: "default" | "guard" | "policy" | "once" | "session";
 	readonly tool: string;
 	readonly requestFingerprint: string;
-	readonly argumentKind: "command" | "path" | "none";
+	readonly argumentKind: "command" | "path" | "resource" | "none";
 	readonly approvalRef?: string;
 	readonly reasonProvided?: boolean;
 }
@@ -111,19 +118,24 @@ function requestFrom(event: ToolCallEvent): PermissionRequest {
 			: typeof input.file_path === "string"
 				? input.file_path
 				: undefined;
+	if (VM_TOOLS.has(event.toolName)) {
+		const resource = event.toolName === "vm_start" ? input.recipe : input.vm;
+		return { tool: event.toolName, ...(typeof resource === "string" ? { resource } : {}) };
+	}
 	return { tool: event.toolName, command, path };
 }
 
 /** Exact-request identity without retaining command text or paths. */
 function requestFingerprint(request: PermissionRequest): string {
 	return createHash("sha256")
-		.update(JSON.stringify([request.tool, request.command ?? null, request.path ?? null]))
+		.update(JSON.stringify([request.tool, request.command ?? null, request.path ?? null, ...(request.resource === undefined ? [] : [request.resource])]))
 		.digest("hex");
 }
 
 function argumentKind(request: PermissionRequest): PermissionAuditEntry["argumentKind"] {
 	if (request.command !== undefined) return "command";
 	if (request.path !== undefined) return "path";
+	if (request.resource !== undefined) return "resource";
 	return "none";
 }
 
@@ -132,7 +144,7 @@ function summarize(request: PermissionRequest): string {
 		? `$ ${request.command}`
 		: request.path !== undefined
 			? request.path
-			: "(no arguments)";
+			: (request.resource ?? "(no arguments)");
 }
 
 function appendAudit(auditPath: string, entry: PermissionAuditEntry): string | undefined {
@@ -175,7 +187,7 @@ function describeAnalysis(analysis: ShellAnalysis): string[] {
 	);
 }
 
-export default function permissionGate(pi: GateExtensionApi, options: PermissionGateOptions = {}): void {
+export default function permissionGate(pi: GateExtensionApi & VmExtensionApi, options: PermissionGateOptions = {}): void {
 	const agentDir = process.env.AIDI_CODING_AGENT_DIR ?? join(homedir(), ".aidi", "agent");
 	const rulesPath = join(agentDir, "permissions.json");
 	const auditPath = join(agentDir, "permission-audit.jsonl");
@@ -183,6 +195,7 @@ export default function permissionGate(pi: GateExtensionApi, options: Permission
 	const sessionApprovals = new Map<string, SessionApproval>();
 	const xonsh = options.xonsh ?? new XonshCalls();
 	pi.registerTool(xonshToolDefinition(xonsh));
+	registerVmTools(pi, options.guests);
 
 	/**
 	 * Applies a decision: records it, prompts when it asks, and returns a block
@@ -339,6 +352,12 @@ export default function permissionGate(pi: GateExtensionApi, options: Permission
 		if (event.toolName === XONSH_TOOL) return gateXonsh(event, ctx, loaded.policy);
 
 		const request = requestFrom(event);
-		return settle(ctx, request, evaluatePermission(loaded.policy, request));
+		const details =
+			event.toolName === "vm_start"
+				? ["starts a disposable Linux VM: 2 CPUs, 1 GiB of memory, no network, no shared folders"]
+				: event.toolName === "vm_stop"
+					? ["shuts the VM down and deletes its disk and console log"]
+					: [];
+		return settle(ctx, request, evaluatePermission(loaded.policy, request), details);
 	});
 }

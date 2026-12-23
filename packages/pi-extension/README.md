@@ -19,6 +19,16 @@ sample-execution containment. Invalid policy fails back to conservative
 prompting, cancellation denies, and audit-write failures are surfaced to the
 user.
 
+## Disposable-guest tools
+
+The gate registers `vm_start`, `vm_log`, and `vm_stop` (ADR 0006, decision
+15), inactive until a tool list names them; the launcher's default loadout
+does. Starting and destroying a guest asks; reading its console is allowed by
+default. Rules match a recipe name for `vm_start` and a guest name for the
+others. Console output is stripped of terminal sequences and returned as
+marked, untrusted text. Guests are destroyed when the session ends. These
+calls reach the permission audit but are not yet case tool runs.
+
 ## xonsh tool
 
 The gate also registers a `xonsh` tool (ADR 0004). It is registered inactive

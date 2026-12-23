@@ -2,12 +2,18 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://aidi.local/schemas/vmd-protocol/v1.json",
 	"title": "aidi-vmd protocol, major version 1",
-	"description": "JSON-RPC 2.0 between the Aïdi harness and aidi-vmd over the helper's standard input and output, one message per line (ADR 0006). The harness starts the helper as a child process for one session. Requests are limited to 65536 bytes per line; a longer line is answered with error -32600 and id null. Every request must carry an integer or string id. A message without an id is a notification: as JSON-RPC 2.0 requires, it is never answered; this protocol defines none, so the helper logs it to standard error and ignores it. Batches (arrays) are answered with error -32600; text that is not JSON with -32700. A final line without a newline is ignored. Unknown members, methods, and params are rejected, never ignored.",
+	"description": "JSON-RPC 2.0 between the Aïdi harness and aidi-vmd over the helper's standard input and output, one message per line (ADR 0006). The harness starts the helper as a child process for one session. Requests are limited to 65536 bytes per line; a longer line is answered with error -32600 and id null. Every request must carry an integer or string id. A message without an id is a notification: as JSON-RPC 2.0 requires, it is never answered; the harness sends none, so the helper logs it to standard error and ignores it. The helper sends one kind, vm.event, at any time between replies. Batches (arrays) are answered with error -32600; text that is not JSON with -32700. A final line without a newline is ignored. Unknown members, methods, and params are rejected, never ignored.",
 	"oneOf": [
 		{ "$ref": "#/$defs/helloRequest" },
 		{ "$ref": "#/$defs/capabilitiesRequest" },
 		{ "$ref": "#/$defs/helloResponse" },
 		{ "$ref": "#/$defs/capabilitiesResponse" },
+		{ "$ref": "#/$defs/vmCreateRequest" },
+		{ "$ref": "#/$defs/vmOperationRequest" },
+		{ "$ref": "#/$defs/vmStatusRequest" },
+		{ "$ref": "#/$defs/vmOperationResponse" },
+		{ "$ref": "#/$defs/vmStatusResponse" },
+		{ "$ref": "#/$defs/vmEvent" },
 		{ "$ref": "#/$defs/errorResponse" }
 	],
 	"$defs": {
@@ -149,6 +155,130 @@
 				}
 			}
 		},
+		"name": {
+			"description": "A guest name or operation id chosen by the client.",
+			"type": "string",
+			"pattern": "^[a-z0-9-]{1,64}$"
+		},
+		"guest": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["vm", "image", "state", "reason", "serialLog", "serialBytes", "serialTruncated"],
+			"properties": {
+				"vm": { "$ref": "#/$defs/name" },
+				"image": {
+					"type": ["string", "null"],
+					"pattern": "^[0-9a-f]{64}$",
+					"description": "SHA-256 of the golden disk. Null for an orphaned guest."
+				},
+				"state": {
+					"enum": ["creating", "booting", "running", "stopping", "stopped", "failed", "orphaned"],
+					"description": "creating: made, not started. running: the virtual CPUs run, which does not mean the guest finished booting. orphaned: a run folder whose helper is gone."
+				},
+				"reason": { "type": ["string", "null"] },
+				"serialLog": { "type": ["string", "null"], "description": "Path of the guest's console output on the host. Hostile data. Null for an orphaned guest." },
+				"serialBytes": { "type": "integer", "minimum": 0 },
+				"serialTruncated": { "type": "boolean", "description": "True when output beyond the 16 MiB limit, or that could not be written, was dropped." }
+			}
+		},
+		"vmCreateRequest": {
+			"description": "Clones a golden disk from the image store into a new run folder. Repeating a request returns its first outcome.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "method", "params"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"method": { "const": "vm.create" },
+				"params": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["operation", "vm", "image"],
+					"properties": {
+						"operation": { "$ref": "#/$defs/name" },
+						"vm": { "$ref": "#/$defs/name" },
+						"image": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+					}
+				}
+			}
+		},
+		"vmOperationRequest": {
+			"description": "vm.start and vm.stop answer at once; vm.event reports the outcome. vm.stop asks the guest to shut down and forces it off after 20 seconds. vm.destroy removes the files of a guest that is not running, or of an orphaned one.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "method", "params"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"method": { "enum": ["vm.start", "vm.stop", "vm.destroy"] },
+				"params": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["operation", "vm"],
+					"properties": { "operation": { "$ref": "#/$defs/name" }, "vm": { "$ref": "#/$defs/name" } }
+				}
+			}
+		},
+		"vmStatusRequest": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "method"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"method": { "const": "vm.status" },
+				"params": { "type": "object", "maxProperties": 0 }
+			}
+		},
+		"vmOperationResponse": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "result"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"result": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["operation", "guest"],
+					"properties": { "operation": { "$ref": "#/$defs/name" }, "guest": { "$ref": "#/$defs/guest" } }
+				}
+			}
+		},
+		"vmStatusResponse": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "id", "result"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"id": { "$ref": "#/$defs/id" },
+				"result": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["lastSeq", "guests"],
+					"properties": {
+						"lastSeq": { "type": "integer", "minimum": 0 },
+						"guests": { "type": "array", "items": { "$ref": "#/$defs/guest" } }
+					}
+				}
+			}
+		},
+		"vmEvent": {
+			"description": "Sent on every guest state change. seq starts at 1 and rises by 1 for each event in a session.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["jsonrpc", "method", "params"],
+			"properties": {
+				"jsonrpc": { "const": "2.0" },
+				"method": { "const": "vm.event" },
+				"params": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["seq", "guest"],
+					"properties": { "seq": { "type": "integer", "minimum": 1 }, "guest": { "$ref": "#/$defs/guest" } }
+				}
+			}
+		},
 		"errorResponse": {
 			"type": "object",
 			"additionalProperties": false,
@@ -162,8 +292,8 @@
 					"required": ["code", "message"],
 					"properties": {
 						"code": {
-							"enum": [-32700, -32600, -32601, -32602, -32603, -32000],
-							"description": "-32700 parse error, -32600 invalid request, -32601 method not found, -32602 invalid params, -32603 internal error, -32000 protocol mismatch."
+							"enum": [-32700, -32600, -32601, -32602, -32603, -32000, -32001, -32002, -32003, -32004, -32005],
+							"description": "-32700 parse error, -32600 invalid request, -32601 method not found, -32602 invalid params, -32603 internal error, -32000 protocol mismatch, -32001 conflict (an operation id or guest name already used), -32002 not allowed in the guest's state, -32003 not found, -32004 limit reached, -32005 the host could not do it."
 						},
 						"message": { "type": "string" }
 					}

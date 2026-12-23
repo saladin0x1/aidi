@@ -33,6 +33,8 @@ export interface PermissionRequest {
 	readonly command?: string;
 	/** Requested path for file tools. This is not necessarily canonical. */
 	readonly path?: string;
+	/** What a VM tool acts on: a recipe or a guest name. */
+	readonly resource?: string;
 }
 
 export type PermissionDecision =
@@ -47,7 +49,7 @@ export type PermissionDecision =
 export const POLICY_SCHEMA_VERSION = 1;
 
 /** Built-in tools whose operation is observational rather than mutating. */
-const READ_TOOLS: ReadonlySet<string> = new Set(["read", "grep", "find", "ls"]);
+const READ_TOOLS: ReadonlySet<string> = new Set(["read", "grep", "find", "ls", "vm_log"]);
 
 /**
  * Best-effort shell-text guards retained for immediate catastrophic-command
@@ -90,7 +92,7 @@ function subcommands(command: string): readonly string[] {
  */
 export function matchesRule(rule: PermissionRule, request: PermissionRequest): boolean {
 	if (rule.tool !== "*" && rule.tool !== request.tool) return false;
-	const target = request.command ?? request.path ?? "";
+	const target = request.command ?? request.path ?? request.resource ?? "";
 	if (rule.pattern === "*") return true;
 	if (rule.pattern.endsWith(" *")) {
 		const bare = rule.pattern.slice(0, -2);
