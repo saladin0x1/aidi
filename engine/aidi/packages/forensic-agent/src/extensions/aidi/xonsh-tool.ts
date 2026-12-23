@@ -170,7 +170,10 @@ export class XonshCalls {
 			entry.run.cancel();
 			return refused("Not run: the command changed after it was approved.");
 		}
-		const requested = typeof params.timeout === "number" && Number.isFinite(params.timeout) ? params.timeout : DEFAULT_TIMEOUT_SECONDS;
+		const requested =
+			typeof params.timeout === "number" && Number.isFinite(params.timeout)
+				? params.timeout
+				: DEFAULT_TIMEOUT_SECONDS;
 		const timeoutSeconds = Math.min(Math.max(Math.ceil(requested), 1), MAX_TIMEOUT_SECONDS);
 		const result = await entry.run.execute({
 			timeoutMs: timeoutSeconds * 1000,

@@ -6,8 +6,9 @@
  * on the host is a controller and must not get a general-purpose host surface
  * by default. A launch therefore gets:
  *
- * - the permission gate, always, as an explicit extension (intent policy and
- *   audit residue; it is not a sandbox, see ADR 0003);
+ * - `--permission-gate`: the gate is part of the engine and always on (ADR
+ *   0010); an engine build without it does not know this flag and refuses to
+ *   start (the gate is not a sandbox, see ADR 0003);
  * - read-only built-in tools plus the sandboxed xonsh shell (ADR 0004)
  *   and the disposable-guest tools (ADR 0006), unless the operator names tools explicitly;
  * - no project context files: the inherited engine would inject AGENTS.md /
@@ -24,12 +25,7 @@
  * disposable-guest tools. The gate registers the last two inactive, so they
  * are on only because this list names them; `--tools -xonsh` turns one off.
  */
-export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh,vm_start,vm_log,vm_stop";
-
-export interface EngineLaunchOptions {
-	/** Absolute path of the permission-gate extension source. */
-	readonly permissionGatePath: string;
-}
+export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh,vm_list,vm_start,vm_log,vm_stop,vm_panel";
 
 /**
  * The engine recognizes these subcommands only as the leading arguments, so a
@@ -77,15 +73,14 @@ function resolveToolsValue(value: string): string {
 }
 
 /** The argument vector handed to the engine CLI for a user's `aidi …` call. */
-export function engineArgs(args: readonly string[], options: EngineLaunchOptions): string[] {
+export function engineArgs(args: readonly string[]): string[] {
 	if (isSessionlessSubcommand(args)) return [...args];
 	const hardened = [
 		"--no-context-files",
 		"--no-extensions",
 		"--no-mcp",
 		"--offline",
-		"--extension",
-		options.permissionGatePath,
+		"--permission-gate",
 	];
 	if (!choosesTools(args)) hardened.push("--tools", DEFAULT_TOOLS);
 	const user = args.map((arg, i) =>

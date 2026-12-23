@@ -39,9 +39,9 @@ Each adapter is responsible for capability detection, safe argument construction
 
 Transforms structured case data into deterministic reports. It does not run forensic tools, mutate evidence, or ask a model to invent missing support.
 
-### `packages/pi-extension`
+### `engine/aidi/packages/forensic-agent/src/extensions/aidi`
 
-Connects the local Pi-derived engine to Aïdi's forensic packages. It registers narrow tools and commands, enforces policy at agent boundaries, records tool activity, adds forensic context, and renders structured results.
+Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the xonsh and VM tools, and the `/vms` panel. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
 
 ### `apps/cli`
 
@@ -72,14 +72,11 @@ The exact on-disk format will be defined by versioned schemas. Engine session fi
 ```mermaid
 flowchart TD
     CLI[apps/cli] --> Engine[engine/aidi]
-    CLI --> Integration[packages/pi-extension]
     CLI --> Adapters[packages/tool-adapters]
     CLI --> Reporting[packages/reporting]
     CLI --> Core[packages/core]
-    Integration --> Engine
-    Integration --> Adapters
-    Integration --> Reporting
-    Integration --> Core[packages/core]
+    Engine --> Adapters
+    Engine --> Core
     Adapters --> Core
     Adapters -. JSON-RPC over stdio .-> VMD[apps/vmd]
     Reporting --> Core
@@ -94,7 +91,7 @@ Aïdi assumes that all evidence and tool output may be malicious. The Pi-derived
 Permission intent and execution authority are separate control planes:
 
 1. `packages/core` evaluates typed requests as allow, ask, or deny;
-2. `packages/pi-extension` intercepts agent tool calls, renders human questions, and records redacted decision metadata;
+2. the engine's permission gate intercepts agent tool calls, renders human questions, and records redacted decision metadata;
 3. the tool adapter or execution boundary resolves canonical paths, enforces evidence and workspace rules, constructs argv, limits resources, and gates egress;
 4. the selected containment boundary restricts the resulting process and operating-system capabilities.
 

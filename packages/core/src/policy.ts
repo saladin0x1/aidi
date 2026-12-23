@@ -49,7 +49,7 @@ export type PermissionDecision =
 export const POLICY_SCHEMA_VERSION = 1;
 
 /** Built-in tools whose operation is observational rather than mutating. */
-const READ_TOOLS: ReadonlySet<string> = new Set(["read", "grep", "find", "ls", "vm_log"]);
+const READ_TOOLS: ReadonlySet<string> = new Set(["read", "grep", "find", "ls", "vm_list", "vm_log", "vm_panel"]);
 
 /**
  * Best-effort shell-text guards retained for immediate catastrophic-command

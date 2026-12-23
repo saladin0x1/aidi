@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-09
+- Amended by: ADR 0010 (the permission gate and VM features are engine modules; `packages/pi-extension` is gone)
 - Supersedes: [ADR 0001](0001-extension-first.md)
 
 ## Context

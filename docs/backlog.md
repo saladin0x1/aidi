@@ -46,8 +46,8 @@ Last updated 2026-12-23.
   It asks, the user approves, a fresh guest boots from a recipe on any
   supported Mac, the agent works inside it through narrow tools, and nothing
   is left afterwards. It relies on no Lima, Docker, or other VM manager.
-- **Works now:** booting, watching, and destroying an Ubuntu guest, from the
-  agent and from `aidi vm boot-check`.
+- **Works now:** listing images, and booting, watching, and destroying an
+  Ubuntu guest, from the agent, the `/vms` panel, and `aidi vm boot-check`.
 - **Next:** M3, the Go guest agent over vsock, then M4, collectors and file
   streaming. Until then the agent can only watch a guest boot.
 - **Source:** `apps/vmd/README.md` (roadmap and known gaps), ADR 0006.
@@ -70,10 +70,11 @@ Last updated 2026-12-23.
   on this Mac, counting failures, blue screens, and restore time.
 - **Blocks:** M8.
 
-### B6. Record xonsh runs as case tool runs
+### B6. Record xonsh and VM runs as case tool runs
 
 - **Why:** `AGENTS.md` requires every material tool run in the case audit;
-  xonsh runs are audited by the gate but not recorded as case tool runs.
+  xonsh and `vm_*` runs reach the permission audit but are not recorded as
+  case tool runs. A destroyed guest also takes its console log with it.
 - **Source:** ADR 0004 follow-up.
 
 ### B7. Finish the Pi identity sweep (steps 3 to 6)
@@ -181,18 +182,32 @@ Last updated 2026-12-23.
   with the publisher's signed `SHA256SUMS`; decide whether a bake should check
   signatures itself.
 
-### B17. Land the VM panel
+### B17. Fix the 2026-12-16 review findings
 
-- **Source:** the user's preview on the branch
-  `feature/vm-management-tui-preview`
-  (`packages/pi-extension/src/vm-tui-preview.ts`, uncommitted on 2026-12-23),
-  and ADR 0006 decision 9.
-- **State:** `/vms` opens a floating panel with synthetic guests. It uses the
-  same guest states the helper now reports.
-- **Done when:** the panel shows this session's real guests and their serial
-  logs from `GuestSession`, and stopping a guest goes through the gate.
+- **Source:** the cloud review of `447639c..7a2aa2e`; fixes proposed, not yet
+  approved by the user.
+- **Open:**
+  1. **bug:** `ANTHROPIC_OAUTH_TOKEN` is read before `ANTHROPIC_API_KEY`, so
+     with both set every Anthropic request fails;
+  2. a stored Anthropic subscription login hides `ANTHROPIC_API_KEY`;
+  3. the interactive warning says subscription tokens work, but they are
+     refused;
+  4. an MCP entry with `clientRegistration: "cimd"` passes validation and
+     fails only during sign-in, after stored tokens are deleted;
+  5. unreachable code that presents requests as Claude Code is still there;
+  6. a `models.json` override for a deferred provider creates an empty one.
+
+### B18. WinDbg as a native tool
+
+- **Source:** user request; `docs/research/windbg-native-tool.md`.
+- **Next:** ADR 0011. The user still has to choose the backend (Microsoft's
+  MCP proxy or a cdb-driven server), who answers the prompt-injection checks,
+  and whether script tools start on or off.
 
 ## Done
 
 - **B3, milestone M2:** a disposable Linux guest boots and is destroyed
   (`apps/vmd/README.md`), 2026-12-23.
+- **B17, the VM panel:** `/vms` and `vm_panel` show real images and guests, as
+  part of the engine (ADR 0010), 2026-12-23. The synthetic preview on
+  `feature/vm-management-tui-preview` is superseded.

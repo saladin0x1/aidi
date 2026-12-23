@@ -294,7 +294,8 @@ The engine's extension API already supports what a VM panel needs [local,
 lines or a live component), overlays anchored to an edge with a percentage
 width that can be `nonCapturing` and hidden, shown, or focused on demand,
 `setStatus` for a footer summary, `registerShortcut`, and commands. A panel
-belongs in `packages/pi-extension`, not in the engine.
+belonged in `packages/pi-extension` when this was written; ADR 0010 later made
+it part of the engine.
 
 ## Contradictions and corrections
 

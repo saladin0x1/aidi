@@ -52,6 +52,13 @@ Pure functions over store lists:
 - `buildProcessTrees` — process entity trees derived from
   `vm:process:spawn` events.
 
+## Permission policy
+
+`policy.ts` and `shell.ts` evaluate requests as `allow`, `ask`, or `deny`
+(ADR 0003). Reading tools, including `vm_list`, `vm_log`, and `vm_panel`, are
+allowed by default; everything else asks. Rules for VM tools match a recipe or
+a guest name (`resource`). The engine's permission gate renders the questions.
+
 ## Scripts
 
 - `npm run check` — TypeScript, no emit.

@@ -101,7 +101,17 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 	test("a session starts, reads, and closes guests, and names what is baked", async () => {
 		const session = new GuestSession({ helperPath: REAL, homeDir: home });
 		await expect(session.start("missing")).rejects.toThrow("baked: blank");
+		expect(await session.images()).toContainEqual({ recipe: "blank", release: "1", status: "ready", diskBytes: 1024 * 1024, sha256: IMAGE });
+		expect((await session.images()).find(({ recipe }) => recipe === "ubuntu-24.04")?.status).toMatch(/^not /);
+		mkdirSync(join(home, "runs", "left-behind"), { recursive: true });
+		writeFileSync(join(home, "runs", "left-behind", "lock"), "");
+		await session.findOrphans();
+		expect(session.list().map(({ guest }) => [guest.vm, guest.state])).toEqual([["left-behind", "orphaned"]]);
+		await session.destroy("left-behind");
+		expect(session.list()).toEqual([]);
 		const { vm } = await session.start("blank");
+		expect(session.list()).toMatchObject([{ recipe: "blank", guest: { vm }, events: [{ state: "creating" }, { state: "booting" }] }]);
+		expect(await session.tail(vm)).toEqual({ text: "", bytes: 0 });
 		expect(await session.log(vm, 0)).toMatchObject({ text: "", nextOffset: 0, more: false });
 		const controller = new AbortController();
 		const waiting = session.log(vm, 1_000_000, 20_000, controller.signal);

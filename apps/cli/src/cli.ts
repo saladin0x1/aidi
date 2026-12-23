@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { type Confidence, type EventId } from "@aidi/core";
+import { IMAGE_RECIPES_DIR, VMD_HELPER_PATH } from "@aidi/tool-adapters";
 import { runInit } from "./commands/init.ts";
 import { runIngest } from "./commands/ingest.ts";
 import { runList } from "./commands/list.ts";
@@ -27,21 +28,12 @@ import { runVmCapabilities } from "./commands/vm.ts";
 import { runVmBootCheck } from "./commands/vm-boot-check.ts";
 import { runVmImage } from "./commands/vm-image.ts";
 import { CliError } from "./cli-error.ts";
-import { DEFAULT_TOOLS, engineArgs, isSessionlessSubcommand } from "./engine-args.ts";
+import { DEFAULT_TOOLS, engineArgs } from "./engine-args.ts";
 import { resolveCaseDir } from "./layout.ts";
 import { CLI_VERSION } from "./version.ts";
 
 /** Path of the engine CLI bundle, resolved from this package's build output. */
 const ENGINE_CLI = "../../../engine/aidi/packages/forensic-agent/dist/bundle/cli.js";
-
-/** Permission-gate extension source; the engine loads extensions as TypeScript. */
-const PERMISSION_GATE = "../../../packages/pi-extension/src/permission-gate.ts";
-
-/** The aidi-vmd helper, built and signed on this Mac by scripts/build-vmd.zsh. */
-const VMD_HELPER = "../../vmd/bin/aidi-vmd";
-
-/** Golden image recipes (ADR 0006, decision 11). */
-const IMAGE_RECIPES = "../../../images";
 
 function fromBuildOutput(relative: string): string {
 	const here = dirname(fileURLToPath(import.meta.url));
@@ -51,18 +43,14 @@ function fromBuildOutput(relative: string): string {
 /**
  * Starts the agent harness with Aïdi's hardened composition (see
  * engine-args.ts) and mirrors its exit code. Fails closed: an agent session
- * never starts without the permission gate.
+ * never starts without the permission gate, which is part of the engine.
  */
 function delegateToEngine(args: readonly string[]): void {
 	const engine = fromBuildOutput(ENGINE_CLI);
 	if (!existsSync(engine)) {
 		throw new CliError(`agent harness not built: ${engine}`);
 	}
-	const permissionGatePath = fromBuildOutput(PERMISSION_GATE);
-	if (!isSessionlessSubcommand(args) && !existsSync(permissionGatePath)) {
-		throw new CliError(`permission gate not found, refusing to start the agent: ${permissionGatePath}`);
-	}
-	const result = spawnSync(process.execPath, [engine, ...engineArgs(args, { permissionGatePath })], {
+	const result = spawnSync(process.execPath, [engine, ...engineArgs(args)], {
 		stdio: "inherit",
 	});
 	if (result.error) {
@@ -253,16 +241,16 @@ async function runVmCommand(rest: readonly string[]): Promise<void> {
 		case "capabilities": {
 			const extra = rest.slice(1).filter((token) => token !== "--json");
 			if (extra.length > 0) throw new CliError(`unexpected argument: ${extra[0]} (try: aidi vm help)`);
-			console.log(await runVmCapabilities(fromBuildOutput(VMD_HELPER), { json: rest.includes("--json") }));
+			console.log(await runVmCapabilities(VMD_HELPER_PATH, { json: rest.includes("--json") }));
 			return;
 		}
 		case "image": {
-			const dirs = { recipesDir: fromBuildOutput(IMAGE_RECIPES), storeDir: join(homedir(), ".aidi", "images") };
+			const dirs = { recipesDir: IMAGE_RECIPES_DIR, storeDir: join(homedir(), ".aidi", "images") };
 			console.log(await runVmImage(rest.slice(1), dirs, (step) => console.error(`${step} ...`)));
 			return;
 		}
 		case "boot-check": {
-			await runVmBootCheck(rest.slice(1), fromBuildOutput(VMD_HELPER), console.log);
+			await runVmBootCheck(rest.slice(1), VMD_HELPER_PATH, console.log);
 			return;
 		}
 		default:

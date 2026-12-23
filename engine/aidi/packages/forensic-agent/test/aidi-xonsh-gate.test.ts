@@ -1,17 +1,21 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test, vi } from "vitest";
 import { createCase, InMemoryCaseStore, type ShellAnalysis, snapshotCaseStore } from "@aidi/core";
 import type { PendingXonshRun, XonshExecuteOptions, XonshRunResult } from "@aidi/tool-adapters";
-import permissionGate from "../src/permission-gate.ts";
-import { XonshCalls, type XonshAdapterPort, type xonshToolDefinition } from "../src/xonsh-tool.ts";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import permissionGate from "../src/extensions/aidi/permission-gate.ts";
+import { type XonshAdapterPort, XonshCalls, type xonshToolDefinition } from "../src/extensions/aidi/xonsh-tool.ts";
+import { fakeExtensionApi } from "./aidi-fake-extension-api.ts";
 
 type Tool = ReturnType<typeof xonshToolDefinition>;
 type Handler = (
 	event: { toolName: string; toolCallId?: string; input: Record<string, unknown> },
-	ctx: { ui: { select: ReturnType<typeof vi.fn>; input: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> }; cwd: string },
-) => Promise<{ block?: boolean; reason?: string } | void>;
+	ctx: {
+		ui: { select: ReturnType<typeof vi.fn>; input: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> };
+		cwd: string;
+	},
+) => Promise<{ block?: boolean; reason?: string } | undefined>;
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -79,25 +83,30 @@ function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolea
 	const started = { count: 0 };
 	const adapter: XonshAdapterPort = {
 		discover: () => ({ ok: true, installation: { python: "/py", version: "0.25.0", toolRoots: [] } }),
-		prepareSandbox: (dir) => ({ caseDir: dir, workDir: join(dir, "working"), evidenceFiles: [], skippedEvidence: [] }),
+		prepareSandbox: (dir) => ({
+			caseDir: dir,
+			workDir: join(dir, "working"),
+			evidenceFiles: [],
+			skippedEvidence: [],
+		}),
 		start: async () => {
 			started.count++;
 			return run;
 		},
 	};
-	let handler: Handler = () => Promise.resolve(undefined);
-	let tool: Tool | undefined;
-	permissionGate(
-		{ on: (_event, registered) => (handler = registered as unknown as Handler), registerTool: (registered: { name: string }) => {
-				if (registered.name === "xonsh") tool = registered as typeof tool;
-			} },
-		{ xonsh: new XonshCalls(adapter) },
-	);
-	return { handler, tool: tool!, caseDir, agentDir, started };
+	const fake = fakeExtensionApi();
+	permissionGate(fake.api, { xonsh: new XonshCalls(adapter) });
+	const handler = fake.handlers.get("tool_call") as Handler;
+	const tool = fake.tools.get("xonsh") as Tool;
+	return { handler, tool, caseDir, agentDir, started };
 }
 
 function ui(select?: string, input?: string) {
-	return { select: vi.fn(async () => select), input: vi.fn(async () => input), notify: vi.fn() };
+	return {
+		select: vi.fn(async (_title: string, _options: readonly string[]) => select),
+		input: vi.fn(async () => input),
+		notify: vi.fn(),
+	};
 }
 
 const call = (command: string, toolCallId = "call-1") => ({ toolName: "xonsh", toolCallId, input: { command } });
@@ -119,7 +128,7 @@ describe("xonsh through the permission gate", () => {
 		const prompt = ui();
 		const result = await handler(call("ls"), { ui: prompt, cwd: caseDir });
 		expect(result).toMatchObject({ block: true });
-		expect(result && result.reason).toMatch(/case folder/);
+		expect(result?.reason).toMatch(/case folder/);
 		expect(started.count).toBe(0);
 		expect(prompt.select).not.toHaveBeenCalled();
 	});
@@ -177,7 +186,10 @@ describe("xonsh through the permission gate", () => {
 	test("declining blocks the call and cancels the runner", async () => {
 		const { run, state } = fakeRun(PYTHON);
 		const { handler, caseDir } = setup(run);
-		const result = await handler(call("import os"), { ui: ui("No, and tell the agent why", "not now"), cwd: caseDir });
+		const result = await handler(call("import os"), {
+			ui: ui("No, and tell the agent why", "not now"),
+			cwd: caseDir,
+		});
 		expect(result).toMatchObject({ block: true, reason: "declined by user — not now" });
 		expect(state.cancelled).toBe(1);
 		expect(state.executed).toBe(0);
@@ -190,7 +202,7 @@ describe("xonsh through the permission gate", () => {
 		const prompt = ui();
 		const result = await handler(call("ls && rm -rf x"), { ui: prompt, cwd: caseDir });
 		expect(result).toMatchObject({ block: true });
-		expect(result && result.reason).toContain("deny xonsh rm *");
+		expect(result?.reason).toContain("deny xonsh rm *");
 		expect(prompt.select).not.toHaveBeenCalled();
 		expect(state.cancelled).toBe(1);
 	});

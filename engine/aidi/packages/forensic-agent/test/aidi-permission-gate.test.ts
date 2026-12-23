@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import permissionGate from "../src/permission-gate.ts";
+import permissionGate from "../src/extensions/aidi/permission-gate.ts";
+import { fakeExtensionApi } from "./aidi-fake-extension-api.ts";
 
-type ToolCallResult = { block?: boolean; reason?: string } | void;
+type ToolCallResult = { block?: boolean; reason?: string } | undefined;
 interface FakeCtx {
 	ui: {
 		select: ReturnType<typeof vi.fn>;
@@ -26,9 +27,9 @@ function harness(policyText?: string): { agentDir: string; handler: Handler } {
 	createdDirs.push(agentDir);
 	if (policyText !== undefined) writeFileSync(join(agentDir, "permissions.json"), policyText);
 	process.env.AIDI_CODING_AGENT_DIR = agentDir;
-	let handler: Handler = () => Promise.resolve(undefined);
-	permissionGate({ on: (_event, registered) => (handler = registered), registerTool: () => undefined });
-	return { agentDir, handler };
+	const fake = fakeExtensionApi();
+	permissionGate(fake.api);
+	return { agentDir, handler: fake.handlers.get("tool_call") as Handler };
 }
 
 /** A UI that explodes if consulted — automatic decisions must never prompt. */
@@ -187,10 +188,7 @@ describe("configured policy", () => {
 		const { handler } = harness("{not-json");
 		const ctx = ctxWith("Yes, once");
 		expect(await handler(bash("npm test"), ctx)).toBeUndefined();
-		expect(ctx.ui.notify).toHaveBeenCalledWith(
-			expect.stringContaining("invalid permission policy"),
-			"warning",
-		);
+		expect(ctx.ui.notify).toHaveBeenCalledWith(expect.stringContaining("invalid permission policy"), "warning");
 		expect(ctx.ui.select).toHaveBeenCalled();
 	});
 });
@@ -238,9 +236,6 @@ describe("audit residue", () => {
 		mkdirSync(join(agentDir, "permission-audit.jsonl"));
 		const ctx = ctxWith("Yes, once");
 		expect(await handler(bash("npm test"), ctx)).toBeUndefined();
-		expect(ctx.ui.notify).toHaveBeenCalledWith(
-			expect.stringContaining("permission audit write failed"),
-			"warning",
-		);
+		expect(ctx.ui.notify).toHaveBeenCalledWith(expect.stringContaining("permission audit write failed"), "warning");
 	});
 });

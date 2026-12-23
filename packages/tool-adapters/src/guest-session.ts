@@ -7,10 +7,11 @@
  */
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type GuestArch, listGoldenImages } from "./golden-image.ts";
+import { fileURLToPath } from "node:url";
+import { type GoldenImage, type GuestArch, type ImageRecipe, listGoldenImages, parseImageRecipe } from "./golden-image.ts";
 import { startVmd, type VmdClient, VmdError, type VmdGuest } from "./vmd.ts";
 
 export class GuestSessionError extends Error {
@@ -20,10 +21,35 @@ export class GuestSessionError extends Error {
 	}
 }
 
+/** The helper built on this Mac by scripts/build-vmd.zsh. */
+export const VMD_HELPER_PATH = fileURLToPath(new URL("../../../apps/vmd/bin/aidi-vmd", import.meta.url));
+/** Golden image recipes (ADR 0006, decision 11). */
+export const IMAGE_RECIPES_DIR = fileURLToPath(new URL("../../../images", import.meta.url));
+
 export interface GuestSessionOptions {
-	readonly helperPath: string;
+	readonly helperPath?: string;
+	readonly recipesDir?: string;
 	/** Aïdi's home; `~/.aidi` unless a test replaces it. */
 	readonly homeDir?: string;
+}
+
+/** One recipe or baked image, as this Mac can use it. */
+export interface AvailableImage {
+	readonly recipe: string;
+	readonly release: string;
+	/** Only a "ready" image can start a guest. */
+	readonly status: "ready" | "not baked" | "not for this Mac";
+	readonly diskBytes: number | null;
+	readonly sha256: string | null;
+}
+
+/** A guest and what this session knows about it. */
+export interface GuestRecord {
+	readonly guest: VmdGuest;
+	/** Null for an orphaned guest, whose origin is unknown. */
+	readonly recipe: string | null;
+	readonly startedAt: number | null;
+	readonly events: readonly { readonly at: number; readonly state: VmdGuest["state"]; readonly reason: string | null }[];
 }
 
 export interface GuestLog {
@@ -37,6 +63,8 @@ export interface GuestLog {
 }
 
 const ENDED: ReadonlySet<VmdGuest["state"]> = new Set(["stopped", "failed"]);
+const GUEST_ARCH: GuestArch = process.arch === "arm64" ? "arm64" : "x86_64";
+const MAX_EVENTS = 200;
 const LOG_CHUNK_BYTES = 16 * 1024;
 
 /** Removes terminal escape sequences and control characters other than newline and tab. */
@@ -47,29 +75,74 @@ export function plainText(raw: string): string {
 }
 
 export class GuestSession {
-	private readonly options: GuestSessionOptions;
+	private readonly helperPath: string;
+	private readonly recipesDir: string;
 	private readonly homeDir: string;
 	private client: Promise<VmdClient> | undefined;
-	private guests = new Map<string, VmdGuest>();
+	private guests = new Map<string, GuestRecord>();
+	private orphans: GuestRecord[] = [];
 	private listeners = new Set<() => void>();
 
-	constructor(options: GuestSessionOptions) {
-		this.options = options;
+	constructor(options: GuestSessionOptions = {}) {
+		this.helperPath = options.helperPath ?? VMD_HELPER_PATH;
+		this.recipesDir = options.recipesDir ?? IMAGE_RECIPES_DIR;
 		this.homeDir = options.homeDir ?? join(homedir(), ".aidi");
+	}
+
+	/** Every recipe Aïdi ships and every image baked on this Mac, one entry per recipe. */
+	async images(): Promise<AvailableImage[]> {
+		const baked = new Map<string, GoldenImage>();
+		for (const image of await listGoldenImages(join(this.homeDir, "images"))) {
+			if (image.manifest.arch === GUEST_ARCH) baked.set(image.manifest.recipe, image);
+		}
+		const recipes: ImageRecipe[] = [];
+		for (const file of existsSync(this.recipesDir) ? await readdir(this.recipesDir) : []) {
+			if (file.endsWith(".json")) recipes.push(parseImageRecipe(JSON.parse(await readFile(join(this.recipesDir, file), "utf8"))));
+		}
+		const ready = [...baked.values()].map(({ manifest }): AvailableImage => ({
+			recipe: manifest.recipe, release: manifest.release, status: "ready", diskBytes: manifest.disk.bytes, sha256: manifest.disk.sha256,
+		}));
+		const missing = recipes.filter(({ name }) => !baked.has(name)).map((recipe): AvailableImage => ({
+			recipe: recipe.name, release: recipe.release, status: recipe.sources[GUEST_ARCH] ? "not baked" : "not for this Mac", diskBytes: null, sha256: null,
+		}));
+		return [...ready, ...missing].sort((a, b) => (a.recipe < b.recipe ? -1 : 1));
+	}
+
+	/** This session's guests in start order, then orphaned ones found by `findOrphans`. */
+	list(): GuestRecord[] {
+		return [...this.guests.values(), ...this.orphans];
+	}
+
+	/** Looks for guests a killed helper left behind. Starts the helper only if there is something to look at. */
+	async findOrphans(): Promise<void> {
+		const runs = join(this.homeDir, "runs");
+		const names = existsSync(runs) ? (await readdir(runs)).filter((name) => !name.startsWith(".") && !this.guests.has(name)) : [];
+		const found = names.length === 0 ? [] : await this.withClient((client) => client.guests());
+		this.orphans = found
+			.filter((guest) => guest.state === "orphaned")
+			.map((guest) => ({ guest, recipe: null, startedAt: null, events: [] }));
+		this.wake();
+	}
+
+	/** Calls `listener` on every guest change until the returned function is called. */
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
 	}
 
 	/** Clones the newest golden image of a recipe and begins booting it. Returns before the guest is up. */
 	async start(recipe: string): Promise<VmdGuest> {
-		const arch: GuestArch = process.arch === "arm64" ? "arm64" : "x86_64";
 		const images = await listGoldenImages(join(this.homeDir, "images"));
-		const image = images.filter(({ manifest }) => manifest.recipe === recipe && manifest.arch === arch).at(-1);
+		const image = images.filter(({ manifest }) => manifest.recipe === recipe && manifest.arch === GUEST_ARCH).at(-1);
 		if (!image) {
 			const baked = [...new Set(images.map(({ manifest }) => manifest.recipe))].join(", ") || "none";
 			throw new GuestSessionError(`no golden image for ${JSON.stringify(recipe)} (baked: ${baked}); the user can run: aidi vm image bake <recipe>`);
 		}
 		const vm = `vm-${randomUUID().slice(0, 8)}`;
 		return this.withClient(async (client) => {
-			this.guests.set(vm, await client.createGuest(vm, image.manifest.disk.sha256));
+			const guest = await client.createGuest(vm, image.manifest.disk.sha256);
+			const now = Date.now();
+			this.guests.set(vm, { guest, recipe, startedAt: now, events: [{ at: now, state: guest.state, reason: guest.reason }] });
 			try {
 				await client.operateGuest("vm.start", vm);
 			} catch (error) {
@@ -82,11 +155,25 @@ export class GuestSession {
 	}
 
 	guest(vm: string): VmdGuest {
-		const guest = this.guests.get(vm);
-		if (!guest) {
+		const record = this.guests.get(vm);
+		if (!record) {
 			throw new GuestSessionError(`no guest ${JSON.stringify(vm)} in this session (running: ${[...this.guests.keys()].join(", ") || "none"})`);
 		}
-		return guest;
+		return record.guest;
+	}
+
+	/** The last part of a guest's console output. Hostile data, stripped like `log`. */
+	async tail(vm: string): Promise<{ readonly text: string; readonly bytes: number }> {
+		const { serialLog } = this.guest(vm);
+		if (serialLog === null) return { text: "", bytes: 0 };
+		const file = await open(serialLog, "r");
+		let bytes: number;
+		try {
+			bytes = (await file.stat()).size;
+		} finally {
+			await file.close();
+		}
+		return { text: (await this.log(vm, Math.max(0, bytes - LOG_CHUNK_BYTES))).text, bytes };
 	}
 
 	/** Reads console output from a byte offset, waiting up to `waitMs` for some to appear. */
@@ -118,6 +205,13 @@ export class GuestSession {
 
 	/** Shuts a guest down, by force if it does not comply, and deletes everything it had. */
 	async destroy(vm: string): Promise<VmdGuest> {
+		const orphan = this.orphans.find(({ guest }) => guest.vm === vm);
+		if (orphan) {
+			await this.withClient((client) => client.operateGuest("vm.destroy", vm));
+			this.orphans = this.orphans.filter((other) => other !== orphan);
+			this.wake();
+			return orphan.guest;
+		}
 		this.guest(vm);
 		return this.withClient(async (client) => {
 			await this.until(vm, (state) => state !== "booting", 30_000);
@@ -131,6 +225,7 @@ export class GuestSession {
 			const last = this.guest(vm);
 			await client.operateGuest("vm.destroy", vm);
 			this.guests.delete(vm);
+			this.wake();
 			return last;
 		});
 	}
@@ -142,23 +237,30 @@ export class GuestSession {
 		await (await client?.catch(() => undefined))?.close();
 	}
 
+	private wake(): void {
+		for (const listener of [...this.listeners]) listener();
+	}
+
 	private forget(): void {
 		this.client = undefined;
 		this.guests = new Map();
-		for (const wake of this.listeners) wake();
+		this.wake();
 	}
 
 	private async withClient<T>(use: (client: VmdClient) => Promise<T>): Promise<T> {
-		if (!existsSync(this.options.helperPath)) {
-			throw new GuestSessionError(`aidi-vmd is not built: ${this.options.helperPath} (the user can run scripts/build-vmd.zsh)`);
+		if (!existsSync(this.helperPath)) {
+			throw new GuestSessionError(`aidi-vmd is not built: ${this.helperPath} (the user can run scripts/build-vmd.zsh)`);
 		}
-		this.client ??= startVmd(this.options.helperPath, {
+		this.client ??= startVmd(this.helperPath, {
 			homeDir: this.homeDir,
 			timeoutMs: 30_000,
 			onGuest: (guest) => {
 				// A closing helper still reports guests this session has let go of.
-				if (this.guests.has(guest.vm)) this.guests.set(guest.vm, guest);
-				for (const wake of this.listeners) wake();
+				const record = this.guests.get(guest.vm);
+				if (!record) return;
+				const event = { at: Date.now(), state: guest.state, reason: guest.reason };
+				this.guests.set(guest.vm, { ...record, guest, events: [...record.events, event].slice(-MAX_EVENTS) });
+				this.wake();
 			},
 		});
 		try {

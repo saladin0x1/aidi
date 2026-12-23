@@ -1,7 +1,7 @@
 /**
- * Aïdi permission gate — the engine-side UI for intent policy.
+ * Aïdi permission gate: the engine-side UI for intent policy (ADR 0010).
  *
- * `@aidi/core` decides allow/ask/deny. This extension renders questions,
+ * `@aidi/core` decides allow/ask/deny. This module renders questions,
  * returns refusals to the engine, and records redacted permission events. It is
  * not a sandbox: evidence immutability, sample execution, canonical paths,
  * argv, and network egress must be enforced again by typed adapters and the
@@ -13,10 +13,10 @@
  * tool executes only the run this gate approved.
  *
  * The `vm_*` tools (ADR 0006, decision 15) are registered here too. Starting
- * and destroying a guest asks; reading its console log is allowed by default.
+ * and destroying a guest asks; listing and reading are allowed by default.
  *
- * Loaded by the `aidi` composition root on every session (extensions run
- * in-process).
+ * It is part of the engine and loads for every agent session; no setting or
+ * flag turns it off (see `requiredExtensions`).
  */
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -26,13 +26,13 @@ import {
 	EMPTY_POLICY,
 	evaluatePermission,
 	evaluateShellAnalysis,
-	parsePolicy,
 	type PermissionDecision,
 	type PermissionPolicy,
 	type PermissionRequest,
+	parsePolicy,
 	type ShellAnalysis,
 } from "@aidi/core";
-import type { GuestSession } from "@aidi/tool-adapters";
+import { GuestSession } from "@aidi/tool-adapters";
 import { registerVmTools, VM_TOOLS, type VmExtensionApi } from "./vm-tools.ts";
 import { XONSH_TOOL, XonshCalls, xonshToolDefinition } from "./xonsh-tool.ts";
 
@@ -56,11 +56,12 @@ interface GateContext {
 	readonly cwd?: string;
 }
 
-type GateResult = { block?: boolean; reason?: string } | void;
+type GateResult = { block?: boolean; reason?: string } | undefined;
 
 interface GateExtensionApi {
 	on(event: "tool_call", handler: (event: ToolCallEvent, ctx: GateContext) => Promise<GateResult>): void;
 	registerTool(tool: ReturnType<typeof xonshToolDefinition>): void;
+	registerFlag(name: string, options: { type: "boolean"; description: string }): void;
 }
 
 export interface PermissionGateOptions {
@@ -113,11 +114,7 @@ function requestFrom(event: ToolCallEvent): PermissionRequest {
 	const input = event.input ?? {};
 	const command = typeof input.command === "string" ? input.command : undefined;
 	const path =
-		typeof input.path === "string"
-			? input.path
-			: typeof input.file_path === "string"
-				? input.file_path
-				: undefined;
+		typeof input.path === "string" ? input.path : typeof input.file_path === "string" ? input.file_path : undefined;
 	if (VM_TOOLS.has(event.toolName)) {
 		const resource = event.toolName === "vm_start" ? input.recipe : input.vm;
 		return { tool: event.toolName, ...(typeof resource === "string" ? { resource } : {}) };
@@ -128,7 +125,14 @@ function requestFrom(event: ToolCallEvent): PermissionRequest {
 /** Exact-request identity without retaining command text or paths. */
 function requestFingerprint(request: PermissionRequest): string {
 	return createHash("sha256")
-		.update(JSON.stringify([request.tool, request.command ?? null, request.path ?? null, ...(request.resource === undefined ? [] : [request.resource])]))
+		.update(
+			JSON.stringify([
+				request.tool,
+				request.command ?? null,
+				request.path ?? null,
+				...(request.resource === undefined ? [] : [request.resource]),
+			]),
+		)
 		.digest("hex");
 }
 
@@ -157,7 +161,7 @@ function appendAudit(auditPath: string, entry: PermissionAuditEntry): string | u
 	}
 }
 
-function recordAudit(ctx: { ui: GateUi }, auditPath: string, entry: PermissionAuditEntry): void {
+function recordAudit(ctx: { ui: Pick<GateUi, "notify"> }, auditPath: string, entry: PermissionAuditEntry): void {
 	const error = appendAudit(auditPath, entry);
 	if (error) ctx.ui.notify(`permission audit write failed: ${error}`, "warning");
 }
@@ -181,13 +185,18 @@ function describeAnalysis(analysis: ShellAnalysis): string[] {
 			: statement.commands.map(
 					(command) =>
 						`runs: ${command.argv
-							.map((arg) => (arg.kind === "literal" ? arg.value : arg.kind === "redirect" ? arg.source : `@(${arg.source})`))
+							.map((arg) =>
+								arg.kind === "literal" ? arg.value : arg.kind === "redirect" ? arg.source : `@(${arg.source})`,
+							)
 							.join(" ")}`,
 				),
 	);
 }
 
-export default function permissionGate(pi: GateExtensionApi & VmExtensionApi, options: PermissionGateOptions = {}): void {
+export default function permissionGate(
+	pi: GateExtensionApi & VmExtensionApi,
+	options: PermissionGateOptions = {},
+): void {
 	const agentDir = process.env.AIDI_CODING_AGENT_DIR ?? join(homedir(), ".aidi", "agent");
 	const rulesPath = join(agentDir, "permissions.json");
 	const auditPath = join(agentDir, "permission-audit.jsonl");
@@ -195,7 +204,36 @@ export default function permissionGate(pi: GateExtensionApi & VmExtensionApi, op
 	const sessionApprovals = new Map<string, SessionApproval>();
 	const xonsh = options.xonsh ?? new XonshCalls();
 	pi.registerTool(xonshToolDefinition(xonsh));
-	registerVmTools(pi, options.guests);
+	pi.registerFlag("permission-gate", {
+		type: "boolean",
+		description: "Refuse to start unless the permission gate is present",
+	});
+
+	/**
+	 * Records what the user does directly in the VM panel. Their keypress is the
+	 * approval, but a deny rule still refuses it. Returns the refusal, if any.
+	 */
+	const authorizeUser = (tool: string, resource: string, ui: Pick<GateUi, "notify">): string | undefined => {
+		const request: PermissionRequest = { tool, resource };
+		const { policy, error } = loadPolicy(rulesPath);
+		if (error)
+			ui.notify(`invalid permission policy at ${rulesPath}; using conservative defaults: ${error}`, "warning");
+		const decision = evaluatePermission(policy, request);
+		const denied = decision.effect === "deny";
+		recordAudit({ ui }, auditPath, {
+			schemaVersion: 1,
+			timestamp: new Date().toISOString(),
+			tool,
+			requestFingerprint: requestFingerprint(request),
+			argumentKind: argumentKind(request),
+			actor: denied ? "system" : "user",
+			decision: denied ? "deny" : "allow",
+			source: denied ? decision.via : "user",
+			scope: denied ? automaticScope(decision) : "once",
+		});
+		return denied ? decision.reason : undefined;
+	};
+	registerVmTools(pi, options.guests ?? new GuestSession(), authorizeUser);
 
 	/**
 	 * Applies a decision: records it, prompts when it asks, and returns a block

@@ -38,5 +38,5 @@ export type {
 	SourceChoice,
 } from "./golden-image.ts";
 export { ensureGoldenImage, GoldenImageError, listGoldenImages, parseImageRecipe } from "./golden-image.ts";
-export type { GuestLog, GuestSessionOptions } from "./guest-session.ts";
-export { GuestSession, GuestSessionError, plainText } from "./guest-session.ts";
+export type { AvailableImage, GuestLog, GuestRecord, GuestSessionOptions } from "./guest-session.ts";
+export { GuestSession, GuestSessionError, IMAGE_RECIPES_DIR, plainText, VMD_HELPER_PATH } from "./guest-session.ts";

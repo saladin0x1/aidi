@@ -2,7 +2,7 @@
 
 Aïdi is a macOS-only agent harness for digital forensics: static and dynamic artifact analysis.
 
-It provides a terminal interface, agent loop, configurable inference providers, replaceable forensic system prompts, selectable toolsets, sessions, and extension hooks. Evidence-handling policy and forensic tools are developed in the parent Aïdi project.
+It provides a terminal interface, agent loop, configurable inference providers, replaceable forensic system prompts, selectable toolsets, sessions, and extension hooks. The permission gate, the VM tools, and the VM panel are built in. Evidence-handling policy, guests, and forensic adapters are developed in the parent Aïdi project, which must be built first.
 
 ## Requirements
 

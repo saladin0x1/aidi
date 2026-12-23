@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-10
+- Updated by: ADR 0010 (the engine itself renders questions; `packages/pi-extension` is gone)
 - Updated by: ADR 0005 (guests run under Virtualization.framework first and QEMU second, not QEMU only)
 
 ## Context

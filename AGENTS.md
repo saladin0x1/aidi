@@ -28,9 +28,8 @@ Aïdi must use its own agent and session directories. Never inherit, read, copy,
 
 - `apps/cli/` — Aïdi executable, composition root, configuration, and UI startup.
 - `apps/vmd/` — `aidi-vmd`, the Swift VM helper: the only component that uses Virtualization.framework or launches QEMU, reached through JSON-RPC on its stdio (ADR 0006).
-- `engine/aidi/` — controlled Pi-derived runtime fork: agent loop, providers, sessions, TUI, and extension host.
+- `engine/aidi/` — controlled Pi-derived runtime fork: agent loop, providers, sessions, TUI, and extension host. Aïdi's own engine features (permission gate, agent tools, VM panel) live in `packages/forensic-agent/src/extensions/aidi/` (ADR 0010).
 - `packages/core/` — evidence, case, provenance, policy, and finding domain types. Must not import the engine.
-- `packages/pi-extension/` — engine tools, commands, lifecycle hooks, permission gates, and renderers.
 - `packages/tool-adapters/` — safe wrappers around external forensic tools and normalized results.
 - `packages/reporting/` — deterministic report generation from structured case data.
 - `system-prompts/` — replaceable system prompts and composable prompt overlays.
@@ -97,20 +96,21 @@ The Pi-derived engine is not a sandbox. Engine extensions run with the host proc
 ## Engine integration rules
 
 - Prefer public exports from the local `@aidi/*` engine packages; do not couple root forensic packages to engine internals.
-- Keep engine-specific types in `packages/pi-extension/` and `apps/cli/`.
+- Keep engine-specific types in `engine/aidi/` and `apps/cli/`. The engine may import `packages/core` and `packages/tool-adapters`; they must never import it (ADR 0010).
 - The Aïdi launcher must always provide dedicated `agentDir` and `sessionDir` values. It must never fall back to Pi's global defaults.
 - Do not auto-import credentials, settings, providers, models, packages, MCP servers, extensions, themes, or sessions from an existing Pi installation.
 - Aïdi must use its own provider attribution and OAuth clients. Do not reuse credentials or client identities reserved for Pi.
 - Load the selected system prompt through the engine resource loader or session construction; do not hardcode it into domain packages.
 - Select active tools through named toolsets. A profile must not enable a tool merely because an extension registered it.
+- User actions in a panel follow the same policy and audit as the agent's tools.
 - Register narrow forensic tools instead of exposing unrestricted shell access.
 - Every custom tool needs a strict schema, bounded output, abort handling, and a structured result.
-- Permission gates belong in extension lifecycle hooks and in the underlying adapter; UI confirmation alone is not a security boundary.
+- The permission gate is part of the engine and always loads (`requiredExtensions`, ADR 0010); never make it optional, replaceable, or dependent on a launch flag. Limits are enforced again in the underlying adapter; UI confirmation alone is not a security boundary.
 - Record finalized tool executions, including blocked, failed, aborted, and truncated runs.
 - Engine session JSONL is conversation history, not the forensic audit ledger. Maintain a separate case audit log.
 - Skills, system prompts, prompt templates, and profile overlays may guide analysis but cannot bypass tool policy.
 - Changing the system prompt changes behavior, not permissions. Tool and adapter enforcement remains authoritative.
-- Modify `engine/aidi/` only for runtime identity, platform behavior, providers, sessions, terminal experience, extension capabilities, or removal of functionality outside Aïdi's scope. Keep forensic business logic in the root packages.
+- Modify `engine/aidi/` only for runtime identity, platform behavior, providers, sessions, terminal experience, extension capabilities, Aïdi's own gate, tools, and panels, or removal of functionality outside Aïdi's scope. Keep forensic business logic in the root packages.
 - Review upstream changes manually, prioritize relevant security fixes, and record the upstream source and local adaptation.
 
 ## Dependency direction
@@ -119,8 +119,8 @@ Allowed dependencies:
 
 | Package | May depend on |
 | --- | --- |
-| `apps/cli` | `engine/aidi`, `packages/pi-extension`, `packages/tool-adapters`, `packages/reporting`, `packages/core` |
-| `packages/pi-extension` | `engine/aidi`, `packages/tool-adapters`, `packages/reporting`, `packages/core` |
+| `apps/cli` | `engine/aidi`, `packages/tool-adapters`, `packages/reporting`, `packages/core` |
+| `engine/aidi` | `packages/tool-adapters`, `packages/core` |
 | `packages/tool-adapters` | `packages/core` |
 | `packages/reporting` | `packages/core` |
 | `packages/core` | Standard library and domain-neutral utilities only |

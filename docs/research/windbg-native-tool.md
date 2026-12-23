@@ -6,7 +6,7 @@
 > exposes, which transports WinDbg and DbgEng offer and which of them can be
 > driven from a macOS host, how symbols work without network access, how
 > WinDbg installs unattended, and which open-source servers exist. Feeds
-> ADR 0010.
+> ADR 0011 (not written yet).
 >
 > Method: web research of Microsoft Learn, Microsoft's developer blogs, the
 > `microsoft/WinDbg-Feedback` and `microsoft/win-dev-skills` repositories,

@@ -2,6 +2,8 @@
 
 - Status: Accepted, amended (on by default)
 - Date: 2026-12-10
+- Updated by: ADR 0010 (the tool and the gate are part of the engine; the
+  default loadout now also names the VM tools)
 
 ## Context
 

@@ -33,7 +33,7 @@ from it.
 - [`windbg-native-tool.md`](./windbg-native-tool.md) — WinDbg as an Aïdi
   tool: Microsoft's MCP server and its tools, Secure Mode and XPIA, which
   debugger transports a Mac can reach, offline symbols, unattended install,
-  and open-source servers. Feeds ADR 0010.
+  and open-source servers. Feeds the WinDbg ADR (0011, not written).
 
 ## Method
 

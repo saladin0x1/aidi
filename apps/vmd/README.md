@@ -38,14 +38,14 @@ Each milestone is a thin slice that works end to end before the next starts. Lin
 | M2 (done) | Boot and destroy one air-gapped Linux guest, with a copy-on-write clone per run, operation receipts, guest states, and numbered events. Accepted by `aidi vm boot-check ubuntu-24.04 --count 20`. | |
 | M3 | The Go guest agent answers `hello` and `heartbeat` over vsock, with the framing of decision 10; installed into the image at build time. | M2 |
 | M4 | Fixed collectors and acknowledged file streaming, hashed on the host; results enter the case through the harness as derived artifacts with tool runs. | M3 |
-| M5 | Agent tools (`vm_start`, `vm_wait`, `vm_log`, `vm_collect`, `vm_stop`) behind the permission gate, and the VM panel. | M4 |
+| M5 (partly done) | `vm_collect` and the panel's collections and captures. The listing, starting, logging, stopping, and panel parts are done. | M4 |
 | M6 | The QEMU backend and the Windows golden image. | The Windows decisions in `docs/research/windows-lab-guests.md` section 10 |
 | M7 | The network cable and appliance (ADR 0007). | M5 |
 | M8 | Warm starts. | The restore validation test |
 
 Golden images are baked by the harness (`aidi vm image bake <recipe>`), so the helper needs neither network access nor an image parser (see `images/README.md`).
 
-Three agent tools of M5 came early: `vm_start`, `vm_log`, and `vm_stop`, behind the permission gate. The agent can start a guest on demand and watch it, but acts inside it only after M3 and M4.
+Part of M5 came early (ADR 0010): the agent tools `vm_list`, `vm_start`, `vm_log`, `vm_stop`, and `vm_panel`, and the `/vms` panel, which lists real images and guests and starts and stops them. The agent acts inside a guest only after M3 and M4.
 
 The protocol additions of M2 follow `docs/research/mistral-vibe-harness.md`: operation ids and receipts from the start, because changing a protocol later costs more than getting it right in its first version.
 

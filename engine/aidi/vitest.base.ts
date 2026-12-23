@@ -22,6 +22,8 @@ export const workspaceSourcePaths = {
 	codemodeSource: fileURLToPath(new URL("./packages/codemode/src/source.ts", import.meta.url)),
 	codingAgentIndex: fileURLToPath(new URL("./packages/forensic-agent/src/index.ts", import.meta.url)),
 	tuiIndex: fileURLToPath(new URL("./packages/tui/src/index.ts", import.meta.url)),
+	aidiCoreIndex: fileURLToPath(new URL("../../packages/core/src/index.ts", import.meta.url)),
+	aidiToolAdaptersIndex: fileURLToPath(new URL("../../packages/tool-adapters/src/index.ts", import.meta.url)),
 } as const;
 
 export default defineConfig({
@@ -55,6 +57,8 @@ export default defineConfig({
 			{ find: /^@aidi\/codemode\/discovery$/, replacement: workspaceSourcePaths.codemodeDiscovery },
 			{ find: /^@aidi\/codemode\/source$/, replacement: workspaceSourcePaths.codemodeSource },
 			{ find: /^@aidi\/tui$/, replacement: workspaceSourcePaths.tuiIndex },
+			{ find: /^@aidi\/core$/, replacement: workspaceSourcePaths.aidiCoreIndex },
+			{ find: /^@aidi\/tool-adapters$/, replacement: workspaceSourcePaths.aidiToolAdaptersIndex },
 		],
 	},
 });

@@ -9,6 +9,7 @@
   concurrency, from `docs/research/mistral-vibe-harness.md`)
 - Amended: 2026-12-23 (decision 3: a read-only seed disk; decision 15:
   `vm_log` waits, so there is no separate `vm_wait` yet)
+- Amended by: ADR 0010 (decision 9: the panel is part of the engine)
 
 ## Context
 
@@ -103,7 +104,7 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
 8. **Provenance and audit.** Each helper operation is a tool run: helper,
    engine, and macOS versions, golden image hash, configuration, timings,
    status, and truncation. Lifecycle events go to the case audit log.
-9. **The VM panel.** A `packages/pi-extension` panel shows guests, network
+9. **The VM panel.** A panel in the engine shows guests, network
    mode, running collections, results, and capture status, using widgets, a
    non-capturing overlay, footer status, a shortcut, and a `/vms` command. It
    takes Velociraptor's server-and-GUI role as a view only: actions go

@@ -43,8 +43,8 @@ Aïdi is being built to support:
 
 ## Current status
 
-- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a hardened launcher that always loads the prototype permission gate with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it (`vm_start`, `vm_log`, `vm_stop`).
-- **Not yet implemented:** anything inside a running guest (commands, sample delivery, file collection, the guest agent), Windows guests, the VM panel, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a prototype permission gate built into the engine (ADR 0010), a hardened launcher with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it. `/vms` opens a live panel of images and VMs, and the agent can show it when asked.
+- **Not yet implemented:** anything inside a running guest (commands, sample delivery, file collection, the guest agent), Windows guests, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Getting started
 
@@ -54,8 +54,8 @@ Line Tools (`xcode-select --install`) for the VM helper.
 ```text
 git clone https://github.com/saladin0x1/aidi.git && cd aidi
 npm install
-(cd engine/aidi && npm install --ignore-scripts && npm run build)
-npm run build
+npm --prefix engine/aidi install --ignore-scripts
+npm run build && npm run build:engine      # packages and CLI first, then the engine
 npm run build:vmd                         # optional: build and ad-hoc sign the VM helper
 alias aidi="node $PWD/apps/cli/dist/cli.js"
 ```
@@ -113,7 +113,6 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 | `apps/vmd/` | VM helper (`aidi-vmd`, Swift): the only component that uses Virtualization.framework (ADR 0006) |
 | `engine/aidi/` | Controlled Pi-derived runtime fork |
 | `packages/core/` | Cases, evidence, provenance, policy, and findings |
-| `packages/pi-extension/` | Engine tools, commands, hooks, and renderers |
 | `packages/tool-adapters/` | Safe wrappers around external forensic tools |
 | `packages/reporting/` | Deterministic report generation |
 | `system-prompts/` | Replaceable forensic system prompts |
@@ -139,7 +138,7 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 ## Documentation
 
 - [`docs/architecture.md`](docs/architecture.md): package boundaries, runtime data, and the security model.
-- [`docs/decisions/`](docs/decisions/): architecture decision records, including the engine fork (0002), permission planes (0003), the sandboxed xonsh shell (0004), VM engines (0005), the `aidi-vmd` helper and guest agent (0006), guest network isolation (0007), contained sample execution (0008), and the folder as the case (0009).
+- [`docs/decisions/`](docs/decisions/): architecture decision records, including the engine fork (0002), permission planes (0003), the sandboxed xonsh shell (0004), VM engines (0005), the `aidi-vmd` helper and guest agent (0006), guest network isolation (0007), contained sample execution (0008), the folder as the case (0009), and the native permission gate and VM panel (0010).
 - [`docs/research/`](docs/research/): the research behind those decisions, with sources and what remains unverified.
 - [`docs/backlog.md`](docs/backlog.md): deferred work, with where each item came from and what done means.
 - [`AGENTS.md`](AGENTS.md): the rules every contributor, human or agent, follows. Read it before making changes.

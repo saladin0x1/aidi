@@ -14,18 +14,21 @@ aidi case finding add --claim …       # record a claim (cited events make it r
 aidi case finding review <id> --state confirmed|disproved   # the human gate
 aidi case report                      # deterministic markdown report
 aidi vm capabilities [--json]         # what this Mac and the aidi-vmd build can do
+aidi vm image list                    # golden images baked on this Mac
+aidi vm image bake <recipe>           # bake one (--from <path> or --allow-network)
+aidi vm boot-check <recipe>           # boot a real guest and destroy it (--count 1 to 20)
 ```
 
-`aidi vm capabilities` starts the helper at `apps/vmd/bin/aidi-vmd` (build it with `npm run build:vmd`), asks for its capability report, and stops it. It starts no virtual machine and touches no case. Because `case` and `vm` are reserved, a prompt that starts with either word must be typed inside the session.
+`aidi vm capabilities` starts the helper at `apps/vmd/bin/aidi-vmd` (build it with `npm run build:vmd`), asks for its capability report, and stops it. It starts no virtual machine. No `vm` command touches a case. Because `case` and `vm` are reserved, a prompt that starts with either word must be typed inside the session.
 
 ## Hardened harness
 
-Aïdi does its forensic work by controlling disposable guests, so the agent on the Mac is a controller and gets no general-purpose host surface by default. Until guest-control tools exist, every agent session is started with:
+Aïdi does its forensic work by controlling disposable guests, so the agent on the Mac is a controller and gets no general-purpose host surface by default. Every agent session is started with:
 
 | Flag | Why |
 | --- | --- |
-| `--extension <repo>/packages/pi-extension/src/permission-gate.ts` | The permission gate always loads. If it is missing, `aidi` refuses to start; if it fails to load, the engine exits. |
-| `--tools read,grep,find,ls,xonsh` | Read-only built-ins plus the sandboxed xonsh shell. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools -xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
+| `--permission-gate` | The gate is part of the engine and always on (ADR 0010). An engine build without it does not know this flag and exits. |
+| `--tools read,grep,find,ls,xonsh,vm_list,vm_start,vm_log,vm_stop,vm_panel` | Read-only built-ins, the sandboxed xonsh shell, and the disposable-VM tools. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools -xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
 | `--no-context-files` | The inherited engine would inject `AGENTS.md` / `CLAUDE.md` from the launch folder and every ancestor as trusted instructions, and that folder may be hostile evidence. |
 | `--no-extensions`, `--no-mcp` | Only what the composition root names is loaded. Your own `-e <path>` still loads alongside the gate. |
 | `--offline` | No catalog refresh, update check, package update, or helper-binary download at startup. Model calls are unaffected. |
@@ -33,6 +36,8 @@ Aïdi does its forensic work by controlling disposable guests, so the agent on t
 The xonsh tool gives the agent a sandboxed shell and is on by default; `aidi --tools -xonsh` starts a session without it. It works only inside a case folder and needs xonsh installed (or `AIDI_XONSH_PYTHON`). It asks before Python, redirects, `$(...)` and interpreters, and with no allow rules every command asks. It runs with no network and writes only to the case's `working/` folder (ADR 0004).
 
 The sessionless subcommands `auth login`, `auth logout`, and `mcp` pass through unchanged. The gate is an intent-policy prompt, not a sandbox (ADR 0003).
+
+Inside a session, `/vms` opens the VM panel. `Esc` or `q` closes it; `/vms close` hides one the agent opened. Closing the panel leaves VMs running: `x` stops the selected one, and ending the session destroys them all.
 
 Folder scoping mirrors pi sessions: every case command uses the current directory unless `--case <dir>` is given, and fails closed when the folder has no `case.json`.
 
@@ -47,4 +52,4 @@ Ingest never modifies the source file: it streams it once for hashing and record
 
 ## Build
 
-The root npm workspace builds core, tool-adapters, pi-extension (type check only), then the CLI: `npm run build`. The launcher resolves the engine bundle relative to this package, so build `engine/aidi` too (`npm run build` there) before using non-case commands.
+The root npm workspace builds core, tool-adapters, then the CLI: `npm run build`. The launcher resolves the engine bundle relative to this package, so build the engine after it (`npm run build:engine`) before using non-case commands. After changing core or tool-adapters, rebuild both.

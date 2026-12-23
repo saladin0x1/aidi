@@ -15,7 +15,11 @@ const bundleDir = join(codingAgentDistDir, "bundle");
 const banner = {
 	js: 'import { createRequire as __aidiCreateRequire } from "node:module"; const require = __aidiCreateRequire(import.meta.url);',
 };
+// Aïdi's domain packages stay outside the engine (ADR 0010). They resolve from
+// the repository root at run time and find their own runtime files there.
+const aidiDomainPackages = ["@aidi/core", "@aidi/tool-adapters"];
 const allowedExternalPackages = new Set([
+	...aidiDomainPackages,
 	"@silvia-odwyer/photon-node",
 	"jiti",
 	// Optional native accelerators. Their callers fall back to JavaScript when absent.
@@ -81,7 +85,7 @@ function commonBuildOptions() {
 		banner,
 		bundle: true,
 		define: { AIDI_BUNDLED_NODE: "true" },
-		external: ["@silvia-odwyer/photon-node"],
+		external: ["@silvia-odwyer/photon-node", ...aidiDomainPackages],
 		format: "esm",
 		legalComments: "none",
 		logLevel: "warning",
