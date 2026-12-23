@@ -1,9 +1,10 @@
 /**
- * The `system` theme: pi's colors derived from the terminal's own theme.
+ * The `system` theme: Aïdi's colors derived from the terminal's own theme.
  *
  * Every token belongs to a color family (its hue) and has contrast rules: it must reach a contrast level
  * on the background and on the panels it is drawn on. Hue and saturation come from the terminal's palette
  * color for the family's ANSI slot, or from the family's own hue when the terminal reports no palette.
+ * Aïdi's brand families always keep their own hue.
  * Lightness comes from the rules alone. Colors are built in OKHSL, whose saturation is relative to the
  * sRGB gamut, and fade toward gray near black and white. A palette color never gains OKLCH chroma when it
  * moves to another lightness, so pastel palettes stay pastel.
@@ -44,6 +45,8 @@ interface Family {
 	saturation: { min: number; max: number };
 	/** ANSI palette slot the family takes its hue and saturation from. */
 	slot: number;
+	/** Keeps its own hue even when the terminal reports a palette. */
+	brand?: true;
 }
 
 const FAMILIES = {
@@ -53,14 +56,17 @@ const FAMILIES = {
 	red: { hue: 20, saturation: { min: 0.1, max: 0.92 }, slot: 1 },
 	yellow: { hue: 82.36, saturation: { min: 0.5, max: 1 }, slot: 3 },
 	orange: { hue: 52, saturation: { min: 0.12, max: 0.85 }, slot: 3 },
-	violet: { hue: 295, saturation: { min: 0.2, max: 0.6 }, slot: 5 },
+	// Atlas Tawny, the coat and ear colors of the mark in components/aidi-logo.ts.
+	tawny: { hue: 69, saturation: { min: 0.2, max: 0.5 }, slot: 3, brand: true },
+	umber: { hue: 62.5, saturation: { min: 0.2, max: 0.48 }, slot: 3, brand: true },
 	calamine: { hue: 202.43, saturation: { min: 0.1, max: 0.74 }, slot: 6 },
-	thinkingSlate: { hue: 231.49, saturation: { min: 0.08, max: 0.2 }, slot: 4 },
-	thinkingBlue: { hue: 231.49, saturation: { min: 0.2, max: 0.45 }, slot: 4 },
-	thinkingPeriwinkle: { hue: 263.25, saturation: { min: 0.3, max: 0.6 }, slot: 6 },
-	thinkingViolet: { hue: 295, saturation: { min: 0.4, max: 0.75 }, slot: 5 },
-	thinkingMagenta: { hue: 337.5, saturation: { min: 0.5, max: 0.85 }, slot: 13 },
-	thinkingRed: { hue: 20, saturation: { min: 0.95, max: 1 }, slot: 1 },
+	// One scale for the thinking levels: more saturated and warmer as the model thinks harder.
+	thinkingMinimal: { hue: 69, saturation: { min: 0.05, max: 0.16 }, slot: 3, brand: true },
+	thinkingLow: { hue: 69, saturation: { min: 0.12, max: 0.3 }, slot: 3, brand: true },
+	thinkingMedium: { hue: 69, saturation: { min: 0.2, max: 0.45 }, slot: 3, brand: true },
+	thinkingHigh: { hue: 66, saturation: { min: 0.3, max: 0.6 }, slot: 3, brand: true },
+	thinkingXhigh: { hue: 60, saturation: { min: 0.45, max: 0.78 }, slot: 3, brand: true },
+	thinkingMax: { hue: 50, saturation: { min: 0.7, max: 0.95 }, slot: 11, brand: true },
 } satisfies Record<string, Family>;
 
 type FamilyName = keyof typeof FAMILIES;
@@ -69,7 +75,7 @@ const TOKEN_FAMILIES: Record<ThemeToken, FamilyName> = {
 	selectedBg: "blue",
 	searchMatchBg: "orange",
 	userMessageBg: "blue",
-	customMessageBg: "violet",
+	customMessageBg: "tawny",
 	toolPendingBg: "neutral",
 	toolSuccessBg: "green",
 	toolErrorBg: "red",
@@ -96,13 +102,13 @@ const TOKEN_FAMILIES: Record<ThemeToken, FamilyName> = {
 	searchMatchText: "neutral",
 	borderMuted: "neutral",
 
-	accent: "violet",
-	borderAccent: "violet",
-	customMessageLabel: "violet",
-	mdCode: "violet",
-	mdListBullet: "violet",
-	syntaxType: "violet",
-	border: "blue",
+	accent: "tawny",
+	borderAccent: "tawny",
+	customMessageLabel: "tawny",
+	mdCode: "tawny",
+	mdListBullet: "tawny",
+	syntaxType: "tawny",
+	border: "umber",
 	mdLink: "blue",
 	syntaxKeyword: "blue",
 	syntaxVariable: "calamine",
@@ -119,12 +125,12 @@ const TOKEN_FAMILIES: Record<ThemeToken, FamilyName> = {
 	syntaxString: "orange",
 
 	thinkingOff: "neutral",
-	thinkingMinimal: "thinkingSlate",
-	thinkingLow: "thinkingBlue",
-	thinkingMedium: "thinkingPeriwinkle",
-	thinkingHigh: "thinkingViolet",
-	thinkingXhigh: "thinkingMagenta",
-	thinkingMax: "thinkingRed",
+	thinkingMinimal: "thinkingMinimal",
+	thinkingLow: "thinkingLow",
+	thinkingMedium: "thinkingMedium",
+	thinkingHigh: "thinkingHigh",
+	thinkingXhigh: "thinkingXhigh",
+	thinkingMax: "thinkingMax",
 };
 
 /** Palette slots for tokens that would otherwise share a hue with a similar token. */
@@ -480,7 +486,7 @@ export function generateSystemThemeColors(input: SystemThemeInput): SystemThemeC
 	const paint = (token: ThemeToken, oklabL: number): RgbColor => {
 		const lightness = oklabToOkhslLightness(oklabL);
 		const family: Family = FAMILIES[TOKEN_FAMILIES[token]];
-		if (!palette) {
+		if (!palette || family.brand) {
 			const { min, max } = family.saturation;
 			return okhslColor(family.hue, (min + (max - min) * bellWeight(lightness)) * saturation, lightness);
 		}
