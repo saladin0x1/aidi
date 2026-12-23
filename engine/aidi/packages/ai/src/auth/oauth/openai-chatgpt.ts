@@ -31,7 +31,27 @@ const EXPIRY_MARGIN_MS = 3 * 60 * 1000;
 type AuthorizationResult = {
 	code: string;
 	clientId: string;
+	/** Answers the waiting browser once the outcome is known. Absent for a pasted URL. */
+	respond?: (status: number, body: string) => Promise<void>;
 };
+
+/** OpenAI refused the authorization code. */
+class InvalidGrantError extends Error {}
+
+/** The user or OpenAI ended the sign-in on OpenAI's own page. */
+class AccessDeniedError extends Error {}
+
+function authorizationError(error: string): Error {
+	const message = `ChatGPT authorization failed: ${error}`;
+	return error === "access_denied" ? new AccessDeniedError(message) : new Error(message);
+}
+
+/**
+ * OpenAI gives no reason for refusing a code. In other projects' tests with real accounts the cause was a plan that
+ * cannot be used in other apps, so name that first without claiming it is certain.
+ */
+const PLAN_HELP =
+	"OpenAI refused the sign-in. This usually means the ChatGPT plan cannot be used in other apps: it needs Plus or Pro on a personal account, and Free, school, or work accounts are often refused. Use another account, an OpenAI API key, or another provider with /login.";
 
 type CallbackServer = {
 	server: Server;
@@ -50,18 +70,30 @@ function randomValue(): string {
 	return randomBytes(32).toString("base64url");
 }
 
-function authorizationResultFromCallback(url: URL, expectedState: string): AuthorizationResult {
+/** `issuedClientId` is set when signing in again with a client ID OpenAI already issued; the callback may then omit it. */
+function authorizationResultFromCallback(
+	url: URL,
+	expectedState: string,
+	issuedClientId: string | undefined,
+): AuthorizationResult {
 	const code = url.searchParams.get("code");
 	if (!code) throw new Error("Missing authorization code");
 	const state = url.searchParams.get("state");
 	if (!state) throw new Error("Missing OAuth state");
 	if (state !== expectedState) throw new Error("OAuth state mismatch");
-	const clientId = url.searchParams.get("client_id")?.trim();
+	const clientId = url.searchParams.get("client_id")?.trim() || issuedClientId;
+	if (issuedClientId !== undefined && clientId !== issuedClientId) {
+		throw new Error("OpenAI OAuth callback named a different client ID");
+	}
 	if (!clientId) throw new Error("OpenAI OAuth registration callback did not contain an issued client ID");
 	return { code, clientId };
 }
 
-function authorizationResultFromManualInput(input: string, expectedState: string): AuthorizationResult {
+function authorizationResultFromManualInput(
+	input: string,
+	expectedState: string,
+	issuedClientId: string | undefined,
+): AuthorizationResult {
 	let url: URL;
 	try {
 		url = new URL(input.trim());
@@ -73,8 +105,8 @@ function authorizationResultFromManualInput(input: string, expectedState: string
 		throw new Error(`The pasted callback URL must start with ${REDIRECT_URI}`);
 	}
 	const error = url.searchParams.get("error");
-	if (error) throw new Error(`ChatGPT authorization failed: ${error}`);
-	return authorizationResultFromCallback(url, expectedState);
+	if (error) throw authorizationError(error);
+	return authorizationResultFromCallback(url, expectedState, issuedClientId);
 }
 
 function sendHtml(response: ServerResponse, status: number, body: string): void {
@@ -82,7 +114,21 @@ function sendHtml(response: ServerResponse, status: number, body: string): void 
 	response.end(body);
 }
 
-function startCallbackServer(expectedState: string): Promise<CallbackServer> {
+/** Sends the page and waits until it has left, so the server can be closed right after. */
+function respondWith(response: ServerResponse): (status: number, body: string) => Promise<void> {
+	return (status, body) =>
+		new Promise((resolve) => {
+			if (response.destroyed) {
+				resolve();
+				return;
+			}
+			response.once("close", resolve);
+			response.writeHead(status, { "Content-Type": "text/html; charset=utf-8", Connection: "close" });
+			response.end(body);
+		});
+}
+
+function startCallbackServer(expectedState: string, issuedClientId: string | undefined): Promise<CallbackServer> {
 	return new Promise((resolve, reject) => {
 		let resolveResult!: (result: AuthorizationResult) => void;
 		let rejectResult!: (error: Error) => void;
@@ -91,6 +137,7 @@ function startCallbackServer(expectedState: string): Promise<CallbackServer> {
 			rejectResult = rejectAuthorization;
 		});
 
+		let answered = false;
 		const server = createServer((request, response) => {
 			try {
 				const url = new URL(request.url || "", REDIRECT_URI);
@@ -102,21 +149,26 @@ function startCallbackServer(expectedState: string): Promise<CallbackServer> {
 				const error = url.searchParams.get("error");
 				if (error) {
 					sendHtml(response, 400, oauthErrorHtml("ChatGPT was not connected.", `Error: ${error}`));
-					rejectResult(new Error(`ChatGPT authorization failed: ${error}`));
+					rejectResult(authorizationError(error));
 					return;
 				}
 
 				let authorizationResult: AuthorizationResult;
 				try {
-					authorizationResult = authorizationResultFromCallback(url, expectedState);
+					authorizationResult = authorizationResultFromCallback(url, expectedState, issuedClientId);
 				} catch (error) {
 					const message = error instanceof Error ? error.message : "Invalid callback";
 					sendHtml(response, 400, oauthErrorHtml(message));
 					return;
 				}
 
-				sendHtml(response, 200, oauthSuccessHtml("ChatGPT authentication completed. You can close this window."));
-				resolveResult(authorizationResult);
+				if (answered) {
+					sendHtml(response, 409, oauthErrorHtml("This sign-in link was already used."));
+					return;
+				}
+				answered = true;
+				// The page waits for the token exchange, so it never reports a success that did not happen.
+				resolveResult({ ...authorizationResult, respond: respondWith(response) });
 			} catch {
 				sendHtml(response, 500, oauthErrorHtml("Internal error while processing the callback."));
 			}
@@ -143,7 +195,9 @@ async function requestToken(body: URLSearchParams, signal: AbortSignal): Promise
 	});
 	if (!response.ok) {
 		const responseBody = await response.text().catch(() => "");
-		throw new Error(`OpenAI OAuth token request failed (${response.status}): ${responseBody || response.statusText}`);
+		const requestId = response.headers.get("x-request-id")?.match(/^[\w.:-]{1,128}$/)?.[0];
+		const message = `OpenAI OAuth token request failed (${response.status}): ${responseBody || response.statusText}${requestId ? ` (request ID ${requestId})` : ""}`;
+		throw /"error"\s*:\s*"invalid_grant"/.test(responseBody) ? new InvalidGrantError(message) : new Error(message);
 	}
 	const data: unknown = await response.json();
 	if (typeof data !== "object" || data === null || Array.isArray(data)) {
@@ -230,17 +284,31 @@ function agentHostId(deviceId: string | undefined): string {
 	return `urn:uuid:${deviceId.toLowerCase()}`;
 }
 
-async function loginOpenAIChatGPT(
+function closeCallbackServer(server: Server): Promise<void> {
+	return new Promise((resolve) => {
+		server.close(() => resolve());
+		// close() only stops accepting new connections. A browser may keep a connection open that has not
+		// sent a request (a preconnect or a spare keep-alive socket), and Node does not count it as idle.
+		// It stays attached to this server, so the callback of a later login on the same port can arrive
+		// here and fail with "OAuth state mismatch". The callback page has been sent by now, so drop them all.
+		server.closeAllConnections();
+	});
+}
+
+/** One trip through the browser and the token exchange. Without `issuedClientId`, it registers a new client. */
+async function signIn(
 	interaction: ProviderAuthInteraction,
-	options?: LoginOptions,
+	hostId: string,
+	agentName: string,
+	issuedClientId: string | undefined,
+	onIssuedClientId: (clientId: string) => void,
 ): Promise<OAuthCredential> {
-	const hostId = agentHostId(options?.getDeviceId?.());
 	const { verifier, challenge } = await generatePKCE();
 	const state = randomValue();
 	const nonce = randomValue();
 	// Without this server, the browser's callback would reach whatever else holds the port (another
 	// pending login or the Codex CLI), which rejects it as a state mismatch. Fail with a clear error instead.
-	const callback = await startCallbackServer(state).catch((error: unknown) => {
+	const callback = await startCallbackServer(state, issuedClientId).catch((error: unknown) => {
 		if (!(error instanceof Error && "code" in error && error.code === "EADDRINUSE")) throw error;
 		throw new Error(
 			`Port ${CALLBACK_PORT} is in use, probably by an unfinished login in another Aïdi session or by the Codex CLI. Cancel that login and try again.`,
@@ -249,8 +317,9 @@ async function loginOpenAIChatGPT(
 
 	const authorizationUrl = new URL(AUTHORIZE_URL);
 	authorizationUrl.search = new URLSearchParams({
-		client_id: DYNAMIC_CLIENT_ID,
-		agent_name_hint: options?.agentName ?? AGENT_NAME_HINT,
+		client_id: issuedClientId ?? DYNAMIC_CLIENT_ID,
+		// The name belongs to a first registration only.
+		...(issuedClientId === undefined ? { agent_name_hint: agentName } : {}),
 		ext_agent_host_id: hostId,
 		response_type: "code",
 		redirect_uri: REDIRECT_URI,
@@ -264,8 +333,7 @@ async function loginOpenAIChatGPT(
 	interaction.notify({
 		type: "auth_url",
 		url: authorizationUrl.toString(),
-		instructions:
-			"Complete sign-in in your browser. If the callback does not complete, paste the final redirect URL here.",
+		instructions: `${issuedClientId === undefined ? "" : "OpenAI did not accept the first sign-in, so Aïdi opened a second one. If OpenAI says your plan cannot continue, press Esc and use another provider. "}Complete sign-in in your browser. If the callback does not complete, paste the final redirect URL here.`,
 	});
 
 	const manualAbort = new AbortController();
@@ -276,23 +344,63 @@ async function loginOpenAIChatGPT(
 			placeholder: REDIRECT_URI,
 			signal: AbortSignal.any([manualAbort.signal, interaction.signal]),
 		})
-		.then((input) => authorizationResultFromManualInput(input, state));
+		.then((input) => authorizationResultFromManualInput(input, state, issuedClientId));
 
 	try {
 		const result = await Promise.race([callback.result, manualCode]);
+		onIssuedClientId(result.clientId);
 		interaction.notify({ type: "progress", message: "Exchanging authorization code for tokens..." });
-		return await exchangeAuthorizationCode(result.code, verifier, result.clientId, interaction.signal);
+		try {
+			const credential = await exchangeAuthorizationCode(result.code, verifier, result.clientId, interaction.signal);
+			await result.respond?.(200, oauthSuccessHtml("ChatGPT authentication completed. You can close this window."));
+			return credential;
+		} catch (error) {
+			const retrying = error instanceof InvalidGrantError && issuedClientId === undefined;
+			await result.respond?.(
+				400,
+				oauthErrorHtml(
+					retrying
+						? "OpenAI did not accept this sign-in. Aïdi is opening a second one in a new tab."
+						: "ChatGPT was not connected. Return to Aïdi to see why.",
+				),
+			);
+			throw error;
+		}
+	} finally {
+		manualAbort.abort();
+		await closeCallbackServer(callback.server);
+	}
+}
+
+async function loginOpenAIChatGPT(
+	interaction: ProviderAuthInteraction,
+	options?: LoginOptions,
+): Promise<OAuthCredential> {
+	const hostId = agentHostId(options?.getDeviceId?.());
+	const agentName = options?.agentName ?? AGENT_NAME_HINT;
+	let issuedClientId: string | undefined;
+	const remember = (clientId: string) => {
+		issuedClientId = clientId;
+	};
+	try {
+		try {
+			return await signIn(interaction, hostId, agentName, undefined, remember);
+		} catch (error) {
+			// OpenAI's documented recovery for a refused code: one fresh authorization with the client ID it just issued.
+			if (!(error instanceof InvalidGrantError) || issuedClientId === undefined || interaction.signal.aborted)
+				throw error;
+			try {
+				return await signIn(interaction, hostId, agentName, issuedClientId, remember);
+			} catch (retryError) {
+				if (retryError instanceof InvalidGrantError || retryError instanceof AccessDeniedError) {
+					throw new Error(`${PLAN_HELP}\n\nDetails: ${retryError.message}`, { cause: retryError });
+				}
+				throw retryError;
+			}
+		}
 	} catch (error) {
 		if (interaction.signal.aborted) throw new Error("Login cancelled");
 		throw error;
-	} finally {
-		manualAbort.abort();
-		callback.server.close();
-		// close() only stops accepting new connections. A browser may keep a connection open that has not
-		// sent a request (a preconnect or a spare keep-alive socket), and Node does not count it as idle.
-		// It stays attached to this server, so the callback of a later login on the same port can arrive
-		// here and fail with "OAuth state mismatch". The callback page has been sent by now, so drop them all.
-		callback.server.closeAllConnections();
 	}
 }
 

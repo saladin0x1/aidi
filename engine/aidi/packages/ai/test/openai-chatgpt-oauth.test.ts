@@ -144,6 +144,113 @@ describe("OpenAI ChatGPT OAuth", () => {
 		).rejects.toThrow("grant did not include chatgpt.tokens.use.direct");
 	});
 
+	it("signs in once more with the issued client ID when OpenAI refuses the first code", async () => {
+		const authorizeUrls: URL[] = [];
+		const exchanges: URLSearchParams[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (_input: unknown, init?: RequestInit) => {
+				exchanges.push(new URLSearchParams(String(init?.body)));
+				return exchanges.length === 1
+					? jsonResponse({ error: "invalid_grant" }, 400)
+					: jsonResponse(tokenResponse());
+			}),
+		);
+
+		const credential = await openaiChatGPTOAuth.login(
+			loginInteraction({ callbackClientId: "oaiapp_issued", onAuthorize: (url) => authorizeUrls.push(url) }),
+			{ getDeviceId: () => DEVICE_ID },
+		);
+
+		const [first, second] = authorizeUrls.map((url) => url.searchParams);
+		expect(authorizeUrls).toHaveLength(2);
+		expect(second?.get("client_id")).toBe("oaiapp_issued");
+		expect(second?.has("agent_name_hint")).toBe(false);
+		expect(second?.get("ext_agent_host_id")).toBe(first?.get("ext_agent_host_id"));
+		for (const fresh of ["state", "nonce", "code_challenge"]) expect(second?.get(fresh)).not.toBe(first?.get(fresh));
+		expect(exchanges[1]?.get("code_verifier")).not.toBe(exchanges[0]?.get("code_verifier"));
+		expect(credential.clientId).toBe("oaiapp_issued");
+	});
+
+	it("gives up after the second refusal, and does not retry other errors", async () => {
+		for (const [error, attempts] of [
+			["invalid_grant", 2],
+			["invalid_client", 1],
+		] as const) {
+			const fetchMock = vi.fn(async () => jsonResponse({ error }, 400));
+			vi.stubGlobal("fetch", fetchMock);
+			await expect(
+				openaiChatGPTOAuth.login(loginInteraction({ callbackClientId: "oaiapp_issued" }), {
+					getDeviceId: () => DEVICE_ID,
+				}),
+			).rejects.toThrow(error);
+			expect(fetchMock).toHaveBeenCalledTimes(attempts);
+		}
+	});
+
+	it("explains the likely plan problem when OpenAI refuses both sign-ins", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => jsonResponse({ error: "invalid_grant" }, 400)),
+		);
+		const interaction = loginInteraction({ callbackClientId: "oaiapp_issued" });
+		const login = openaiChatGPTOAuth.login(interaction, { getDeviceId: () => DEVICE_ID });
+		await expect(login).rejects.toThrow(/usually means the ChatGPT plan.*Plus or Pro.*another provider/);
+		await expect(login).rejects.toThrow("invalid_grant");
+	});
+
+	it("explains the likely plan problem when the second sign-in ends on OpenAI's page", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => jsonResponse({ error: "invalid_grant" }, 400)),
+		);
+		const first = loginInteraction({ callbackClientId: "oaiapp_issued" });
+		let prompts = 0;
+		const login = openaiChatGPTOAuth.login(
+			{
+				...first,
+				prompt: async (prompt) =>
+					++prompts === 1 ? first.prompt(prompt) : "http://127.0.0.1:1455/auth/callback?error=access_denied",
+			},
+			{ getDeviceId: () => DEVICE_ID },
+		);
+		await expect(login).rejects.toThrow("usually means the ChatGPT plan");
+		await expect(login).rejects.toThrow("access_denied");
+	});
+
+	it("tells the browser the real outcome of each attempt", async () => {
+		const browse = globalThis.fetch;
+		let exchanges = 0;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				++exchanges === 1 ? jsonResponse({ error: "invalid_grant" }, 400) : jsonResponse(tokenResponse()),
+			),
+		);
+		const pages: Promise<string>[] = [];
+		await openaiChatGPTOAuth.login(
+			{
+				signal: neverAbortedSignal,
+				prompt: () => new Promise<string>(() => {}),
+				notify: (event) => {
+					if (event.type !== "auth_url") return;
+					const query = new URL(event.url).searchParams;
+					const callback = new URL(query.get("redirect_uri") ?? "");
+					callback.searchParams.set("code", "authorization-code");
+					callback.searchParams.set("state", query.get("state") ?? "");
+					// OpenAI may leave the client ID out when it is already known.
+					if (pages.length === 0) callback.searchParams.set("client_id", "oaiapp_issued");
+					pages.push(browse(callback).then((response) => response.text()));
+				},
+			},
+			{ getDeviceId: () => DEVICE_ID },
+		);
+		const [first, second] = await Promise.all(pages);
+		expect(first).toContain("sad dog");
+		expect(first).toContain("second one in a new tab");
+		expect(second).toContain("happy dog");
+	});
+
 	it("requires a device ID before starting authorization", async () => {
 		let authorizationStarted = false;
 		const interaction = loginInteraction({
