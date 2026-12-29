@@ -9,6 +9,7 @@
 - No file of the case can be executed.
 - A command cannot see other programs, their arguments, or their environment, and cannot open your terminals.
 - A call stops after 120 seconds by default; `timeout` can raise that to 600. For longer work, use a [background task](background-tasks.md).
+- Nothing keeps running after a call: whatever the command left behind is stopped, and the result says so.
 - Output is limited to the last 50 KiB, and truncation is reported.
 
 ## Approval

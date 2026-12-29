@@ -84,8 +84,8 @@ Aïdi adds a `xonsh` tool with these properties.
    - the working directory is the case folder, and calls outside a case
      folder (no `case.json`) are refused.
 6. **Limits.** Timeout 1 to 600 seconds (default 120), output kept as the last
-   50 KiB with an explicit truncation note, and abort or timeout kills the
-   whole process group.
+   50 KiB with an explicit truncation note, and abort or timeout kills
+   everything the command started. So does the end of the command.
 7. **Discovery, not installation.** Aïdi does not install xonsh. It uses
    `AIDI_XONSH_PYTHON` or the interpreter on the `#!` line of `xonsh` on
    `PATH`, and refuses a Python environment rooted at `/`, at `HOME`, or at an
@@ -105,6 +105,15 @@ found three other gaps. The profile now:
 - lists the kernel values a command may read, instead of allowing all;
 - lists the devices a command may read, instead of all of `/dev`, which held
   the user's open terminals.
+
+The same model then left a process running after its command had ended, by
+starting it in a session of its own: Aïdi killed only the process group. Every
+run now has a tag in its sandbox, which a process cannot take off. A watcher
+outside the sandbox, one per run, kills whatever carries the tag when the run
+ends or Aïdi dies. It uses `sandbox_check`, which Apple does not document. So it
+first has to recognise the run, and if it cannot, the command does not start.
+Rejected: following child processes (they can lose their parent), a mark in the
+environment (they can clear it), and scanning for names (they can change them).
 
 Every rule in the profile now has a marker with its reason, and
 [`xonsh-sandbox-testing.md`](../research/xonsh-sandbox-testing.md) records how

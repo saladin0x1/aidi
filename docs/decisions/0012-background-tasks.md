@@ -41,8 +41,8 @@ the model's own as a user message, and pressing Esc clears its message queue.
    case store (backlog B6).
 4. **Lifetime.** Tasks belong to one conversation. Quitting, `/new`,
    `/resume`, `/fork`, and `/reload` stop them, and Aïdi asks first before
-   `/new`, `/resume`, and `/fork`. If Aïdi is killed, the runner notices that
-   its parent is gone and kills its own process group. Nothing is left to
+   `/new`, `/resume`, and `/fork`. If Aïdi is killed, the run's watcher notices
+   and stops everything the task started (ADR 0004). Nothing is left to
    write the end of the record then, so it still says `running` with no end
    time. Readers must take that as "end not recorded".
 5. **The note.** When a task ends, or a guest the agent started shows a login
@@ -83,8 +83,9 @@ the model's own as a user message, and pressing Esc clears its message queue.
   The brakes bound this but do not remove it.
 - `<case>/tasks/` is new. It lives with the rest of the case (ADR 0009).
 - Subagents can later report back the same way.
-- A process that leaves the runner's process group can outlive a stop. Aïdi
-  then reports the task as still stopping instead of claiming it is gone.
+- Everything a task started is stopped with it, also what left its process
+  group (ADR 0004, amended 2026-12-29). If something cannot be stopped, the
+  task is reported as failed, with the reason.
 
 ## Alternatives considered
 
