@@ -43,8 +43,9 @@ describe("seatbelt profile (pure)", () => {
 		// S15 comes after S2, so it wins. S4 comes before its exception.
 		expect(profile.indexOf("(deny process-exec")).toBeGreaterThan(profile.indexOf("(allow process-exec)"));
 		expect(profile.indexOf("(allow process-info*")).toBeGreaterThan(profile.indexOf("(deny process-info*)"));
-		// S7 is a list, never everything.
+		// S7 and S12 are lists, never everything.
 		expect(profile).not.toContain("(allow sysctl-read)");
+		expect(profile).not.toContain('(subpath "/dev")');
 	});
 
 	test("arguments pass every path as a -D parameter", () => {
@@ -227,6 +228,26 @@ print("path", libc.proc_pidpath(${other.pid}, ctypes.create_string_buffer(4096),
 		} finally {
 			other.kill();
 		}
+	});
+
+	// S12. An open terminal may give away what the user types in it.
+	test("cannot open the user's terminals, but can read the harmless devices", async () => {
+		const { sandbox } = lab();
+		const result = await run(
+			sandbox,
+			`import os
+def opens(path):
+    try:
+        os.close(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY))
+        return True
+    except OSError:
+        return False
+names = [name for name in os.listdir("/dev") if name.startswith(("tty", "pty", "cu."))]
+print("terminals found", len(names) > 0)
+print("terminals opened", [name for name in names if opens("/dev/" + name)])
+print("harmless", all(opens("/dev/" + name) for name in ("null", "zero", "random", "urandom")))`,
+		);
+		expect(result.output.trim().split("\n")).toEqual(["terminals found True", "terminals opened []", "harmless True"]);
 	});
 
 	test("starts with a minimal environment: no inherited secrets, HOME is working/", async () => {

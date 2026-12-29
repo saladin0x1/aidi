@@ -237,6 +237,9 @@ const READABLE_SYSCTLS = [
 	"kern.version",
 ];
 
+/** S12: the devices that hold nothing of the user's. */
+const READABLE_DEVICES = ["/dev/null", "/dev/zero", "/dev/random", "/dev/urandom", "/dev/stdin"];
+
 /**
  * The Seatbelt profile for a sandbox with the given numbers of tool roots and
  * evidence files. Paths are never interpolated: they are passed as `-D`
@@ -293,7 +296,11 @@ export function seatbeltProfile(toolRootCount: number, evidenceCount: number): s
 		'  (subpath "/private/var/select")',
 		'  (subpath "/private/etc")',
 		'  (subpath "/private/var/db/timezone")',
-		'  (subpath "/dev")',
+		// S12: not all of /dev. It holds the user's open terminals, and a program that
+		// can open one may read what is typed there.
+		'  (literal "/dev")',
+		'  (subpath "/dev/fd")',
+		...READABLE_DEVICES.map((path) => `  (literal "${path}")`),
 		...toolRoots,
 		'  (subpath (param "CASE_DIR"))',
 		...evidence,
