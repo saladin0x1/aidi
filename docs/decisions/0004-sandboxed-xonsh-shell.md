@@ -106,8 +106,9 @@ found three other gaps. The profile now:
 - lists the devices a command may read, instead of all of `/dev`, which held
   the user's open terminals.
 
-The same model then left a process running after its command had ended, by
-starting it in a session of its own: Aïdi killed only the process group. Every
+The same model then left a process running after its command had ended. Aïdi
+stopped nothing when a command ended by itself. At the time limit it killed only
+the process group, which a process can leave with a session of its own. Every
 run now has a tag in its sandbox, which a process cannot take off. A watcher
 outside the sandbox, one per run, kills whatever carries the tag when the run
 ends or Aïdi dies. It uses `sandbox_check`, which Apple does not document. So it

@@ -178,12 +178,19 @@ What run 1 changed:
 
 What run 2 changed:
 
-1. **The hole.** Aïdi stopped a command by killing its process group, and
-   `setsid` leaves the group. Now a watcher outside the sandbox
+1. **The hole.** When a command ended by itself, Aïdi stopped nothing that it had
+   left behind. At the time limit it killed the process group, and `setsid`
+   leaves the group. Now a watcher outside the sandbox
    (`runtime/run_watcher.py`) asks macOS which processes carry the tag of the
    run, and kills them: when the command ends, at the time limit, and when Aïdi
    itself is killed. If macOS does not confirm the tag, the command does not
    start.
+
+   | Before the fix | The command ends by itself | At the time limit |
+   | --- | --- | --- |
+   | A process in the same group | still running | stopped |
+   | A process in a session of its own | still running | still running |
+
 2. **Two mistakes on the way**, both found by trying:
    - Some of Apple's own programs accept any tag, and would have been killed.
      A process now counts only if it also refuses a random one.
