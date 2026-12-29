@@ -156,8 +156,8 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 
 Aïdi is built to handle hostile input, so flaws in its containment matter.
 Please report vulnerabilities privately through GitHub's private vulnerability
-reporting (the repository's Security tab, then "Report a vulnerability"), not in
-a public issue.
+reporting (the repository's Security tab, then "Report a vulnerability") or by
+email to <0x1@saladin.su>, not in a public issue. See [`SECURITY.md`](SECURITY.md).
 
 ## License
 
