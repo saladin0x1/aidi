@@ -8,13 +8,13 @@
  * that parsed command. A call the gate did not approve, or whose command text
  * changed after approval, runs nothing.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type CaseSnapshot, restoreCaseStore } from "@aidi/core";
 import {
 	discoverXonsh,
 	type PendingXonshRun,
 	prepareSandbox,
+	readCase,
 	startXonshRun,
 	type TaskSession,
 	type XonshDiscovery,
@@ -33,10 +33,19 @@ const MAX_OUTPUT_BYTES = 50 * 1024;
 /** An approved run not executed within this window is discarded. */
 const APPROVAL_TTL_MS = 120_000;
 
+/** Where a command runs and what it may read besides the case and system tools. */
+export interface XonshPlace {
+	readonly caseDir: string;
+	/** Files outside the case records: registered by hand, or kept by reference. */
+	readonly evidence: readonly string[];
+	/** The folder inside the case where the command starts. */
+	readonly start: string;
+}
+
 /** The adapter operations the tool uses; replaced by fakes in tests. */
 export interface XonshAdapterPort {
 	discover(): XonshDiscovery;
-	prepareSandbox(caseDir: string, evidencePaths: readonly string[]): XonshSandbox;
+	prepareSandbox(caseDir: string, evidencePaths: readonly string[], start: string): XonshSandbox;
 	start(installation: XonshInstallation, sandbox: XonshSandbox, command: string): Promise<PendingXonshRun>;
 }
 
@@ -87,12 +96,12 @@ function message(error: unknown): string {
 
 /** Evidence paths registered by the case at `caseDir`. Fails closed outside a valid case. */
 export function caseEvidencePaths(caseDir: string): string[] {
-	const file = join(caseDir, "case.json");
-	if (!existsSync(file)) {
+	if (!existsSync(join(caseDir, "case.json"))) {
 		throw new Error(`xonsh runs only inside an Aïdi case folder, and ${caseDir} has no case.json`);
 	}
-	const store = restoreCaseStore(JSON.parse(readFileSync(file, "utf8")) as CaseSnapshot);
-	return store.listEvidence().map((item) => item.source.path);
+	return readCase(caseDir)
+		.listEvidence()
+		.map((item) => item.source.path);
 }
 
 function refused(text: string): XonshToolResult {
@@ -156,20 +165,14 @@ export class XonshCalls {
 	}
 
 	/** Parses the command in a fresh sandboxed runner. Nothing has run when this resolves. */
-	async prepare(caseDir: string, command: string): Promise<PreparedXonshCall> {
-		let evidence: string[];
-		try {
-			evidence = caseEvidencePaths(caseDir);
-		} catch (error) {
-			return { ok: false, reason: message(error) };
-		}
+	async prepare({ caseDir, evidence, start }: XonshPlace, command: string): Promise<PreparedXonshCall> {
 		if (!this.installation) {
 			const discovery = this.adapter.discover();
 			if (!discovery.ok) return { ok: false, reason: `xonsh is unavailable: ${discovery.reason}` };
 			this.installation = discovery.installation;
 		}
 		try {
-			const sandbox = this.adapter.prepareSandbox(caseDir, evidence);
+			const sandbox = this.adapter.prepareSandbox(caseDir, evidence, start);
 			return { ok: true, run: await this.adapter.start(this.installation, sandbox, command) };
 		} catch (error) {
 			return { ok: false, reason: `xonsh sandbox failed: ${message(error)}` };
@@ -244,9 +247,10 @@ const DESCRIPTION = `Execute a command in xonsh (the Python-powered shell) insid
 Sandbox, enforced by macOS Seatbelt (approval never widens it):
 - Every call is a fresh process: variables, cd, and functions do not carry over between calls.
 - No network access.
-- Writes only under working/ in the case folder; HOME and TMPDIR point there.
-- Reads only the case folder, the case's registered evidence files, and system tools.
-- Nothing inside the case folder and no evidence file can be executed.
+- It starts in the frozen copy of the current folder, so name its files by relative path.
+- Writes only in the case's working folder, which the system prompt names; HOME and TMPDIR point there.
+- Reads only the case and system tools.
+- No file of the case can be executed.
 
 Approval: the command is parsed before anything runs. Plain commands with literal arguments can match the user's allow rules. Python code, $(...), @(...), redirects, environment expansion, and programs that run other code (bash, python, osascript, xargs, find -exec, ...) always ask the user. Commands that do not parse are refused.
 
@@ -289,7 +293,8 @@ export function xonshToolDefinition(calls: XonshCalls) {
 		name: XONSH_TOOL,
 		label: "xonsh",
 		description: DESCRIPTION,
-		promptSnippet: "Run xonsh commands in a sandbox scoped to the current case (no network, writes only to working/)",
+		promptSnippet:
+			"Run xonsh commands in a sandbox scoped to the current case (no network, writes only to its working folder)",
 		parameters: PARAMETERS,
 		defaultActive: false,
 		executionMode: "sequential" as const,

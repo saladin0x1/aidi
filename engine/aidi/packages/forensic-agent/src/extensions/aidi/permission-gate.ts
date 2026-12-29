@@ -12,6 +12,10 @@
  * decision is made from the command's parsed structure, not its text, and the
  * tool executes only the run this gate approved.
  *
+ * `read`, `grep`, and `xonsh` open files of the case folder only after those
+ * files are registered as evidence, and get the frozen copies (ADR 0009, see
+ * `case-folders.ts`).
+ *
  * The `vm_*` tools (ADR 0006, decision 15) are registered here too. Starting
  * and destroying a guest asks; listing and reading are allowed by default.
  *
@@ -33,6 +37,8 @@ import {
 	type ShellAnalysis,
 } from "@aidi/core";
 import { GuestSession, TaskSession } from "@aidi/tool-adapters";
+import type { BeforeAgentStartEvent, ToolResultEvent, ToolResultEventResult } from "../../core/extensions/types.ts";
+import { type CaseContext, CaseFolders } from "./case-folders.ts";
 import { TaskNotices } from "./task-notices.ts";
 import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
 import { VmPanelHost } from "./vm-panel.ts";
@@ -53,10 +59,8 @@ interface GateUi {
 	notify(message: string, level: "info" | "warning" | "error"): void;
 }
 
-interface GateContext {
-	readonly ui: GateUi;
-	/** The session's working directory; the case folder for xonsh calls. */
-	readonly cwd?: string;
+interface GateContext extends Omit<CaseContext, "ui"> {
+	readonly ui: GateUi & CaseContext["ui"];
 	readonly mode?: string;
 }
 
@@ -64,6 +68,9 @@ type GateResult = { block?: boolean; reason?: string } | undefined;
 
 interface GateExtensionApi {
 	on(event: "tool_call", handler: (event: ToolCallEvent, ctx: GateContext) => Promise<GateResult>): void;
+	on(event: "tool_result", handler: (event: ToolResultEvent) => ToolResultEventResult | undefined): void;
+	on(event: "session_start", handler: (event: unknown, ctx: GateContext) => Promise<void>): void;
+	on(event: "before_agent_start", handler: (event: BeforeAgentStartEvent, ctx: GateContext) => Promise<void>): void;
 	registerTool(tool: ReturnType<typeof xonshToolDefinition>): void;
 	registerFlag(name: string, options: { type: "boolean"; description: string }): void;
 }
@@ -75,6 +82,8 @@ export interface PermissionGateOptions {
 	readonly guests?: GuestSession;
 	/** Replaces this conversation's background tasks; used by tests. */
 	readonly tasks?: TaskSession;
+	/** Replaces the cases under Aïdi's home; used by tests. */
+	readonly cases?: CaseFolders;
 }
 
 interface LoadedPolicy {
@@ -102,6 +111,9 @@ interface PermissionAuditEntry {
 	readonly approvalRef?: string;
 	readonly reasonProvided?: boolean;
 }
+
+/** Asked because of the amount of evidence a call would register, not because of a rule. */
+const ASK: PermissionDecision = { effect: "ask", via: "default" };
 
 function loadPolicy(rulesPath: string): LoadedPolicy {
 	if (!existsSync(rulesPath)) return { policy: EMPTY_POLICY };
@@ -218,6 +230,7 @@ export default function permissionGate(
 	const sessionApprovals = new Map<string, SessionApproval>();
 	const tasks = options.tasks ?? new TaskSession();
 	const guests = options.guests ?? new GuestSession();
+	const cases = options.cases ?? new CaseFolders();
 	const xonsh = options.xonsh ?? new XonshCalls(realXonshAdapter, tasks);
 	pi.registerTool(xonshToolDefinition(xonsh));
 	pi.registerFlag("permission-gate", {
@@ -397,12 +410,15 @@ export default function permissionGate(
 			if (refusal) return refuse(refusal);
 		}
 
-		const caseDir = ctx.cwd ?? process.cwd();
-		const prepared = await xonsh.prepare(caseDir, command);
+		const files = await cases.planShell(ctx, command);
+		if (files.kind === "refuse") return refuse(files.reason);
+		const prepared = await xonsh.prepare(files.place, command);
 		if (!prepared.ok) return refuse(prepared.reason);
 
-		const { decision, reasons } = evaluateShellAnalysis(policy, XONSH_TOOL, prepared.run.analysis);
+		const { decision: byRule, reasons } = evaluateShellAnalysis(policy, XONSH_TOOL, prepared.run.analysis);
+		const decision = files.question && byRule.effect === "allow" ? ASK : byRule;
 		const details = [
+			...(files.question ? [files.question] : []),
 			...(background ? [`keeps running in the background for up to ${duration(timeLimitSeconds(params))}`] : []),
 			...describeAnalysis(prepared.run.analysis),
 			...reasons.map((reason) => `why asking: ${reason}`),
@@ -414,9 +430,54 @@ export default function permissionGate(
 				? { block: true, reason: `${blocked.reason} (${reasons.join("; ")})` }
 				: blocked;
 		}
-		xonsh.approve(event.toolCallId, params, caseDir, prepared.run);
+		const refusal = await files.commit(event.toolCallId);
+		if (refusal) {
+			prepared.run.cancel();
+			return { block: true, reason: refusal };
+		}
+		xonsh.approve(event.toolCallId, params, files.place.caseDir, prepared.run);
 		return undefined;
 	}
+
+	/** `read` and `grep` get the frozen copy of a file of the case folder. */
+	async function gateContent(event: ToolCallEvent, ctx: GateContext, policy: PermissionPolicy): Promise<GateResult> {
+		const request = requestFrom(event);
+		const decision = evaluatePermission(policy, request);
+		if (decision.effect === "deny") return settle(ctx, request, decision);
+		const files = await cases.planRead(ctx, event.toolName as "read" | "grep", request.path ?? "");
+		if (files.kind === "refuse") {
+			return settle(ctx, request, { effect: "deny", reason: files.reason, via: "default" });
+		}
+		if (files.kind === "pass") return settle(ctx, request, decision);
+		const blocked = await settle(
+			ctx,
+			request,
+			files.question && decision.effect === "allow" ? ASK : decision,
+			files.question ? [files.question] : [],
+		);
+		if (blocked) return blocked;
+		const refusal = await files.commit(event.toolCallId);
+		if (refusal) return { block: true, reason: refusal };
+		event.input.path = files.path;
+		return undefined;
+	}
+
+	pi.on("session_start", async (_event, ctx) => {
+		// An RPC client cannot answer until startup is over, so it is asked with the first message.
+		if (ctx.mode !== "rpc") await cases.open(ctx);
+	});
+	pi.on("before_agent_start", async (event, ctx) => {
+		event.systemPromptOptions.sections.case_folder = await cases.describe(ctx);
+	});
+	pi.on("tool_result", (event) => {
+		const note = cases.takeNotes(event.toolCallId);
+		if (!note) return undefined;
+		return {
+			content: [...event.content, { type: "text", text: note }],
+			// Replacing the content alone would drop it.
+			...(event.structuredContent === undefined ? {} : { structuredContent: event.structuredContent }),
+		};
+	});
 
 	pi.on("tool_call", async (event, ctx) => {
 		// Reload for every call so a newly added deny or revoked allow applies to
@@ -431,6 +492,7 @@ export default function permissionGate(
 		lastPolicyError = loaded.error;
 
 		if (event.toolName === XONSH_TOOL) return gateXonsh(event, ctx, loaded.policy);
+		if (event.toolName === "read" || event.toolName === "grep") return gateContent(event, ctx, loaded.policy);
 
 		const request = requestFrom(event);
 		const details =

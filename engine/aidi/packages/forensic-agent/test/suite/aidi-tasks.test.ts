@@ -40,7 +40,13 @@ async function setup() {
 	const runs: { options: XonshExecuteOptions; end: (exitCode: number) => void }[] = [];
 	const adapter: XonshAdapterPort = {
 		discover: () => ({ ok: true, installation: { python: "/py", version: "0.25.0", toolRoots: [] } }),
-		prepareSandbox: (dir) => ({ caseDir: dir, workDir: dir, evidenceFiles: [], skippedEvidence: [] }),
+		prepareSandbox: (dir) => ({
+			caseDir: dir,
+			workDir: dir,
+			startDir: dir,
+			evidenceFiles: [],
+			skippedEvidence: [],
+		}),
 		start: async (_installation, _sandbox, command): Promise<PendingXonshRun> => ({
 			analysis: {
 				ok: true,
@@ -78,11 +84,11 @@ async function setup() {
 		initialActiveToolNames: ["xonsh", "task_list", "task_output", "task_stop"],
 	});
 	harnesses.push(harness);
-	const notify = vi.fn();
-	await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ notify }) });
 	mkdirSync(join(harness.tempDir, "working"));
 	const store = new InMemoryCaseStore(createCase({ name: "tasks" }));
 	writeFileSync(join(harness.tempDir, "case.json"), JSON.stringify(snapshotCaseStore(store)));
+	const notify = vi.fn();
+	await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ notify }) });
 
 	const requests: string[][] = [];
 	/** Answers in order and records what the model was sent. */

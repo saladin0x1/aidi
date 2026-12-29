@@ -2,8 +2,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCase, InMemoryCaseStore, type ShellAnalysis, snapshotCaseStore } from "@aidi/core";
-import { type PendingXonshRun, TaskSession, type XonshExecuteOptions, type XonshRunResult } from "@aidi/tool-adapters";
+import {
+	CaseHome,
+	type PendingXonshRun,
+	TaskSession,
+	type XonshExecuteOptions,
+	type XonshRunResult,
+} from "@aidi/tool-adapters";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { CaseFolders } from "../src/extensions/aidi/case-folders.ts";
 import permissionGate from "../src/extensions/aidi/permission-gate.ts";
 import { type XonshAdapterPort, XonshCalls, type xonshToolDefinition } from "../src/extensions/aidi/xonsh-tool.ts";
 import { fakeExtensionApi } from "./aidi-fake-extension-api.ts";
@@ -86,6 +93,7 @@ function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolea
 		prepareSandbox: (dir) => ({
 			caseDir: dir,
 			workDir: join(dir, "working"),
+			startDir: dir,
 			evidenceFiles: [],
 			skippedEvidence: [],
 		}),
@@ -95,7 +103,10 @@ function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolea
 		},
 	};
 	const fake = fakeExtensionApi();
-	permissionGate(fake.api, { xonsh: new XonshCalls(adapter, new TaskSession()) });
+	permissionGate(fake.api, {
+		xonsh: new XonshCalls(adapter, new TaskSession()),
+		cases: new CaseFolders({ home: new CaseHome(join(agentDir, "home")) }),
+	});
 	const handler = fake.handlers.get("tool_call") as Handler;
 	const tool = fake.tools.get("xonsh") as Tool;
 	return { handler, tool, caseDir, agentDir, started };
@@ -123,14 +134,15 @@ describe("xonsh through the permission gate", () => {
 		expect(tool.description).toContain("No network access");
 	});
 
-	test("refuses outside a case folder without starting a runner or prompting", async () => {
+	test("outside a case, asks about the folder and never starts a runner when the user declines", async () => {
 		const { handler, caseDir, started } = setup(fakeRun(literal(["ls"])).run, { inCase: false });
 		const prompt = ui();
 		const result = await handler(call("ls"), { ui: prompt, cwd: caseDir });
 		expect(result).toMatchObject({ block: true });
-		expect(result?.reason).toMatch(/case folder/);
+		expect(result?.reason).toMatch(/did not make this folder a case/);
 		expect(started.count).toBe(0);
-		expect(prompt.select).not.toHaveBeenCalled();
+		expect(prompt.select).toHaveBeenCalledTimes(1);
+		expect(prompt.select.mock.calls[0]?.[0]).toMatch(/^Use this folder as a case\?/);
 	});
 
 	test("an unparseable command is refused without a prompt and its runner is cancelled", async () => {
