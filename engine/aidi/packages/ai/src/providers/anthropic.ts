@@ -40,7 +40,8 @@ function anthropicApiKeyAuth(): ApiKeyAuth {
 				};
 			}
 
-			for (const envVar of [ANTHROPIC_OAUTH_TOKEN_ENV, ANTHROPIC_API_KEY_ENV]) {
+			// The API key comes first: Aïdi refuses the subscription tokens ANTHROPIC_OAUTH_TOKEN usually holds.
+			for (const envVar of [ANTHROPIC_API_KEY_ENV, ANTHROPIC_OAUTH_TOKEN_ENV]) {
 				const apiKey = await ctx.env(envVar);
 				signal.throwIfAborted();
 				if (apiKey) return { auth: { apiKey }, source: envVar };

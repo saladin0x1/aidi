@@ -77,8 +77,9 @@ function getApiKeyEnvVars(provider: string): readonly string[] | undefined {
 
 	// ANTHROPIC_AUTH_TOKEN participates in env discovery/status, but
 	// getEnvApiKey() skips it because requests must pass it as Authorization: Bearer.
+	// ANTHROPIC_OAUTH_TOKEN comes last because Aïdi refuses the subscription tokens it usually holds.
 	if (provider === "anthropic") {
-		return [ANTHROPIC_AUTH_TOKEN_ENV, ANTHROPIC_OAUTH_TOKEN_ENV, ANTHROPIC_API_KEY_ENV];
+		return [ANTHROPIC_AUTH_TOKEN_ENV, ANTHROPIC_API_KEY_ENV, ANTHROPIC_OAUTH_TOKEN_ENV];
 	}
 
 	// Qwen Token Plan: the per-plan variable first, then the region variable both plans used to share.

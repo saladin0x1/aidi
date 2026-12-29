@@ -111,15 +111,11 @@ describe("Anthropic auth token env", () => {
 		});
 	});
 
-	it("preserves ANTHROPIC_OAUTH_TOKEN as OAuth-shaped API auth", async () => {
+	it("falls back to ANTHROPIC_OAUTH_TOKEN without an API key", async () => {
 		const provider = anthropicProvider();
 		const auth = await provider.auth.apiKey?.resolve({
 			ctx: {
-				env: async (name) =>
-					({
-						ANTHROPIC_OAUTH_TOKEN: "oauth-token",
-						ANTHROPIC_API_KEY: "api-key",
-					})[name],
+				env: async (name) => (name === "ANTHROPIC_OAUTH_TOKEN" ? "oauth-token" : undefined),
 				fileExists: async () => false,
 			},
 			signal: neverAbortedSignal,
@@ -162,6 +158,22 @@ describe("Anthropic auth token env", () => {
 		expect(headers.Authorization).toBe("Bearer ctx-token");
 		expect(mockState.createParams?.betas ?? []).not.toContain("oauth-2025-04-20");
 		expect(mockState.createParams?.system).toEqual([expect.objectContaining({ text: "System prompt." })]);
+	});
+
+	it("sends the request with the API key when a subscription token is also set", async () => {
+		const models = createModels({
+			authContext: {
+				env: async (name) =>
+					({ ANTHROPIC_OAUTH_TOKEN: "sk-ant-oat-test", ANTHROPIC_API_KEY: "sk-ant-api-test" })[name],
+				fileExists: async () => false,
+			},
+		});
+		models.setProvider(anthropicProvider());
+
+		const message = await models.streamSimple(anthropicModel, context).result();
+
+		expect(message.errorMessage).toBeUndefined();
+		expect(mockState.constructorOpts?.apiKey).toBe("sk-ant-api-test");
 	});
 
 	it("refuses Claude subscription tokens instead of presenting as Claude Code", async () => {
