@@ -33,6 +33,10 @@ from it.
 - [`background-tasks.md`](./background-tasks.md) — how Mistral Vibe and Claude
   Code run long commands and tell the agent when they end, what users report
   going wrong, and Aïdi's answers. Feeds ADR 0012.
+- [`xonsh-sandbox-testing.md`](./xonsh-sandbox-testing.md) — what keeps a
+  shell command off the network and inside its case, why each sandbox rule is
+  there, how it is tested, and the runs in which a model tried to get out
+  ([`xonsh-escape-runs/`](./xonsh-escape-runs/)). Belongs to ADR 0004.
 - [`windbg-native-tool.md`](./windbg-native-tool.md) — WinDbg as an Aïdi
   tool: Microsoft's MCP server and its tools, Secure Mode and XPIA, which
   debugger transports a Mac can reach, offline symbols, unattended install,
