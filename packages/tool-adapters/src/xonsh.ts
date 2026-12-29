@@ -230,21 +230,36 @@ export function prepareSandbox(caseDir: string, evidencePaths: readonly string[]
  * evidence files. Paths are never interpolated: they are passed as `-D`
  * parameters and referenced with `(param ...)`. Structure adapted from OpenAI
  * Codex's Seatbelt base policy (Apache-2.0), which follows Chromium's.
+ *
+ * The markers S1 to S15 say why each rule is there. The table in
+ * `docs/research/xonsh-sandbox-testing.md` adds how each one was tested. When
+ * two rules match, the later one wins, so the order matters.
  */
 export function seatbeltProfile(toolRootCount: number, evidenceCount: number): string {
 	const toolRoots = Array.from({ length: toolRootCount }, (_, i) => `  (subpath (param "TOOL_ROOT_${i}"))`);
 	const evidence = Array.from({ length: evidenceCount }, (_, i) => `  (literal (param "EVIDENCE_${i}"))`);
 	return [
 		"(version 1)",
+		// S1: what is not listed is refused. The network is left out on purpose:
+		// there is no rule for it and no option that adds one.
 		"(deny default)",
+		// S2: a shell must start programs. Every child inherits this sandbox.
 		"(allow process-exec)",
 		"(allow process-fork)",
+		// S3: a command may stop what it started, but no other program.
 		"(allow signal (target same-sandbox))",
 		"(allow process-info* (target same-sandbox))",
 		"(allow sysctl-read)",
+		// S8: turns user and group numbers into names, as `ls -l` does. It is the only
+		// system service listed, so the clipboard and the keychain stay out of reach.
 		'(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))',
+		// S9: Python's multiprocessing locks are POSIX semaphores.
 		"(allow ipc-posix-sem)",
+		// S10: opening a path needs the metadata of the folders above it. The price is
+		// that the size, mode, and dates of any known path are visible, not its content.
 		"(allow file-read-metadata)",
+		// S11: system folders, installed tools, the case, and single evidence files.
+		// Not the home folder, where keys and other projects are.
 		"(allow file-read*",
 		'  (literal "/")',
 		'  (subpath "/System")',
@@ -261,9 +276,12 @@ export function seatbeltProfile(toolRootCount: number, evidenceCount: number): s
 		'  (subpath (param "CASE_DIR"))',
 		...evidence,
 		")",
+		// S13: the only place to write. Evidence and case records are outside it.
 		'(allow file-write* (subpath (param "WORK_DIR")))',
+		// S14: only the real device, so not a file that was put in its place.
 		'(allow file-write-data (require-all (path "/dev/null") (vnode-type CHARACTER-DEVICE)))',
-		"; Never execute anything inside the case or any evidence file.",
+		// S15: never start a file of the case or any evidence file. It comes after S2, so
+		// it wins. An interpreter can still read such a file as a script (ADR 0004).
 		"(deny process-exec",
 		'  (subpath (param "CASE_DIR"))',
 		...evidence,

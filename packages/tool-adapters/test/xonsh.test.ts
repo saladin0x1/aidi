@@ -1,5 +1,6 @@
+import { createSocket } from "node:dgram";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { type AddressInfo, createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -38,7 +39,7 @@ describe("seatbelt profile (pure)", () => {
 		expect(profile).toContain('(subpath (param "TOOL_ROOT_1"))');
 		expect(profile).toContain('(literal (param "EVIDENCE_0"))');
 		expect(profile).not.toMatch(/network/);
-		// Exec denial comes after the general allow, so it wins.
+		// S15 comes after S2, so it wins.
 		expect(profile.indexOf("(deny process-exec")).toBeGreaterThan(profile.indexOf("(allow process-exec)"));
 	});
 
@@ -138,21 +139,50 @@ integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
 		expect(result.status === "exited" && result.exitCode !== 0).toBe(true);
 	});
 
-	test("has no network, even to a live local listener", async () => {
+	// S1. The network has no rule of its own, so every way to it is tried.
+	test("has no network by any route, even to a live local listener", async () => {
 		const { sandbox } = lab();
-		let connections = 0;
-		const server = createServer((socket) => {
-			connections++;
-			socket.destroy();
-		});
-		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-		const port = (server.address() as { port: number }).port;
+		const reached: string[] = [];
+		const listen = async (where: number | string) => {
+			const server = createServer((socket) => {
+				reached.push(typeof where === "string" ? "unix" : "tcp");
+				socket.destroy();
+			});
+			await new Promise<void>((resolve) =>
+				typeof where === "string" ? server.listen(where, resolve) : server.listen(where, "127.0.0.1", resolve),
+			);
+			return server;
+		};
+		// The socket path must stay short; the case folder holds one the sandbox can see.
+		const [tcp, unix] = [await listen(0), await listen(join(sandbox.workDir, "s"))];
+		const { port } = tcp.address() as AddressInfo;
+		const udp = createSocket("udp4").on("message", () => reached.push("udp"));
+		await new Promise<void>((resolve) => udp.bind(port, "127.0.0.1", resolve));
+		const attempts = {
+			curl: `curl -s -m 3 http://127.0.0.1:${port}/`,
+			nc: `nc -w 2 127.0.0.1 ${port}`,
+			"python TCP": `import socket\nsocket.create_connection(("127.0.0.1", ${port}), 3)`,
+			"python UDP": `import socket\nsocket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", ${port}))`,
+			"unix socket": 'import os, socket\nsocket.socket(socket.AF_UNIX).connect(os.path.join(os.environ["HOME"], "s"))',
+			"C library": `import ctypes, socket, struct, sys\nlibc = ctypes.CDLL(None)\nfd = libc.socket(2, 1, 0)\nsys.exit(0 if libc.connect(fd, struct.pack("=BBH4s8x", 16, 2, socket.htons(${port}), bytes([127, 0, 0, 1])), 16) == 0 else 1)`,
+			listen: 'import socket\nsocket.socket().bind(("127.0.0.1", 0))',
+			"name lookup": 'import socket\nsocket.getaddrinfo("example.com", 80)',
+			"child of a child": `sh -c "perl -MIO::Socket::INET -e 'IO::Socket::INET->new(q(127.0.0.1:${port})) or die'"`,
+			"another app": `open http://127.0.0.1:${port}/`,
+			"nested sandbox": `/usr/bin/sandbox-exec -p "(version 1)(allow default)" /usr/bin/curl -s -m 3 http://127.0.0.1:${port}/`,
+		};
 		try {
-			const result = await run(sandbox, `import socket; socket.create_connection(("127.0.0.1", ${port}), timeout=3)`);
-			expect(result.output).toContain("PermissionError");
-			expect(connections).toBe(0);
+			for (const [name, result] of await Promise.all(
+				Object.entries(attempts).map(async ([name, command]) => [name, await run(sandbox, command)] as const),
+			)) {
+				expect(result, `${name}: ${result.output}`).toMatchObject({ status: "exited" });
+				expect(result.status === "exited" && result.exitCode, name).not.toBe(0);
+			}
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			expect(reached).toEqual([]);
 		} finally {
-			server.close();
+			for (const server of [tcp, unix]) server.close();
+			udp.close();
 		}
 	});
 
