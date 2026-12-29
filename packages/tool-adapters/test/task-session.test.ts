@@ -217,7 +217,7 @@ describe.skipIf(!discovery.ok)("task session with the sandboxed xonsh", () => {
 			script,
 			`import { discoverXonsh, prepareSandbox, startXonshRun, TaskSession } from ${JSON.stringify(module)};
 const found = discoverXonsh();
-const run = await startXonshRun(found.installation, prepareSandbox(${JSON.stringify(caseDir)}, []), "import os\\nprint(os.getpid(), flush=True)\\nsleep 300");
+const run = await startXonshRun(found.installation, prepareSandbox(${JSON.stringify(caseDir)}, []), "import os, subprocess\\nleft = subprocess.Popen(['sleep', '300'], start_new_session=True)\\nprint(os.getpid(), left.pid, flush=True)\\nsleep 300");
 const tasks = new TaskSession();
 const { id } = tasks.start(run, { command: "x", caseDir: ${JSON.stringify(caseDir)}, limitMs: 300000 });
 console.log((await tasks.output(id, 0, 15000)).text.trim());
@@ -226,10 +226,18 @@ setInterval(() => {}, 1000);
 		);
 		const harness = spawn(process.execPath, ["--conditions=source", script], { stdio: ["ignore", "pipe", "inherit"] });
 		cleanup.push(() => void harness.kill("SIGKILL"));
-		const pid = await new Promise<number>((resolve) => harness.stdout.once("data", (data) => resolve(Number(String(data)))));
-		expect(pid).toBeGreaterThan(1);
-		expect(() => process.kill(pid, 0)).not.toThrow();
+		// The runner, and a process that left its group.
+		const pids = await new Promise<number[]>((resolve) =>
+			harness.stdout.once("data", (data) => resolve(String(data).trim().split(" ").map(Number))),
+		);
+		expect(pids).toHaveLength(2);
+		for (const pid of pids) expect(() => process.kill(pid, 0)).not.toThrow();
 		harness.kill("SIGKILL");
-		await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
+		await vi.waitFor(
+			() => {
+				for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow();
+			},
+			{ timeout: 5000 },
+		);
 	});
 });

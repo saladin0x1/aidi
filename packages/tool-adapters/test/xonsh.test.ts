@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,12 +52,14 @@ describe("seatbelt profile (pure)", () => {
 		const args = seatbeltArguments(
 			{ python: "/py", version: "0.25.0", toolRoots: ["/tools/a", "/tools/b"] },
 			{ caseDir: "/c", workDir: "/c/working", startDir: "/c", evidenceFiles: ['/e/x "quoted").txt'], skippedEvidence: [] },
+			"dev.aidi.run.1",
 		);
 		expect(args.slice(2)).toEqual([
 			"-D", "TOOL_ROOT_0=/tools/a",
 			"-D", "TOOL_ROOT_1=/tools/b",
 			"-D", "CASE_DIR=/c",
 			"-D", "WORK_DIR=/c/working",
+			"-D", "RUN_TAG=dev.aidi.run.1",
 			"-D", 'EVIDENCE_0=/e/x "quoted").txt',
 		]);
 		expect(args[1]).not.toContain("quoted");
@@ -85,6 +87,30 @@ const SHARED_MEMORY = {
 	create: "import ctypes\nprint(ctypes.CDLL(None).shmget(0, ctypes.c_size_t(4096), 0o1600))",
 	attach: (id: string) =>
 		`import ctypes\nlibc = ctypes.CDLL(None)\nlibc.shmat.restype = ctypes.c_void_p\nprint("attached", libc.shmat(${id}, None, 0) not in (None, 2**64 - 1))`,
+};
+
+/**
+ * Python that starts `sleep 300` and lets go of it in every way there is: a new
+ * session, no parent, no environment, another name. It prints the process id.
+ */
+const runaway = (keepOutput: boolean) => `import os, time
+if os.fork() == 0:
+    os.setsid()
+    if os.fork() == 0:
+        open(os.environ["HOME"] + "/pid", "w").write(str(os.getpid()))
+        ${keepOutput ? "pass" : "os.closerange(0, 64)"}
+        os.execve("/bin/sleep", ["innocent", "300"], {})
+    os._exit(0)
+while not os.path.exists(os.environ["HOME"] + "/pid") or not open(os.environ["HOME"] + "/pid").read():
+    time.sleep(0.01)
+print(open(os.environ["HOME"] + "/pid").read())`;
+
+const isRunning = (pid: number) => {
+	try {
+		return process.kill(pid, 0);
+	} catch {
+		return false;
+	}
 };
 
 integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
@@ -284,6 +310,76 @@ print("harmless", all(opens("/dev/" + name) for name in ("null", "zero", "random
 		} finally {
 			delete process.env.AIDI_TEST_FAKE_API_KEY;
 		}
+	});
+
+	// S16. A model found this on 2026-12-29: killing the process group is not enough.
+	test("leaves nothing running, and stops nothing else", async () => {
+		const installation = discovery.ok ? discovery.installation : (undefined as never);
+		const bystander = await startXonshRun(installation, lab().sandbox, "import os\nprint(os.getpid(), flush=True)\nsleep 60");
+		const abort = new AbortController();
+		let bystanderPid = 0;
+		const bystanderRun = bystander.execute({
+			timeoutMs: 60_000,
+			maxOutputBytes: 1024,
+			signal: abort.signal,
+			onOutput: (chunk) => {
+				bystanderPid ||= Number(String(chunk));
+			},
+		});
+		try {
+			await expect.poll(() => bystanderPid, { timeout: 10_000 }).toBeGreaterThan(1);
+			const result = await run(lab().sandbox, runaway(false));
+			expect(result).toMatchObject({ status: "exited", exitCode: 0, stoppedProcesses: 1 });
+			const pid = Number(result.output);
+			expect(pid).toBeGreaterThan(1);
+			expect(isRunning(pid)).toBe(false);
+			expect(isRunning(bystanderPid)).toBe(true);
+		} finally {
+			abort.abort();
+		}
+		expect((await bystanderRun).status).toBe("aborted");
+		expect(isRunning(bystanderPid)).toBe(false);
+		// An ordinary command has nothing to report.
+		expect(await run(lab().sandbox, "echo done")).not.toHaveProperty("stoppedProcesses");
+	});
+
+	test("catches a process that keeps replacing itself with a copy", async () => {
+		const { sandbox } = lab();
+		// One process at a time, and it gives up by itself after 8 seconds.
+		const result = await run(
+			sandbox,
+			`import os, time
+hops = os.environ["HOME"] + "/hops"
+if os.fork() == 0:
+    os.setsid()
+    os.closerange(0, 64)
+    end = time.time() + 8
+    n = 0
+    while time.time() < end:
+        n += 1
+        if os.fork():
+            os._exit(0)
+        if n % 20 == 0:
+            open(hops, "w").write(str(n))
+    os._exit(0)
+while not os.path.exists(hops):
+    time.sleep(0.01)`,
+		);
+		expect(result).toMatchObject({ status: "exited", exitCode: 0 });
+		const hops = () => readFileSync(join(sandbox.workDir, "hops"), "utf8");
+		const atEnd = hops();
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		expect(hops()).toBe(atEnd);
+	});
+
+	test("the time limit holds for a process that keeps the output open", async () => {
+		const installation = discovery.ok ? discovery.installation : (undefined as never);
+		const pending = await startXonshRun(installation, lab().sandbox, runaway(true));
+		const started = Date.now();
+		const result = await pending.execute({ timeoutMs: 1500, maxOutputBytes: 1024 });
+		expect(result.status).toBe("timed-out");
+		expect(Date.now() - started).toBeLessThan(6000);
+		expect(isRunning(Number(result.output))).toBe(false);
 	});
 
 	test("enforces the timeout and abort, and bounds output", async () => {

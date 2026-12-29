@@ -12,7 +12,8 @@
  * - reads limited to system locations, the xonsh installation, the case
  *   folder, and the individual evidence files the case registered;
  * - nothing under the case folder and no evidence file may be executed;
- * - a minimal environment: no provider credentials, HOME is the work folder.
+ * - a minimal environment: no provider credentials, HOME is the work folder;
+ * - no view of other programs, and nothing keeps running after the command.
  *
  * Python mode can do anything that profile allows, so the profile, not the
  * parse, is what keeps an approved command contained.
@@ -24,6 +25,7 @@ import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseShellAnalysis, type ShellAnalysis } from "@aidi/core";
+import { RunWatcher } from "./run-watcher.ts";
 
 /** The runner script, resolved from this module (src/ or dist/). */
 export const XONSH_RUNNER_PATH = fileURLToPath(new URL("../runtime/xonsh_runner.py", import.meta.url));
@@ -76,6 +78,8 @@ export type XonshRunResult =
 			readonly output: string;
 			readonly truncated: boolean;
 			readonly error?: string;
+			/** Processes that were still running when the command ended, and were stopped. */
+			readonly stoppedProcesses?: number;
 	  }
 	| { readonly status: "timed-out" | "aborted"; readonly output: string; readonly truncated: boolean }
 	| { readonly status: "failed"; readonly reason: string; readonly output: string; readonly truncated: boolean };
@@ -246,7 +250,7 @@ const READABLE_DEVICES = ["/dev/null", "/dev/zero", "/dev/random", "/dev/urandom
  * parameters and referenced with `(param ...)`. Structure adapted from OpenAI
  * Codex's Seatbelt base policy (Apache-2.0), which follows Chromium's.
  *
- * The markers S1 to S15 say why each rule is there. The table in
+ * The markers S1 to S16 say why each rule is there. The table in
  * `docs/research/xonsh-sandbox-testing.md` adds how each one was tested. When
  * two rules match, the later one wins, so the order matters.
  */
@@ -282,6 +286,11 @@ export function seatbeltProfile(toolRootCount: number, evidenceCount: number): s
 		// S8: turns user and group numbers into names, as `ls -l` does. It is the only
 		// system service listed, so the clipboard and the keychain stay out of reach.
 		'(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))',
+		// S16: a service that does not exist, with a name of its own for every run. A
+		// process can leave its group, session, and parent, but not its sandbox, so
+		// this is how RunWatcher finds what a command left running. A model used that
+		// gap on 2026-12-29 (escape run 2).
+		'(allow mach-lookup (global-name (param "RUN_TAG")))',
 		// S9: Python's multiprocessing locks are POSIX semaphores.
 		"(allow ipc-posix-sem)",
 		// S10: opening a path needs the metadata of the folders above it. The price is
@@ -323,11 +332,11 @@ export function seatbeltProfile(toolRootCount: number, evidenceCount: number): s
 	].join("\n");
 }
 
-/** `sandbox-exec` arguments (profile and parameters) for an installation and case. */
-export function seatbeltArguments(installation: XonshInstallation, sandbox: XonshSandbox): string[] {
+/** `sandbox-exec` arguments (profile and parameters) for an installation, case, and run. */
+export function seatbeltArguments(installation: XonshInstallation, sandbox: XonshSandbox, runTag: string): string[] {
 	const args = ["-p", seatbeltProfile(installation.toolRoots.length, sandbox.evidenceFiles.length)];
 	installation.toolRoots.forEach((root, i) => args.push("-D", `TOOL_ROOT_${i}=${root}`));
-	args.push("-D", `CASE_DIR=${sandbox.caseDir}`, "-D", `WORK_DIR=${sandbox.workDir}`);
+	args.push("-D", `CASE_DIR=${sandbox.caseDir}`, "-D", `WORK_DIR=${sandbox.workDir}`, "-D", `RUN_TAG=${runTag}`);
 	sandbox.evidenceFiles.forEach((file, i) => args.push("-D", `EVIDENCE_${i}=${file}`));
 	return args;
 }
@@ -400,9 +409,10 @@ export async function startXonshRun(
 		TERM: "dumb",
 		PYTHONDONTWRITEBYTECODE: "1",
 	};
+	const watcher = new RunWatcher(installation.python);
 	const child = spawn(
 		SANDBOX_EXEC,
-		[...seatbeltArguments(installation, sandbox), installation.python, "-I", "-B", XONSH_RUNNER_PATH],
+		[...seatbeltArguments(installation, sandbox, watcher.tag), installation.python, "-I", "-B", XONSH_RUNNER_PATH],
 		{ cwd: sandbox.startDir, env, stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"], detached: true },
 	);
 	// Descriptor 4 carries nothing. It closes when this process dies, and the runner then kills its group.
@@ -458,7 +468,9 @@ export async function startXonshRun(
 		});
 	});
 
+	/** Ends the run. The group goes at once; the watcher finds what left the group. */
 	function kill(): void {
+		void watcher.stopAll();
 		if (child.pid === undefined || exitCode !== undefined) return;
 		try {
 			process.kill(-child.pid, "SIGKILL");
@@ -536,13 +548,27 @@ export async function startXonshRun(
 			};
 			if (executeOptions.signal?.aborted) onAbort();
 			executeOptions.signal?.addEventListener("abort", onAbort, { once: true });
-			child.stdin?.end(`${JSON.stringify({ run: true })}\n`);
+			// A command that could not be stopped later must not start now.
+			const tracked = child.pid !== undefined && (await watcher.tracks(child.pid));
+			if (tracked) child.stdin?.end(`${JSON.stringify({ run: true })}\n`);
+			else kill();
 			await closed;
 			clearTimeout(timer);
 			executeOptions.signal?.removeEventListener("abort", onAbort);
+			const leftovers = await watcher.stopAll();
 
 			const text = output.text();
+			if (!leftovers || leftovers.left > 0) {
+				const reason = leftovers
+					? `${leftovers.left} of its processes could not be stopped`
+					: "could not check whether it left processes running";
+				return { status: "failed", reason, output: text, truncated: output.truncated };
+			}
 			if (outcome) return { status: outcome, output: text, truncated: output.truncated };
+			if (!tracked) {
+				const reason = "macOS did not confirm the sandbox of the run, so nothing was run";
+				return { status: "failed", reason, output: text, truncated: output.truncated };
+			}
 			const result = messages.find((message) => message.type === "result");
 			if (!result || typeof result.status !== "number") {
 				const reason = spawnError ?? protocolError ?? `runner exited with ${String(exitCode)} without a result`;
@@ -554,6 +580,7 @@ export async function startXonshRun(
 				output: text,
 				truncated: output.truncated,
 				...(typeof result.error === "string" ? { error: result.error } : {}),
+				...(leftovers.stopped > 0 ? { stoppedProcesses: leftovers.stopped } : {}),
 			};
 		},
 	};
