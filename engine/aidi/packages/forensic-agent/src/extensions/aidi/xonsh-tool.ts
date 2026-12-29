@@ -115,6 +115,11 @@ function formatResult(result: XonshRunResult, timeoutSeconds: number): XonshTool
 	switch (result.status) {
 		case "exited":
 			if (result.output.length === 0) lines.push("(no output)");
+			if (result.stoppedProcesses) {
+				lines.push(
+					`[stopped ${result.stoppedProcesses} process(es) still running when the command ended; use background: true for long work]`,
+				);
+			}
 			lines.push(`[exit status ${result.exitCode}]`);
 			return {
 				content: [{ type: "text", text: lines.join("\n") }],
