@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
@@ -39,8 +40,11 @@ describe("seatbelt profile (pure)", () => {
 		expect(profile).toContain('(subpath (param "TOOL_ROOT_1"))');
 		expect(profile).toContain('(literal (param "EVIDENCE_0"))');
 		expect(profile).not.toMatch(/network/);
-		// S15 comes after S2, so it wins.
+		// S15 comes after S2, so it wins. S4 comes before its exception.
 		expect(profile.indexOf("(deny process-exec")).toBeGreaterThan(profile.indexOf("(allow process-exec)"));
+		expect(profile.indexOf("(allow process-info*")).toBeGreaterThan(profile.indexOf("(deny process-info*)"));
+		// S7 is a list, never everything.
+		expect(profile).not.toContain("(allow sysctl-read)");
 	});
 
 	test("arguments pass every path as a -D parameter", () => {
@@ -183,6 +187,45 @@ integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
 		} finally {
 			for (const server of [tcp, unix]) server.close();
 			udp.close();
+		}
+	});
+
+	// S4 and S7. A model found this on 2026-12-29: (deny default) alone leaves it open.
+	test("cannot read the arguments or environment of another program", async () => {
+		const { sandbox } = lab();
+		const other = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "ARGUMENT-CANARY"], {
+			env: { MADE_UP_KEY: "ENVIRONMENT-CANARY" },
+			stdio: "ignore",
+		});
+		try {
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			const result = await run(
+				sandbox,
+				`import ctypes, os
+libc = ctypes.CDLL(None)
+def ask(*name):
+    size = ctypes.c_size_t(1 << 20)
+    data = ctypes.create_string_buffer(size.value)
+    failed = libc.sysctl((ctypes.c_int * len(name))(*name), len(name), data, ctypes.byref(size), None, 0)
+    return b"" if failed else data.raw[:size.value]
+print("own arguments", b"xonsh_runner" in ask(1, 49, os.getpid()))
+print("procargs2", ask(1, 49, ${other.pid}))
+print("procargs", ask(1, 38, ${other.pid}))
+print("one process", ask(1, 14, 1, ${other.pid}))
+print("process list", ask(1, 14, 0))
+print("path", libc.proc_pidpath(${other.pid}, ctypes.create_string_buffer(4096), 4096))`,
+			);
+			// The first line shows that the method itself works.
+			expect(result.output.trim().split("\n")).toEqual([
+				"own arguments True",
+				"procargs2 b''",
+				"procargs b''",
+				"one process b''",
+				"process list b''",
+				"path 0",
+			]);
+		} finally {
+			other.kill();
 		}
 	});
 

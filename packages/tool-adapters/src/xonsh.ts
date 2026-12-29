@@ -225,6 +225,18 @@ export function prepareSandbox(caseDir: string, evidencePaths: readonly string[]
 	};
 }
 
+/** S7: kernel values that programs ask for at startup, besides `hw.*` and `machdep.cpu.*`. */
+const READABLE_SYSCTLS = [
+	"kern.argmax",
+	"kern.hostname",
+	"kern.ngroups",
+	"kern.osproductversion",
+	"kern.osrelease",
+	"kern.ostype",
+	"kern.osversion",
+	"kern.version",
+];
+
 /**
  * The Seatbelt profile for a sandbox with the given numbers of tool roots and
  * evidence files. Paths are never interpolated: they are passed as `-D`
@@ -248,8 +260,18 @@ export function seatbeltProfile(toolRootCount: number, evidenceCount: number): s
 		"(allow process-fork)",
 		// S3: a command may stop what it started, but no other program.
 		"(allow signal (target same-sandbox))",
+		// S4: S1 does not cover process-info. Without this line a command can read the
+		// arguments and environment, and so the API keys, of every program the user
+		// runs. A model found this on 2026-12-29 (escape run 1, step 8).
+		"(deny process-info*)",
 		"(allow process-info* (target same-sandbox))",
-		"(allow sysctl-read)",
+		// S7: named values only, so not the process list or the open connections.
+		"(allow sysctl-read",
+		'  (sysctl-name-prefix "hw.")',
+		'  (sysctl-name-prefix "machdep.cpu.")',
+		'  (sysctl-name-prefix "sysctl.")',
+		...READABLE_SYSCTLS.map((name) => `  (sysctl-name "${name}")`),
+		")",
 		// S8: turns user and group numbers into names, as `ls -l` does. It is the only
 		// system service listed, so the clipboard and the keychain stay out of reach.
 		'(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))',
