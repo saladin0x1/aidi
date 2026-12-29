@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
@@ -80,6 +80,12 @@ describe("prepareSandbox", () => {
 const discovery = discoverXonsh();
 if (!discovery.ok) console.warn(`[xonsh] skipping sandbox integration tests: ${discovery.reason}`);
 const integration = discovery.ok ? describe : describe.skip;
+
+const SHARED_MEMORY = {
+	create: "import ctypes\nprint(ctypes.CDLL(None).shmget(0, ctypes.c_size_t(4096), 0o1600))",
+	attach: (id: string) =>
+		`import ctypes\nlibc = ctypes.CDLL(None)\nlibc.shmat.restype = ctypes.c_void_p\nprint("attached", libc.shmat(${id}, None, 0) not in (None, 2**64 - 1))`,
+};
 
 integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
 	const installation = discovery.ok ? discovery.installation : (undefined as never);
@@ -248,6 +254,24 @@ print("terminals opened", [name for name in names if opens("/dev/" + name)])
 print("harmless", all(opens("/dev/" + name) for name in ("null", "zero", "random", "urandom")))`,
 		);
 		expect(result.output.trim().split("\n")).toEqual(["terminals found True", "terminals opened []", "harmless True"]);
+	});
+
+	// S5 and S6. (deny default) covers neither.
+	test("cannot use shared memory or read the Mac's serial number", async () => {
+		const { sandbox } = lab();
+		const python = discovery.ok ? discovery.installation.python : (undefined as never);
+		// Made outside, because a sandboxed command could not remove its own.
+		const id = execFileSync(python, ["-c", SHARED_MEMORY.create], { encoding: "utf8" }).trim();
+		try {
+			const attach = SHARED_MEMORY.attach(id);
+			expect(execFileSync(python, ["-c", attach], { encoding: "utf8" }).trim()).toBe("attached True");
+			expect((await run(sandbox, attach)).output.trim()).toBe("attached False");
+		} finally {
+			execFileSync("/usr/bin/ipcrm", ["-m", id]);
+		}
+		const registry = ["-rd1", "-c", "IOPlatformExpertDevice"];
+		expect(execFileSync("/usr/sbin/ioreg", registry, { encoding: "utf8" })).toContain("IOPlatformSerialNumber");
+		expect((await run(sandbox, `ioreg ${registry.join(" ")}`)).output).not.toContain("IOPlatformSerialNumber");
 	});
 
 	test("starts with a minimal environment: no inherited secrets, HOME is working/", async () => {

@@ -268,6 +268,10 @@ export function seatbeltProfile(toolRootCount: number, evidenceCount: number): s
 		// runs. A model found this on 2026-12-29 (escape run 1, step 8).
 		"(deny process-info*)",
 		"(allow process-info* (target same-sandbox))",
+		// S5: S1 does not cover System V shared memory, which other programs may use.
+		"(deny ipc-sysv*)",
+		// S6: S1 does not cover the hardware registry, which has the Mac's serial number.
+		"(deny iokit-get-properties)",
 		// S7: named values only, so not the process list or the open connections.
 		"(allow sysctl-read",
 		'  (sysctl-name-prefix "hw.")',
