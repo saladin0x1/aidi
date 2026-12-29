@@ -4,7 +4,7 @@ The macOS host is the controller: it runs the agent, the case store, and the log
 
 ## Parts
 
-- **`aidi`** is the launcher. `aidi case …` manages case folders, `aidi vm …` manages virtual machines and images, and anything else starts the engine.
+- **`aidi`** is the launcher. `aidi case …` shows and scripts [cases](cases.md), `aidi vm …` manages virtual machines and images, and anything else starts the engine.
 - **The engine** (this package) runs the agent loop, providers, sessions, and terminal interface. It is the Pi-derived part.
 - **`aidi-vmd`** is a separate Swift program, and the only part that runs virtual machines. See [Virtual machines](virtual-machines.md).
 - **`@aidi/core`** and **`@aidi/tool-adapters`** hold case records, policy, and tool wrappers. They do not depend on the engine.

@@ -16,7 +16,7 @@ Aïdi's user files are in `~/.aidi/agent/`. Change the location with `--agent-di
 | `sessions/` | [Saved conversations](sessions.md) |
 | `themes/` | Your own themes |
 
-Golden images and VM run folders are beside it, in `~/.aidi/images/` and `~/.aidi/runs/`.
+Cases, golden images, and VM run folders are beside it, in `~/.aidi/cases/`, `~/.aidi/images/`, and `~/.aidi/runs/`.
 
 ## Project directory
 

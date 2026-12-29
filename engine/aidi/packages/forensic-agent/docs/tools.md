@@ -4,8 +4,8 @@
 
 | Tool | Does | Default decision |
 |---|---|---|
-| `read`, `grep`, `find`, `ls` | Read files on the host | allow |
-| `xonsh` | Runs a [sandboxed shell command](xonsh.md) in a case folder | from the parsed command |
+| `read`, `grep`, `find`, `ls` | Read files on the host; `read` and `grep` get [frozen copies](cases.md#evidence) of case files | allow |
+| `xonsh` | Runs a [sandboxed shell command](xonsh.md) on the [case](cases.md) | from the parsed command |
 | `task_list` | Lists this conversation's [background tasks](background-tasks.md) | allow |
 | `task_output` | Reads a task's output | allow |
 | `task_stop` | Stops a task | allow |

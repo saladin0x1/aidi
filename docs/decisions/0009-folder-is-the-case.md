@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-12
+- Amended: 2026-12-29 (decisions 1, 3, 5, and 7, from building it: where the
+  question is asked, the frozen tree, and what the shell can read)
 
 ## Context
 
@@ -27,7 +29,8 @@ The user chose the three options below on 2026-12-12.
 1. **The folder is the case.** Running `aidi` in a folder works on that
    folder as one case, the way sessions already belong to folders.
    `aidi case init`, `ingest`, and `report` remain for scripting; nothing
-   requires them.
+   requires them. `init` creates the same case as the question in decision 3,
+   which is how a session without a terminal user gets one.
 2. **Case records live outside the folder.** Each case has its own directory
    under Aïdi's home, `~/.aidi/cases/<folder-name>-<id>/`, holding
    `case.json`, `folder.json`, and the workspace directories. `<id>` is
@@ -41,7 +44,10 @@ The user chose the three options below on 2026-12-12.
    becomes a case; Aïdi reads files here and never writes to them; its
    records go to the case directory shown; files the agent reads may be sent
    to the configured model provider, named. Accepting creates the case.
-   Declining starts a session without tools that read file contents. Aïdi
+   Declining starts a session in which no tool reads this folder's files. The
+   engine asks, not the launcher, because only the engine knows the provider,
+   and because `/resume` can move a session to another folder. Without a user
+   to ask (`--print`, `--mode json`) the answer is no. Aïdi
    refuses to make a case of the home folder, `/`, `/Users`, system
    folders, or any folder inside `~/.aidi`, and suggests a subfolder.
 4. **Register on first use.** Listing names and sizes registers nothing.
@@ -61,12 +67,19 @@ The user chose the three options below on 2026-12-12.
    limit; above it, the case keeps a reference and re-hashes the original
    before every use, failing closed on a mismatch. Analysis always reads the
    frozen copy, never the original. The clone's own timestamps and inode are
-   new; the record keeps the original's.
+   new; the record keeps the original's. The case also holds `files/`, a tree
+   of the registered files under their original names, made of hard links to
+   the frozen copies. Tools that read contents work on this tree, so their
+   output shows the names the analyst knows. A file that changed since it was
+   registered is registered again as new evidence, and the earlier copy stays.
 6. **Existing case folders keep working.** A folder that holds `case.json`
    from the earlier layout is opened as before.
 7. **The xonsh shell follows.** Its only writable location becomes the
-   case's `working/` directory under `~/.aidi/cases/`; the case folder stays
-   readable and never writable.
+   case's `working/` directory under `~/.aidi/cases/`. It starts in `files/`
+   and cannot read the original folder: which files a command will read cannot
+   be known before it runs, so the whole folder is registered before the first
+   command, after a question when it is large. A file kept by reference is
+   readable only by a command that names it.
 
 ## Consequences
 

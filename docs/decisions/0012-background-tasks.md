@@ -81,7 +81,7 @@ the model's own as a user message, and pressing Esc clears its message queue.
 - The conversation continues while long work runs.
 - A wake costs a model request that the user did not ask for at that moment.
   The brakes bound this but do not remove it.
-- `<case>/tasks/` is new. ADR 0009 must move it with the rest of the case.
+- `<case>/tasks/` is new. It lives with the rest of the case (ADR 0009).
 - Subagents can later report back the same way.
 - A process that leaves the runner's process group can outlive a stop. Aïdi
   then reports the task as still stopping instead of claiming it is gone.

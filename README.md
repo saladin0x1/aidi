@@ -43,7 +43,7 @@ Aïdi is being built to support:
 
 ## Current status
 
-- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a prototype permission gate built into the engine (ADR 0010), a hardened launcher with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it. `/vms` opens a live panel of images and VMs, and the agent can show it when asked. Long commands can run as background tasks: the conversation goes on, and the agent is told when they end (ADR 0012).
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, folders as cases, whose files are hashed and frozen before the agent reads them (ADR 0009), a case CLI (`aidi case` status, findings, report), a prototype permission gate built into the engine (ADR 0010), a hardened launcher with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it. `/vms` opens a live panel of images and VMs, and the agent can show it when asked. Long commands can run as background tasks: the conversation goes on, and the agent is told when they end (ADR 0012).
 - **Not yet implemented:** anything inside a running guest (commands, sample delivery, file collection, the guest agent), Windows guests, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Getting started
@@ -66,12 +66,10 @@ Then:
 aidi vm capabilities                      # what this Mac and the helper can do
 aidi vm image bake ubuntu-24.04 --from <path>   # golden image from a local copy (images/README.md)
 aidi vm boot-check ubuntu-24.04           # boot a guest, see its login prompt, destroy it
-mkdir lab && cd lab
-aidi case init --name "first case"        # make a folder a case workspace
-aidi case ingest <file>                   # hash, then register a file as evidence
-aidi case status
 aidi auth login <provider>                # store a model provider credential for Aïdi only
-aidi                                      # start an agent session in this case
+cd <folder with what you want to examine>
+aidi                                      # asks once whether the folder is a case, then starts
+aidi case status                          # what was registered as evidence so far
 ```
 
 Aïdi keeps its own agent and session directories and never reads an existing Pi

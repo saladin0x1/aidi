@@ -37,7 +37,7 @@ Retained packages:
 - `packages/schema` — schema validation.
 - `packages/telemetry` — local typed event contracts only.
 
-Aïdi's own features live in `packages/forensic-agent/src/extensions/aidi/`: the permission gate, the xonsh, task, and VM tools, the notes about finished work, and the `/vms` and `/tasks` panel. They always load (`requiredExtensions`, root ADR 0010) and must never become optional. They may import `@aidi/core` and `@aidi/tool-adapters` from the root workspace, and nothing else from it.
+Aïdi's own features live in `packages/forensic-agent/src/extensions/aidi/`: the permission gate, the case of the session's folder, the xonsh, task, and VM tools, the notes about finished work, and the `/vms` and `/tasks` panel. They always load (`requiredExtensions`, root ADR 0010) and must never become optional. They may import `@aidi/core` and `@aidi/tool-adapters` from the root workspace, and nothing else from it.
 
 Keep dependencies directed toward small lower-level packages. Do not create circular dependencies.
 

@@ -8,15 +8,6 @@ Last updated 2026-12-29.
 
 ## Open
 
-### B2. Implement ADR 0009, the folder is the case
-
-- **Source:** `docs/decisions/0009-folder-is-the-case.md`.
-- **Done when:** the six steps run in order with tests: folder-to-case lookup
-  under `~/.aidi/cases/`; registration with hash, clone, and verify; the
-  first-start question in the launcher; registration inside the permission
-  gate; xonsh's writable directory moved; architecture, README, and CLI help
-  updated.
-
 ### B3. `aidi-vmd` milestones M3 to M8
 
 - **Vision:** the agent gets its own disposable machine when it needs one.
@@ -166,8 +157,8 @@ Last updated 2026-12-29.
 - **Source:** the cloud review of `447639c..7a2aa2e`; fixes proposed, not yet
   approved by the user.
 - **Open:**
-  1. **bug:** `ANTHROPIC_OAUTH_TOKEN` is read before `ANTHROPIC_API_KEY`, so
-     with both set every Anthropic request fails;
+  1. **fixed 2026-12-29:** `ANTHROPIC_OAUTH_TOKEN` was read before
+     `ANTHROPIC_API_KEY`, so with both set every Anthropic request failed;
   2. a stored Anthropic subscription login hides `ANTHROPIC_API_KEY`;
   3. the interactive warning says subscription tokens work, but they are
      refused;
@@ -193,6 +184,21 @@ Last updated 2026-12-29.
   (`handleBashCommand` in `interactive-mode.ts`; the `user_bash` event).
 - **Options:** switch it off, run it through the sandboxed xonsh tool, or keep
   it and record it.
+
+### B22. Register what the user attaches
+
+- **Why:** `aidi @file` and `!command` put file contents in the conversation
+  without registering them, unlike the agent's tools (ADR 0009, decision 4).
+  Reading a file outside the case folder is not registered either.
+- **Next:** route `@file` through the same registration, decide `!command`
+  with B19, and decide whether reading outside the folder should ask.
+
+### B23. Register large files without blocking
+
+- **Why:** a file is hashed before the first command that may read it, and the
+  conversation waits, even for a background task. A 3 GiB image took about
+  15 seconds on this Mac.
+- **Next:** let a background task include its own registration.
 
 ### B20. Hooks
 
@@ -221,6 +227,9 @@ Last updated 2026-12-29.
 
 ## Done
 
+- **B2, the folder is the case:** `aidi` asks once per folder, files are hashed
+  and frozen before a tool reads them, and records live in `~/.aidi/cases/`
+  (ADR 0009), 2026-12-29.
 - **Background tasks:** a long `xonsh` command can run while the conversation
   goes on, and the agent is told when it ends or when a guest it started is up
   (ADR 0012), 2026-12-29.

@@ -2,10 +2,11 @@
 
 `xonsh` runs one [xonsh](https://xon.sh) command, which can mix shell and Python. It is on by default and needs xonsh installed on the Mac.
 
-- It works only when the session's folder is a case folder (one with `case.json`; create it with `aidi case init`).
+- It works only when the session's folder is a [case](cases.md).
+- It starts among the frozen copies of the folder's files, under their original names. It cannot open the originals, so use relative paths.
 - Each call is a new process, so variables and `cd` do not carry over.
-- macOS's `sandbox-exec` blocks the network. A command can write only in the case's `working/` folder, and read only the case, its registered evidence files, and system and tool folders.
-- Nothing inside the case folder, and no evidence file, can be executed.
+- macOS's `sandbox-exec` blocks the network. A command can write only in the case's `working/` folder, and read only the case and system and tool folders.
+- No file of the case can be executed.
 - A call stops after 120 seconds by default; `timeout` can raise that to 600. For longer work, use a [background task](background-tasks.md).
 - Output is limited to the last 50 KiB, and truncation is reported.
 

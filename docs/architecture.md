@@ -41,7 +41,7 @@ Transforms structured case data into deterministic reports. It does not run fore
 
 ### `engine/aidi/packages/forensic-agent/src/extensions/aidi`
 
-Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the xonsh, task, and VM tools, the notes that report finished work to the agent (ADR 0012), and the panel behind `/vms` and `/tasks`. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
+Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the case of the session's folder (ADR 0009), the xonsh, task, and VM tools, the notes that report finished work to the agent (ADR 0012), and the panel behind `/vms` and `/tasks`. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
 
 ### `apps/cli`
 
@@ -53,12 +53,14 @@ Composes the local engine, resources, extension, storage, and UI into the `aidi`
 
 ## Runtime data
 
-Runtime case data must live outside the repository. A case workspace is expected to separate:
+Runtime case data must live outside the repository and outside the folder being examined: `~/.aidi/cases/<name>-<id>/` (ADR 0009). A case workspace separates:
 
 | Location | Purpose |
 | --- | --- |
 | `case.json` | Versioned case metadata and policy reference |
-| `evidence/` | References or controlled copies, according to case policy |
+| `folder.json` | The folder the case was made for |
+| `evidence/` | Frozen, read-only copies named by SHA-256; large files on another volume are kept by reference |
+| `files/` | The same copies under their original names, for tools |
 | `derived/` | Extracted and transformed artifacts |
 | `audit/` | Append-only material action records |
 | `indexes/` | Search and timeline indexes |

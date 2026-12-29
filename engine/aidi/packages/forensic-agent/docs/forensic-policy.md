@@ -2,8 +2,8 @@
 
 ## Evidence rules
 
-- Evidence is never modified or executed. It is hashed with SHA-256 before anything else.
-- Derived files go in the case folder's `working/` directory, never beside the source.
+- Evidence is never modified or executed. It is hashed with SHA-256 before anything else, and tools read a frozen copy. See [Cases](cases.md).
+- Derived files go in the case's `working/` folder, never beside the source.
 - An observation is not a finding. A finding cites the evidence and tool runs that support it.
 - A tool that returns nothing does not prove that nothing was there.
 - Failures, truncation, and skipped items are reported.
@@ -18,6 +18,7 @@ Without saved rules:
 
 - **Allowed:** `read`, `grep`, `find`, `ls`, `task_list`, `task_output`, `task_stop`, `vm_list`, `vm_log`, `vm_panel`.
 - **Asks:** everything else, including `vm_start` and `vm_stop`. `xonsh` is decided from its parsed command; see [xonsh](xonsh.md).
+- **Refuses:** `read`, `grep`, and `xonsh` on the files of a folder that is not a case. A call that would register a lot of evidence asks, even when a rule allows the tool.
 
 A question can be answered "once", "for this session" (that exact request only, kept in memory), or "no", with an optional reason for the agent. Cancelling means no.
 

@@ -12,6 +12,7 @@
 		{
 			"title": "Use",
 			"items": [
+				{ "title": "Cases", "path": "cases.md" },
 				{ "title": "Tools", "path": "tools.md" },
 				{ "title": "Virtual machines", "path": "virtual-machines.md" },
 				{ "title": "xonsh", "path": "xonsh.md" },

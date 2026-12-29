@@ -3,7 +3,9 @@
 - Status: Accepted, amended (on by default)
 - Date: 2026-12-10
 - Updated by: ADR 0010 (the tool and the gate are part of the engine; the
-  default loadout now also names the VM tools), ADR 0012 (background runs)
+  default loadout now also names the VM tools), ADR 0012 (background runs),
+  ADR 0009 (the case lives outside the folder, and commands start among the
+  frozen copies)
 
 ## Context
 

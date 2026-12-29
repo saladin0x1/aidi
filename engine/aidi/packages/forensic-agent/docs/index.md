@@ -5,6 +5,7 @@ Aïdi is a macOS harness for LLM-assisted forensics that works by controlling di
 | Topic | Page |
 |---|---|
 | What the harness is, how it starts, and Pi-to-Aïdi names | [Harness](harness.md) |
+| The folder as a case, and how evidence is kept | [Cases](cases.md) |
 | Permission gate, approvals, and forensic rules | [Forensic policy](forensic-policy.md) |
 | Tools the agent has, and how to change them | [Tools](tools.md) |
 | Virtual machines and the `/vms` panel | [Virtual machines](virtual-machines.md) |

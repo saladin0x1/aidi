@@ -6,6 +6,8 @@ A long command, such as hashing a disk image, can run in the background. The age
 
 Ask for it, for example "hash disk.img in the background". The agent calls [`xonsh`](xonsh.md) with `background: true`. The same sandbox and the same question apply; the question also says how long the command may run. Approving a normal run does not approve a background run.
 
+Files that are not in the case yet are hashed first, and the conversation waits for that part.
+
 - At most 4 tasks run at once.
 - A task is stopped after 1 hour, or after the limit in the question (24 hours at most).
 - Background runs need the interactive terminal. `--print` and `--mode json` refuse them.
