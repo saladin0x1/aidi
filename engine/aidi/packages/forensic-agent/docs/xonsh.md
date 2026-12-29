@@ -6,7 +6,7 @@
 - Each call is a new process, so variables and `cd` do not carry over.
 - macOS's `sandbox-exec` blocks the network. A command can write only in the case's `working/` folder, and read only the case, its registered evidence files, and system and tool folders.
 - Nothing inside the case folder, and no evidence file, can be executed.
-- A call stops after 120 seconds by default; `timeout` can raise that to 600.
+- A call stops after 120 seconds by default; `timeout` can raise that to 600. For longer work, use a [background task](background-tasks.md).
 - Output is limited to the last 50 KiB, and truncation is reported.
 
 ## Approval

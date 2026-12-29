@@ -4,7 +4,7 @@ The engine is not a sandbox. It runs as your user, and so do its extensions.
 
 | Control | Protects | Does not protect |
 |---|---|---|
-| [Permission gate](forensic-policy.md) | You see and approve what the agent does | Text rules can be bypassed; an approved call has its tool's full power |
+| [Permission gate](forensic-policy.md) | You see and approve what the agent does | Text rules can be bypassed; an approved call has its tool's full power, and a [background task](background-tasks.md) keeps it while you do something else |
 | [xonsh sandbox](xonsh.md) | No network; writes only in `working/`; cannot run files from the case | It can read system folders such as `/etc` and `/opt/homebrew` |
 | [Virtual machine](virtual-machines.md) | No network, no shared folders, deleted after use | Not yet approved for malware |
 | [Launcher defaults](harness.md#what-the-launcher-forces) | Files in the working folder cannot add instructions, extensions, or MCP servers | Text the agent reads can still try to mislead it |

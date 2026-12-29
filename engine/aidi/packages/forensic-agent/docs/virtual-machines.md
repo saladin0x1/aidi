@@ -8,7 +8,7 @@ Aïdi boots disposable Linux guests with Apple's Virtualization.framework. The `
 - No network and no shared folders.
 - Started once, then deleted. Every guest of a session is destroyed when the session ends.
 
-You can watch a guest boot and read its console. You **cannot** yet log in, run a command inside, or move files in or out. Do not use guests for malware yet.
+You can watch a guest boot and read its console. The agent gets a [note](background-tasks.md#notes) when a guest it started is up. You **cannot** yet log in, run a command inside, or move files in or out. Do not use guests for malware yet.
 
 ## Images
 
@@ -35,7 +35,9 @@ Baking checks the file against the recipe's SHA-256, converts it, and boots it o
 | Esc | Go back, then close |
 | `q` | Close |
 
-`/vms close` also hides it. Closing the panel does not stop VMs. The agent can show the panel with `vm_panel`, but that never takes the keyboard from the chat.
+To use other keys than `x` and `q`, set `app.panel.stop` and `app.panel.close` in `~/.aidi/agent/keybindings.json`.
+
+`/vms close` also hides it. `/tasks` opens the same panel on background tasks and VMs. Closing the panel does not stop VMs. The agent can show the panel with `vm_panel`, but that never takes the keyboard from the chat.
 
 The panel asks before it starts or stops a VM: Enter confirms, Esc cancels. That is your approval, so the permission gate does not ask again, but a `deny` rule still refuses and the action is logged.
 

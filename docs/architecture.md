@@ -41,7 +41,7 @@ Transforms structured case data into deterministic reports. It does not run fore
 
 ### `engine/aidi/packages/forensic-agent/src/extensions/aidi`
 
-Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the xonsh and VM tools, and the `/vms` panel. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
+Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the xonsh, task, and VM tools, the notes that report finished work to the agent (ADR 0012), and the panel behind `/vms` and `/tasks`. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
 
 ### `apps/cli`
 
@@ -64,6 +64,7 @@ Runtime case data must live outside the repository. A case workspace is expected
 | `indexes/` | Search and timeline indexes |
 | `reports/` | Deterministically rendered reports |
 | `working/` | Bounded, disposable analysis workspace |
+| `tasks/` | One folder per background task: its output and `task.json` (ADR 0012) |
 
 The exact on-disk format will be defined by versioned schemas. Engine session files are not substitutes for case records or the audit ledger.
 

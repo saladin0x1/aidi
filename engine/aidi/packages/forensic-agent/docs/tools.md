@@ -6,6 +6,9 @@
 |---|---|---|
 | `read`, `grep`, `find`, `ls` | Read files on the host | allow |
 | `xonsh` | Runs a [sandboxed shell command](xonsh.md) in a case folder | from the parsed command |
+| `task_list` | Lists this conversation's [background tasks](background-tasks.md) | allow |
+| `task_output` | Reads a task's output | allow |
+| `task_stop` | Stops a task | allow |
 | `vm_list` | Lists images and this session's VMs | allow |
 | `vm_start` | Boots a disposable VM | ask |
 | `vm_log` | Reads a VM's console | allow |

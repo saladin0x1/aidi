@@ -8,7 +8,7 @@
 - A tool that returns nothing does not prove that nothing was there.
 - Failures, truncation, and skipped items are reported.
 
-`aidi case` creates and updates case records; run `aidi case` without a command for its usage. The permission log below is not a case audit log, and VM runs are not yet recorded in cases.
+`aidi case` creates and updates case records; run `aidi case` without a command for its usage. The permission log below is not a case audit log, and xonsh, task, and VM runs are not yet recorded as case tool runs.
 
 ## Permission gate
 
@@ -16,7 +16,7 @@ The gate is part of the engine. No flag, setting, or extension turns it off. It 
 
 Without saved rules:
 
-- **Allowed:** `read`, `grep`, `find`, `ls`, `vm_list`, `vm_log`, `vm_panel`.
+- **Allowed:** `read`, `grep`, `find`, `ls`, `task_list`, `task_output`, `task_stop`, `vm_list`, `vm_log`, `vm_panel`.
 - **Asks:** everything else, including `vm_start` and `vm_stop`. `xonsh` is decided from its parsed command; see [xonsh](xonsh.md).
 
 A question can be answered "once", "for this session" (that exact request only, kept in memory), or "no", with an optional reason for the agent. Cancelling means no.
@@ -36,7 +36,7 @@ Rules live in `~/.aidi/agent/permissions.json`:
 ```
 
 - `effect` is `allow`, `ask`, or `deny`. Deny rules are checked first, then ask, then allow.
-- `pattern` is compared with the command, the path, or, for VM tools, the image or VM name. A trailing `*` matches any ending, and `*` alone matches every call to the tool.
+- `pattern` is compared with the command, the path, the task id, or, for VM tools, the image or VM name. A trailing `*` matches any ending, and `*` alone matches every call to the tool.
 - An `ask` rule asks every time and offers no session approval.
 - An invalid file is ignored with a warning, and the defaults above apply.
 

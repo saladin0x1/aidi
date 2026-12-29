@@ -10,6 +10,8 @@
 - Amended: 2026-12-23 (decision 3: a read-only seed disk; decision 15:
   `vm_log` waits, so there is no separate `vm_wait` yet)
 - Amended: 2026-12-23 (decision 7: prepared golden images)
+- Extended by: ADR 0012 (the agent is told when a guest it started is up or
+  stops by itself)
 - Amended by: ADR 0010 (decision 9: the panel is part of the engine)
 
 ## Context

@@ -4,7 +4,7 @@ Work that is decided or known but deliberately deferred. Each item says why
 it exists, where it came from, and what "done" means. Add an item when a task
 is postponed; move it to the done list with the commit that closes it.
 
-Last updated 2026-12-23.
+Last updated 2026-12-29.
 
 ## Open
 
@@ -47,12 +47,14 @@ Last updated 2026-12-23.
   on this Mac, counting failures, blue screens, and restore time.
 - **Blocks:** M8.
 
-### B6. Record xonsh and VM runs as case tool runs
+### B6. Record xonsh, task, and VM runs as case tool runs
 
 - **Why:** `AGENTS.md` requires every material tool run in the case audit;
   xonsh and `vm_*` runs reach the permission audit but are not recorded as
   case tool runs. A destroyed guest also takes its console log with it.
-- **Source:** ADR 0004 follow-up.
+  Background tasks have a `task.json` in the case, but it is not a tool run
+  either, and it still says `running` if Aïdi was killed.
+- **Source:** ADR 0004 follow-up, ADR 0012 decision 3.
 
 ### B7. Finish the Pi identity sweep (steps 3 to 6)
 
@@ -116,8 +118,8 @@ Last updated 2026-12-23.
 
 - `aidi-vmd` daemon mode with the shared-server recipe (ADR 0006 decision 2).
 - An exported, portable case (ADR 0009 consequences).
-- An Aïdi hook contract that may deny or rewrite but never approve, failing
-  closed (`docs/research/mistral-vibe-harness.md` section 7).
+- Moving a running foreground command to the background, and tasks that
+  survive Aïdi quitting (ADR 0012, alternatives).
 
 ### B14. Aïdi's own OAuth logins
 
@@ -192,8 +194,36 @@ Last updated 2026-12-23.
 - **Options:** switch it off, run it through the sandboxed xonsh tool, or keep
   it and record it.
 
+### B20. Hooks
+
+- **What:** the user's own commands run at fixed moments of a session.
+- **Source:** user request, 2026-12-29;
+  `docs/research/mistral-vibe-harness.md` section 7.
+- **Next:** a decision record. Proposed start: before a tool, after a tool, and
+  notification. A hook may block or rewrite a call but never approve one, a
+  failing guard blocks, and a hook does not receive API keys.
+
+### B21. Review what Pi changed since the fork
+
+- **Why:** `AGENTS.md` asks for manual review with security fixes first. No
+  review is recorded since `b4eb35b` (2026-12-09).
+- **Seen 2026-12-29:** 4,378 newer commits, about 400 of them outside Pi's
+  other apps. A search of their titles for security words found two that apply
+  here; titles alone can miss some.
+  1. `2236bf3ad` updates `semver` to 7.8.6 (GHSA-rfgr-cjwv-66j6, moderate) and
+     `vite` to 8.3.7 (GHSA-p4f5-76q4-ffq7, critical, development only).
+     **Ported 2026-12-29** as the same two versions, with the helper packages
+     `vite` needs.
+  2. `22444492a` makes the MCP sign-in callback server answer 400 to a
+     malformed address instead of throwing. Open.
+- **Done when:** the second fix is ported with its upstream commit recorded,
+  and the other commits have been read rather than searched.
+
 ## Done
 
+- **Background tasks:** a long `xonsh` command can run while the conversation
+  goes on, and the agent is told when it ends or when a guest it started is up
+  (ADR 0012), 2026-12-29.
 - **B1, the engine's documentation set:** `docs/` in
   `engine/aidi/packages/forensic-agent/` has a page for every topic the system
   prompt names, and a test checks the paths the prompt and the code cite,

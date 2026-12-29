@@ -30,6 +30,9 @@ from it.
   tools, subagents, hooks, approvals, and shared server, read from the
   installed source; what `aidi-vmd` borrows and where Aïdi differs. Feeds
   ADR 0006.
+- [`background-tasks.md`](./background-tasks.md) — how Mistral Vibe and Claude
+  Code run long commands and tell the agent when they end, what users report
+  going wrong, and Aïdi's answers. Feeds ADR 0012.
 - [`windbg-native-tool.md`](./windbg-native-tool.md) — WinDbg as an Aïdi
   tool: Microsoft's MCP server and its tools, Secure Mode and XPIA, which
   debugger transports a Mac can reach, offline symbols, unattended install,

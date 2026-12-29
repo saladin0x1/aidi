@@ -43,7 +43,7 @@ Aïdi is being built to support:
 
 ## Current status
 
-- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a prototype permission gate built into the engine (ADR 0010), a hardened launcher with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it. `/vms` opens a live panel of images and VMs, and the agent can show it when asked.
+- **Implemented:** the controlled Pi-derived runtime, the forensic domain and correlation core, a case CLI (`aidi case` init, ingest, findings, report), a prototype permission gate built into the engine (ADR 0010), a hardened launcher with read-only tools and a sandboxed xonsh shell (ADR 0004), golden images baked from pinned recipes, and disposable Ubuntu guests on demand: with approval, the agent can start a fresh, air-gapped VM, read its console, and destroy it. `/vms` opens a live panel of images and VMs, and the agent can show it when asked. Long commands can run as background tasks: the conversation goes on, and the agent is told when they end (ADR 0012).
 - **Not yet implemented:** anything inside a running guest (commands, sample delivery, file collection, the guest agent), Windows guests, network isolation, evidence adapters, question packs, and persistent storage beyond `case.json`.
 
 ## Getting started
@@ -76,7 +76,8 @@ aidi                                      # start an agent session in this case
 
 Aïdi keeps its own agent and session directories and never reads an existing Pi
 installation. Every agent session starts with the permission gate loaded,
-read-only tools plus the sandboxed xonsh shell and the disposable-guest tools, and no project context files,
+read-only tools plus the sandboxed xonsh shell with its background tasks and the
+disposable-guest tools, and no project context files,
 extensions, or MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 
 ### Model providers
@@ -148,7 +149,7 @@ The Pi-derived runtime lives under `engine/aidi/` and is maintained as part of A
 ## Documentation
 
 - [`docs/architecture.md`](docs/architecture.md): package boundaries, runtime data, and the security model.
-- [`docs/decisions/`](docs/decisions/): architecture decision records, including the engine fork (0002), permission planes (0003), the sandboxed xonsh shell (0004), VM engines (0005), the `aidi-vmd` helper and guest agent (0006), guest network isolation (0007), contained sample execution (0008), the folder as the case (0009), and the native permission gate and VM panel (0010).
+- [`docs/decisions/`](docs/decisions/): architecture decision records, including the engine fork (0002), permission planes (0003), the sandboxed xonsh shell (0004), VM engines (0005), the `aidi-vmd` helper and guest agent (0006), guest network isolation (0007), contained sample execution (0008), the folder as the case (0009), the native permission gate and VM panel (0010), and background tasks (0012).
 - [`docs/research/`](docs/research/): the research behind those decisions, with sources and what remains unverified.
 - [`docs/backlog.md`](docs/backlog.md): deferred work, with where each item came from and what done means.
 - [`AGENTS.md`](AGENTS.md): the rules every contributor, human or agent, follows. Read it before making changes.

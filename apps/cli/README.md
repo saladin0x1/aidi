@@ -28,7 +28,7 @@ Aïdi does its forensic work by controlling disposable guests, so the agent on t
 | Flag | Why |
 | --- | --- |
 | `--permission-gate` | The gate is part of the engine and always on (ADR 0010). An engine build without it does not know this flag and exits. |
-| `--tools read,grep,find,ls,xonsh,vm_list,vm_start,vm_log,vm_stop,vm_panel` | Read-only built-ins, the sandboxed xonsh shell, and the disposable-VM tools. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools -xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
+| `--tools read,grep,find,ls,xonsh,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel` | Read-only built-ins, the sandboxed xonsh shell and its background tasks, and the disposable-VM tools. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools -xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
 | `--no-context-files` | The inherited engine would inject `AGENTS.md` / `CLAUDE.md` from the launch folder and every ancestor as trusted instructions, and that folder may be hostile evidence. |
 | `--no-extensions`, `--no-mcp` | Only what the composition root names is loaded. Your own `-e <path>` still loads alongside the gate. |
 | `--offline` | No catalog refresh, update check, package update, or helper-binary download at startup. Model calls are unaffected. |
@@ -37,7 +37,7 @@ The xonsh tool gives the agent a sandboxed shell and is on by default; `aidi --t
 
 The sessionless subcommands `auth login`, `auth logout`, and `mcp` pass through unchanged. The gate is an intent-policy prompt, not a sandbox (ADR 0003).
 
-Inside a session, `/vms` opens the VM panel. `Esc` or `q` closes it; `/vms close` hides one the agent opened. Closing the panel leaves VMs running: `x` stops the selected one, and ending the session destroys them all.
+Inside a session, `/vms` opens the VM panel. `Esc` or `q` closes it; `/vms close` hides one the agent opened. Closing the panel leaves VMs running: `x` stops the selected one, and ending the session destroys them all. `/tasks` opens the same panel on background tasks and VMs (ADR 0012).
 
 Folder scoping mirrors pi sessions: every case command uses the current directory unless `--case <dir>` is given, and fails closed when the folder has no `case.json`.
 
@@ -47,6 +47,7 @@ Folder scoping mirrors pi sessions: every case command uses the current director
 | --- | --- |
 | `case.json` | Versioned snapshot of the case store (`@aidi/core` records) |
 | `evidence/`, `derived/`, `audit/`, `indexes/`, `reports/`, `working/` | Standard case layout from `docs/architecture.md` |
+| `tasks/<id>/` | Output and record of each background task; created when the first one starts |
 
 Ingest never modifies the source file: it streams it once for hashing and records the tool run, evidence item, and `fs:file:ingested` event. The audit log is append-only JSONL; it is not tamper-evident.
 

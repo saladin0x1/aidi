@@ -4,6 +4,7 @@
 - Date: 2026-12-23
 - Amends: ADR 0002 (what belongs in the fork), ADR 0003 (where questions are
   rendered), ADR 0006 (decision 9, where the panel lives)
+- Extended by: ADR 0012 (background tasks and `/tasks` in the same panel)
 
 ## Context
 

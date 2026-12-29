@@ -24,6 +24,7 @@ Entries form a tree, so `/tree` can return to an earlier point without losing th
 | `/model`, `/scoped-models`, `/thinking` | Choose models and thinking level |
 | `/login`, `/logout` | Manage [provider](providers.md) credentials |
 | `/vms` | Open the [VM panel](virtual-machines.md) |
+| `/tasks` | Open the panel on [background tasks](background-tasks.md) and VMs |
 | `/settings`, `/hotkeys`, `/trust`, `/reload` | Settings, keys, project trust, reload resources |
 
 ## Share
