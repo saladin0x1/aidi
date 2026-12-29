@@ -43,3 +43,15 @@ export { GuestSession, GuestSessionError, IMAGE_RECIPES_DIR, plainText, VMD_HELP
 export { ensurePreparedImage, type PrepareOptions } from "./prepare-image.ts";
 export type { TaskOutput, TaskRecord, TaskSessionOptions, TaskStart, TaskState } from "./task-session.ts";
 export { hasEnded, hasFailed, TaskSession, TaskSessionError } from "./task-session.ts";
+export type { CaseAuditEntry, CaseLocation } from "./case-workspace.ts";
+export {
+	appendCaseAudit,
+	CASE_DIRECTORIES,
+	CaseError,
+	caseFolder,
+	CaseHome,
+	readCase,
+	updateCase,
+} from "./case-workspace.ts";
+export type { EvidenceLimits, EvidenceSurvey, RegisterOptions, RegisterResult } from "./case-evidence.ts";
+export { CaseEvidence, EVIDENCE_LIMITS } from "./case-evidence.ts";

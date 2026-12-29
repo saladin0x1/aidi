@@ -53,6 +53,8 @@ export interface XonshSandbox {
 	readonly caseDir: string;
 	/** Canonical `<case>/working`: the only writable location. */
 	readonly workDir: string;
+	/** Where the command starts: the frozen files of the case, or the case folder itself. */
+	readonly startDir: string;
 	/** Canonical registered evidence files: readable, never executable. */
 	readonly evidenceFiles: readonly string[];
 	/** Evidence paths that could not be resolved and are therefore not readable. */
@@ -189,9 +191,10 @@ export function discoverXonsh(env: Readonly<Record<string, string | undefined>> 
 /**
  * Resolves the sandbox locations for a case. Evidence paths are resolved
  * against the case folder (relative paths are recorded as supplied at ingest)
- * and granted individually, never by their parent folder.
+ * and granted individually, never by their parent folder. `start` names the
+ * folder inside the case where the command starts; the default is the case.
  */
-export function prepareSandbox(caseDir: string, evidencePaths: readonly string[]): XonshSandbox {
+export function prepareSandbox(caseDir: string, evidencePaths: readonly string[], start = "."): XonshSandbox {
 	let root: string;
 	try {
 		root = canonical(caseDir);
@@ -216,6 +219,7 @@ export function prepareSandbox(caseDir: string, evidencePaths: readonly string[]
 	return {
 		caseDir: root,
 		workDir: canonical(work),
+		startDir: canonical(join(root, start)),
 		evidenceFiles: [...new Set(evidenceFiles)],
 		skippedEvidence,
 	};
@@ -348,7 +352,7 @@ export async function startXonshRun(
 	const child = spawn(
 		SANDBOX_EXEC,
 		[...seatbeltArguments(installation, sandbox), installation.python, "-I", "-B", XONSH_RUNNER_PATH],
-		{ cwd: sandbox.caseDir, env, stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"], detached: true },
+		{ cwd: sandbox.startDir, env, stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"], detached: true },
 	);
 	// Descriptor 4 carries nothing. It closes when this process dies, and the runner then kills its group.
 	(child.stdio[4] as Socket | undefined)?.on("error", () => {}).resume();

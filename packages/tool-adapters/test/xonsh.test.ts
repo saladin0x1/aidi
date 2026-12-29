@@ -45,7 +45,7 @@ describe("seatbelt profile (pure)", () => {
 	test("arguments pass every path as a -D parameter", () => {
 		const args = seatbeltArguments(
 			{ python: "/py", version: "0.25.0", toolRoots: ["/tools/a", "/tools/b"] },
-			{ caseDir: "/c", workDir: "/c/working", evidenceFiles: ['/e/x "quoted").txt'], skippedEvidence: [] },
+			{ caseDir: "/c", workDir: "/c/working", startDir: "/c", evidenceFiles: ['/e/x "quoted").txt'], skippedEvidence: [] },
 		);
 		expect(args.slice(2)).toEqual([
 			"-D", "TOOL_ROOT_0=/tools/a",

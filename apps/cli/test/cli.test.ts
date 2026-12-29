@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { createCase, InMemoryCaseStore, snapshotCaseStore } from "@aidi/core";
+import { readCase as loadCase } from "@aidi/tool-adapters";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { runFindingAdd, runFindingReview } from "../src/commands/finding.ts";
 import { runInit } from "../src/commands/init.ts";
 import { runIngest } from "../src/commands/ingest.ts";
@@ -10,14 +12,17 @@ import { runList } from "../src/commands/list.ts";
 import { runReport } from "../src/commands/report.ts";
 import { runStatus } from "../src/commands/status.ts";
 import { CliError } from "../src/cli-error.ts";
-import { loadCase } from "../src/persist.ts";
+import { assertCaseDir } from "../src/layout.ts";
 import { CLI_VERSION } from "../src/version.ts";
 
 const tempDirs: string[] = [];
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
+// Cases are kept under the home folder; tests get their own.
+beforeEach(() => vi.stubEnv("HOME", scratch()));
 
 function scratch(): string {
 	const dir = mkdtempSync(join(tmpdir(), "aidi-cli-"));
@@ -25,11 +30,12 @@ function scratch(): string {
 	return dir;
 }
 
-/** Creates a case in a fresh temp directory and returns its path. */
+/** A case in the earlier layout, which holds its records in the folder. */
 async function makeCase(name: string): Promise<string> {
-	const root = scratch();
-	const caseDir = join(root, name);
-	runInit({ caseDir, name });
+	const caseDir = join(scratch(), name);
+	for (const dir of ["audit", "reports", "working"]) mkdirSync(join(caseDir, dir), { recursive: true });
+	const store = new InMemoryCaseStore(createCase({ name }));
+	writeFileSync(join(caseDir, "case.json"), JSON.stringify(snapshotCaseStore(store)));
 	return caseDir;
 }
 
@@ -48,21 +54,31 @@ describe("aidi case commands", () => {
 		expect(CLI_VERSION).toBe(pkg.version);
 	});
 
-	test("init creates the workspace layout and a loadable case", () => {
-		const root = scratch();
-		const caseDir = join(root, "demo");
-		runInit({ caseDir, name: "demo" });
-		for (const dir of ["evidence", "derived", "audit", "indexes", "reports", "working"]) {
+	test("init keeps the records out of the folder, and the commands find them from there", async () => {
+		const folder = realpathSync(scratch());
+		writeFileSync(join(folder, "note.txt"), "hello");
+		runInit({ folder, name: "demo" });
+		expect(readdirSync(folder)).toEqual(["note.txt"]);
+		const caseDir = assertCaseDir(folder);
+		expect(caseDir.startsWith(join(process.env.HOME!, ".aidi", "cases"))).toBe(true);
+		for (const dir of ["evidence", "files", "derived", "audit", "indexes", "reports", "working"]) {
 			expect(existsSync(join(caseDir, dir))).toBe(true);
 		}
 		expect(loadCase(caseDir).caseRecord.name).toBe("demo");
-	});
+		expect(() => runInit({ folder })).toThrow(/already a case/);
 
-	test("init refuses to overwrite an existing case", () => {
-		const root = scratch();
-		const caseDir = join(root, "demo");
-		runInit({ caseDir, name: "demo" });
-		expect(() => runInit({ caseDir, name: "again" })).toThrow(/already exists/);
+		const outside = makeFile("from elsewhere");
+		await runIngest({ caseDir: folder, files: [join(folder, "note.txt"), outside] });
+		await runIngest({ caseDir: folder, files: [join(folder, "note.txt")] });
+		expect(loadCase(caseDir).listEvidence().map((item) => item.source.path)).toEqual([
+			join(folder, "note.txt"),
+			realpathSync(outside),
+		]);
+		expect(readFileSync(join(caseDir, "files", "note.txt"), "utf8")).toBe("hello");
+		runList({ caseDir: folder });
+		runReport({ caseDir: folder });
+		expect(existsSync(join(caseDir, "reports", "case-summary.md"))).toBe(true);
+		expect(readdirSync(folder)).toEqual(["note.txt"]);
 	});
 
 	test("ingest hashes the file and records evidence, tool run, and event", async () => {
@@ -116,7 +132,7 @@ describe("aidi case commands", () => {
 		await runIngest({ caseDir, files: [makeFile("evidence body")] });
 		const eventId = loadCase(caseDir).listEvents()[0]!.id;
 
-		runFindingAdd({
+		await runFindingAdd({
 			caseDir,
 			claim: "claim with support",
 			confidence: "high",
@@ -126,7 +142,7 @@ describe("aidi case commands", () => {
 		const finding = loadCase(caseDir).listFindings()[0]!;
 		expect(finding.state).toBe("recorded");
 
-		runFindingReview({ caseDir, findingId: finding.id, state: "confirmed" });
+		await runFindingReview({ caseDir, findingId: finding.id, state: "confirmed" });
 		expect(loadCase(caseDir).listFindings()[0]!.state).toBe("confirmed");
 	});
 
@@ -134,7 +150,7 @@ describe("aidi case commands", () => {
 		const caseDir = await makeCase("demo");
 		await runIngest({ caseDir, files: [makeFile("deterministic")] });
 		const eventId = loadCase(caseDir).listEvents()[0]!.id;
-		runFindingAdd({ caseDir, claim: "c", confidence: "low", supports: [eventId], limitations: [] });
+		await runFindingAdd({ caseDir, claim: "c", confidence: "low", supports: [eventId], limitations: [] });
 
 		runList({ caseDir });
 		runStatus({ caseDir });

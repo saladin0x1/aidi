@@ -6,10 +6,9 @@
  * human-run review command can confirm or disprove.
  */
 import { type Confidence, type EventId, type FindingState } from "@aidi/core";
-import { appendAudit } from "../audit.ts";
+import { appendCaseAudit, updateCase } from "@aidi/tool-adapters";
 import { CliError } from "../cli-error.ts";
 import { assertCaseDir } from "../layout.ts";
-import { loadCase, saveCase } from "../persist.ts";
 
 export interface FindingAddArgs {
 	readonly caseDir: string;
@@ -28,27 +27,27 @@ export interface FindingReviewArgs {
 
 const CONFIDENCES: readonly Confidence[] = ["low", "medium", "high"];
 
-export function runFindingAdd(args: FindingAddArgs): void {
+export async function runFindingAdd(args: FindingAddArgs): Promise<void> {
 	const caseDir = assertCaseDir(args.caseDir);
-	const store = loadCase(caseDir);
+	const { finding, caseId } = await updateCase(caseDir, (store) => ({
+		caseId: store.caseRecord.id,
+		finding: store.addFinding({
+			claim: args.claim,
+			confidence: args.confidence,
+			questionId: args.questionId,
+			supports: args.supports.map((id) => id as EventId),
+			limitations: args.limitations,
+		}),
+	}));
 
-	const finding = store.addFinding({
-		claim: args.claim,
-		confidence: args.confidence,
-		questionId: args.questionId,
-		supports: args.supports.map((id) => id as EventId),
-		limitations: args.limitations,
-	});
-
-	appendAudit(caseDir, {
+	appendCaseAudit(caseDir, {
 		timestamp: new Date().toISOString(),
 		actor: "user",
 		action: "finding-add",
-		caseId: store.caseRecord.id,
+		caseId,
 		subject: finding.id,
 		details: { state: finding.state, confidence: finding.confidence },
 	});
-	saveCase(caseDir, store);
 
 	console.log(`Finding ${finding.id}: ${finding.claim}`);
 	console.log(`  state: ${finding.state}  confidence: ${finding.confidence}`);
@@ -61,25 +60,26 @@ export function runFindingAdd(args: FindingAddArgs): void {
 	console.log("  Only human review (finding review) can confirm or disprove it.");
 }
 
-export function runFindingReview(args: FindingReviewArgs): void {
+export async function runFindingReview(args: FindingReviewArgs): Promise<void> {
 	const caseDir = assertCaseDir(args.caseDir);
-	const store = loadCase(caseDir);
+	const { before, after, caseId } = await updateCase(caseDir, (store) => {
+		const found = store.getFinding(args.findingId);
+		if (!found) throw new CliError(`no such finding: ${args.findingId}`);
+		return {
+			caseId: store.caseRecord.id,
+			before: found,
+			after: store.setFindingState(found.id, args.state as FindingState),
+		};
+	});
 
-	const before = store.getFinding(args.findingId);
-	if (!before) {
-		throw new CliError(`no such finding: ${args.findingId}`);
-	}
-	const after = store.setFindingState(args.findingId as never, args.state as FindingState);
-
-	appendAudit(caseDir, {
+	appendCaseAudit(caseDir, {
 		timestamp: new Date().toISOString(),
 		actor: "user",
 		action: "finding-review",
-		caseId: store.caseRecord.id,
+		caseId,
 		subject: after.id,
 		details: { from: before.state, to: after.state },
 	});
-	saveCase(caseDir, store);
 
 	console.log(`Finding ${after.id}: ${before.state} -> ${after.state}`);
 	console.log(`  claim: ${after.claim}`);

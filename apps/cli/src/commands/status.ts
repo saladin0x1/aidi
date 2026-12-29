@@ -1,7 +1,7 @@
 /** `aidi-case status <caseDir>` — case summary, findings, tool runs. */
 import { formatTimestamp } from "@aidi/core";
+import { readCase } from "@aidi/tool-adapters";
 import { assertCaseDir } from "../layout.ts";
-import { loadCase } from "../persist.ts";
 import { formatBytes, renderTable, truncate } from "../render.ts";
 
 export interface StatusArgs {
@@ -10,7 +10,7 @@ export interface StatusArgs {
 
 export function runStatus(args: StatusArgs): void {
 	const caseDir = assertCaseDir(args.caseDir);
-	const store = loadCase(caseDir);
+	const store = readCase(caseDir);
 	const record = store.caseRecord;
 
 	console.log(`Case: ${record.name} (${record.id})`);

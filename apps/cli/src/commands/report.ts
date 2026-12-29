@@ -6,9 +6,8 @@
  * runs over the same snapshot produce byte-identical output.
  */
 import { formatTimestamp } from "@aidi/core";
-import { appendAudit } from "../audit.ts";
+import { appendCaseAudit, readCase } from "@aidi/tool-adapters";
 import { assertCaseDir, reportFilePath } from "../layout.ts";
-import { loadCase } from "../persist.ts";
 import { writeReportFile } from "../report-file.ts";
 
 export interface ReportArgs {
@@ -17,7 +16,7 @@ export interface ReportArgs {
 
 export function runReport(args: ReportArgs): void {
 	const caseDir = assertCaseDir(args.caseDir);
-	const store = loadCase(caseDir);
+	const store = readCase(caseDir);
 	const record = store.caseRecord;
 
 	const lines: string[] = [];
@@ -99,7 +98,7 @@ export function runReport(args: ReportArgs): void {
 
 	const target = reportFilePath(caseDir);
 	writeReportFile(target, lines.join("\n"));
-	appendAudit(caseDir, {
+	appendCaseAudit(caseDir, {
 		timestamp: new Date().toISOString(),
 		actor: "user",
 		action: "report-generate",

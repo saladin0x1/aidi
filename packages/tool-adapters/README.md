@@ -24,12 +24,20 @@ Bakes a recipe from `images/` into a read-only raw disk under `~/.aidi/images/<s
 
 `GuestSession` is the one place a harness session starts, lists, watches, and destroys disposable guests. The engine's tools and panel and `aidi vm boot-check` all use it. `images()` reports what this Mac can boot, `findOrphans()` finds guests a killed helper left behind, and console text comes back without terminal sequences.
 
+## Cases (`src/case-workspace.ts`, `src/case-evidence.ts`)
+
+A folder's case lives under `~/.aidi/cases/` (ADR 0009). The engine and `aidi case` share this code.
+
+- `CaseHome.locate(folder)` says what a folder is: `found`, `own` (the earlier layout), `moved`, `replaced`, `none`, or `refused`. It creates nothing. `create()` and `continueWith()` need the user's consent first.
+- `updateCase()` is the only way records change: it holds the case's lock while it reads, changes, and writes them.
+- `CaseEvidence.survey()` lists what reading a file or folder involves from metadata alone. `register()` hashes, clones with `clonefile(2)` (through `/bin/cp -c -P`), checks the clone, and records it. Failures, links, and skipped files are part of the result.
+
 ## xonsh (`src/xonsh.ts`, `runtime/xonsh_runner.py`)
 
 Runs one xonsh command in a fresh process under a macOS Seatbelt profile (ADR 0004):
 
 - `discoverXonsh()` finds xonsh's Python (`AIDI_XONSH_PYTHON`, or the `#!` line of `xonsh` on `PATH`). Aïdi never installs it.
-- `prepareSandbox(caseDir, evidencePaths)` requires a case folder and grants each registered evidence file by literal path.
+- `prepareSandbox(caseDir, evidencePaths, start)` grants the case and each evidence file outside it by literal path; the command starts in `start`.
 - `startXonshRun()` starts the runner, which parses the command once and reports its structure. `execute()` runs exactly that parse; `cancel()` discards it.
 
 The sandbox denies network access, reads outside system roots, the xonsh environment, the case folder and the registered evidence, writes outside `working/`, and execution of anything in the case. It does not stop an approved interpreter from interpreting case files.

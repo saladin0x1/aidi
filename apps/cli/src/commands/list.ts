@@ -1,6 +1,6 @@
 /** `aidi-case list <caseDir>` — evidence table and record counts. */
+import { readCase } from "@aidi/tool-adapters";
 import { assertCaseDir } from "../layout.ts";
-import { loadCase } from "../persist.ts";
 import { formatBytes, renderTable } from "../render.ts";
 
 export interface ListArgs {
@@ -9,7 +9,7 @@ export interface ListArgs {
 
 export function runList(args: ListArgs): void {
 	const caseDir = assertCaseDir(args.caseDir);
-	const store = loadCase(caseDir);
+	const store = readCase(caseDir);
 
 	const rows = store.listEvidence().map((item) => [
 		item.id,

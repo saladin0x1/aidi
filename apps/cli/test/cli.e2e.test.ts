@@ -11,11 +11,22 @@
  * Requires `npm run build` first; skipped with an explicit reason otherwise.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
@@ -39,13 +50,18 @@ function mulberry32(seed: number): () => number {
 }
 
 const tempDirs: string[] = [];
+/** Cases are kept under the home folder; each test gets its own. */
+let home: string;
 
+beforeEach(() => {
+	home = scratch();
+});
 afterEach(() => {
 	for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 function scratch(): string {
-	const dir = mkdtempSync(join(tmpdir(), "aidi-e2e-"));
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "aidi-e2e-")));
 	tempDirs.push(dir);
 	return dir;
 }
@@ -58,7 +74,11 @@ interface Run {
 
 /** Runs the real built binary, exactly as the aidi launcher does. */
 function aidi(args: readonly string[], cwd: string): Run {
-	const result = spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8" });
+	const result = spawnSync(process.execPath, [CLI, ...args], {
+		cwd,
+		encoding: "utf8",
+		env: { ...process.env, HOME: home },
+	});
 	return { status: result.status ?? -1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 
@@ -94,25 +114,36 @@ function auditLines(caseDir: string): ReadonlyArray<Record<string, unknown>> {
 		.map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
-/** A ready-to-use case with the given source files already ingested. */
-async function caseWithFiles(files: ReadonlyArray<{ name: string; bytes: Buffer }>): Promise<string> {
+/** The records of the only case under the test's home. */
+function onlyCase(): string {
+	const cases = join(home, ".aidi", "cases");
+	const names = readdirSync(cases);
+	expect(names).toHaveLength(1);
+	return join(cases, names[0]!);
+}
+
+/** A folder that is a case, with the given files from another folder already ingested. */
+async function caseWithFiles(
+	files: ReadonlyArray<{ name: string; bytes: Buffer }>,
+): Promise<{ folder: string; sourceDir: string; caseDir: string }> {
 	const root = scratch();
-	const caseDir = join(root, "case");
+	const folder = join(root, "case");
 	const sourceDir = join(root, "source");
 	mkdirSync(sourceDir, { recursive: true });
-	// The spawn cwd must exist before node starts; `case init` then populates it.
-	mkdirSync(caseDir, { recursive: true });
+	mkdirSync(folder, { recursive: true });
 	for (const file of files) writeFileSync(join(sourceDir, file.name), file.bytes);
 
-	const init = aidi(["case", "init", ".", "--name", "e2e-demo", "--description", "end-to-end check"], caseDir);
+	const init = aidi(["case", "init", ".", "--name", "e2e-demo", "--description", "end-to-end check"], folder);
 	expect(init.status).toBe(0);
 
 	// Exercise both relative (cwd-resolved) and absolute evidence paths.
 	const relative = files.slice(0, 1).map((file) => `../source/${file.name}`);
 	const absolute = files.slice(1).map((file) => join(sourceDir, file.name));
-	const ingest = aidi(["case", "ingest", ...relative, ...absolute], caseDir);
+	const ingest = aidi(["case", "ingest", ...relative, ...absolute], folder);
+	expect(ingest.stderr).toBe("");
 	expect(ingest.status).toBe(0);
-	return caseDir;
+	expect(readdirSync(folder)).toEqual([]);
+	return { folder, sourceDir, caseDir: onlyCase() };
 }
 
 const NOTE = Buffer.from("aidi e2e playground note\n", "utf8");
@@ -126,14 +157,14 @@ const HOSTILE_NAME = "résumé (v2) – final.txt";
 
 e2e("e2e: aidi case lifecycle (spawned binary)", () => {
 	test("init → ingest → finding → review → report, verified from persisted bytes", async () => {
-		const caseDir = await caseWithFiles([
+		const { folder, sourceDir, caseDir } = await caseWithFiles([
 			{ name: "note.txt", bytes: NOTE },
 			{ name: "blob.bin", bytes: BLOB },
 			{ name: HOSTILE_NAME, bytes: NOTE },
 		]);
 
 		// Workspace layout on disk.
-		for (const dir of ["evidence", "derived", "audit", "indexes", "reports", "working"]) {
+		for (const dir of ["evidence", "files", "derived", "audit", "indexes", "reports", "working"]) {
 			expect(existsSync(join(caseDir, dir))).toBe(true);
 		}
 
@@ -147,13 +178,14 @@ e2e("e2e: aidi case lifecycle (spawned binary)", () => {
 		expect(snapshot.toolRuns.every((run) => run.status === "completed")).toBe(true);
 		expect(snapshot.events.every((event) => event.dataType === "fs:file:ingested")).toBe(true);
 
-		// Every registered hash matches the OS's independent shasum, and the
-		// recorded source path is exactly what was supplied on the command line.
-		const sourceDir = join(caseDir, "..", "source");
+		// Every registered hash matches the OS's independent shasum of both the
+		// original and the frozen copy.
 		for (const item of snapshot.evidence) {
 			const source = join(sourceDir, item.displayName);
 			expect(item.hashes.sha256).toBe(externalSha256(source));
 			expect(item.sizeBytes).toBe(statSync(source).size);
+			expect(item.source.path).toBe(source);
+			expect(externalSha256(join(caseDir, "evidence", item.hashes.sha256))).toBe(item.hashes.sha256);
 		}
 
 		// The audit ledger holds one append-only JSON line per material action.
@@ -182,24 +214,24 @@ e2e("e2e: aidi case lifecycle (spawned binary)", () => {
 				"--supports",
 				eventId,
 			],
-			caseDir,
+			folder,
 		);
 		expect(add.status).toBe(0);
 		const findingId = add.stdout.match(/^Finding (\S+):/m)?.[1];
 		expect(findingId).toMatch(/^finding_/);
 		expect(readCaseJson(caseDir).findings[0]!.state).toBe("recorded");
 
-		const review = aidi(["case", "finding", "review", findingId!, "--state", "confirmed"], caseDir);
+		const review = aidi(["case", "finding", "review", findingId!, "--state", "confirmed"], folder);
 		expect(review.status).toBe(0);
 		expect(review.stdout).toContain("recorded -> confirmed");
 		expect(readCaseJson(caseDir).findings[0]!.state).toBe("confirmed");
 
 		// The report is a pure function of the snapshot: same bytes every run.
-		const report = aidi(["case", "report"], caseDir);
+		const report = aidi(["case", "report"], folder);
 		expect(report.status).toBe(0);
 		const reportPath = join(caseDir, "reports", "case-summary.md");
 		const first = readFileSync(reportPath, "utf8");
-		const secondRun = aidi(["case", "report"], caseDir);
+		const secondRun = aidi(["case", "report"], folder);
 		expect(secondRun.status).toBe(0);
 		expect(readFileSync(reportPath, "utf8")).toBe(first);
 		expect(first).toContain("# Case report — e2e-demo");
@@ -207,7 +239,7 @@ e2e("e2e: aidi case lifecycle (spawned binary)", () => {
 		for (const item of snapshot.evidence) expect(first).toContain(item.hashes.sha256);
 
 		// Status renders the confirmed finding without touching the case file.
-		const status = aidi(["case", "status"], caseDir);
+		const status = aidi(["case", "status"], folder);
 		expect(status.status).toBe(0);
 		expect(status.stdout).toContain("confirmed");
 		expect(status.stdout).toContain("fs:file:ingested x3");
@@ -226,9 +258,9 @@ e2e("e2e: aidi case lifecycle (spawned binary)", () => {
 	});
 
 	test("fail-closed: every failure mode exits non-zero with a message on stderr", async () => {
-		const caseDir = await caseWithFiles([{ name: "note.txt", bytes: NOTE }]);
+		const { folder } = await caseWithFiles([{ name: "note.txt", bytes: NOTE }]);
 
-		const missing = aidi(["case", "ingest", "does-not-exist.bin"], caseDir);
+		const missing = aidi(["case", "ingest", "does-not-exist.bin"], folder);
 		expect(missing.status).toBe(1);
 		// The error names the resolved absolute path, which is the precise truth.
 		expect(missing.stderr).toContain("no such file:");
@@ -238,40 +270,39 @@ e2e("e2e: aidi case lifecycle (spawned binary)", () => {
 		expect(notCase.status).toBe(1);
 		expect(notCase.stderr).toContain("not an Aïdi case");
 
-		const reinit = aidi(["case", "init", ".", "--name", "again"], caseDir);
+		const reinit = aidi(["case", "init", ".", "--name", "again"], folder);
 		expect(reinit.status).toBe(1);
-		expect(reinit.stderr).toContain("already exists");
+		expect(reinit.stderr).toContain("already a case");
 
 		// A claim without recorded evidence cannot be confirmed: the human
 		// review gate is enforced by the store, not just the docs.
-		const claim = aidi(["case", "finding", "add", "--claim", "unsupported claim"], caseDir);
+		const claim = aidi(["case", "finding", "add", "--claim", "unsupported claim"], folder);
 		expect(claim.status).toBe(0);
 		const claimId = claim.stdout.match(/^Finding (\S+):/m)?.[1]!;
-		const premature = aidi(["case", "finding", "review", claimId, "--state", "confirmed"], caseDir);
+		const premature = aidi(["case", "finding", "review", claimId, "--state", "confirmed"], folder);
 		expect(premature.status).toBe(1);
 		expect(premature.stderr).toContain("Illegal finding state transition");
 	});
 
-	test("adversarial: ingesting a symlink records the link path and the target's hash", async () => {
-		// Documents current behavior: hashFile stats through symlinks, so the
-		// registered hash is the target's. Path canonicalization and symlink
-		// traversal hardening are tracked gaps (see docs/research review notes);
-		// this test pins today's behavior so a change cannot land silently.
+	test("adversarial: a link is refused, not followed", async () => {
 		const root = scratch();
-		const caseDir = join(root, "case");
-		const target = join(root, "outside", "target.bin");
-		mkdirSync(join(root, "outside"), { recursive: true });
-		mkdirSync(caseDir, { recursive: true });
+		const folder = join(root, "case");
+		const target = join(root, "target.bin");
+		mkdirSync(folder);
 		writeFileSync(target, NOTE);
-		symlinkSync(target, join(root, "link.bin"));
+		symlinkSync(target, join(folder, "link.bin"));
 
-		expect(aidi(["case", "init", ".", "--name", "link-case"], caseDir).status).toBe(0);
-		const ingest = aidi(["case", "ingest", join(root, "link.bin")], caseDir);
-		expect(ingest.status).toBe(0);
+		expect(aidi(["case", "init"], folder).status).toBe(0);
+		const ingest = aidi(["case", "ingest", "link.bin"], folder);
+		expect(ingest.status).toBe(1);
+		expect(ingest.stderr).toContain("links are not followed");
+		expect(readCaseJson(onlyCase()).evidence).toEqual([]);
+	});
 
-		const snapshot = readCaseJson(caseDir);
-		expect(snapshot.evidence).toHaveLength(1);
-		expect(snapshot.evidence[0]!.source.path).toBe(join(root, "link.bin"));
-		expect(snapshot.evidence[0]!.hashes.sha256).toBe(externalSha256(target));
+	test("refuses to make a case of the home folder", () => {
+		const init = aidi(["case", "init"], home);
+		expect(init.status).toBe(1);
+		expect(init.stderr).toContain("too broad");
+		expect(existsSync(join(home, ".aidi"))).toBe(false);
 	});
 });

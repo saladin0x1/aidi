@@ -1,55 +1,39 @@
 /**
- * Case workspace layout: where a case's files live.
- *
- * The layout follows docs/architecture.md. Analysis output never lands next
- * to the source evidence; derived data stays inside the case workspace's
- * own subdirectories.
+ * Which case a command works on (ADR 0009): the case of a folder, a case
+ * directory named directly, or a folder in the earlier layout that holds its
+ * own `case.json`.
  */
-import { existsSync, mkdirSync, statSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { CaseHome } from "@aidi/tool-adapters";
 import { CliError } from "./cli-error.ts";
 
-export const CASE_FILE = "case.json";
-
-export const CASE_DIRECTORIES = ["evidence", "derived", "audit", "indexes", "reports", "working"] as const;
-
-/** Resolves a user-supplied case directory; relative paths resolve against cwd. */
+/** Resolves a user-supplied directory; relative paths resolve against cwd. */
 export function resolveCaseDir(caseDir: string): string {
 	if (caseDir.trim().length === 0) {
 		throw new CliError("case directory must not be empty");
 	}
-	return isAbsolute(caseDir) ? resolve(caseDir) : resolve(process.cwd(), caseDir);
+	return resolve(caseDir);
 }
 
-/** Creates the workspace directories. Refuses to touch an existing case. */
-export function initLayout(caseDir: string): void {
-	if (existsSync(join(caseDir, CASE_FILE))) {
-		throw new CliError(`refusing to initialize: ${join(caseDir, CASE_FILE)} already exists`);
+/** The directory that holds the case's records. Fails closed when the folder has no confirmed case. */
+export function assertCaseDir(given: string): string {
+	const folder = resolveCaseDir(given);
+	if (existsSync(join(folder, "case.json"))) return folder;
+	const location = new CaseHome().locate(folder);
+	switch (location.kind) {
+		case "found":
+		case "own":
+			return location.caseDir;
+		case "moved":
+			throw new CliError(`${folder} was a case at ${location.previousPath}; start aidi there to confirm that it is the same one`);
+		case "replaced":
+			throw new CliError(`${folder} is not the folder its case was made for; start aidi there to choose what to do`);
+		case "refused":
+			throw new CliError(`not an Aïdi case: ${location.reason}`);
+		case "none":
+			throw new CliError(`not an Aïdi case: ${folder} (start aidi there, or run: aidi case init)`);
 	}
-	for (const dir of CASE_DIRECTORIES) {
-		mkdirSync(join(caseDir, dir), { recursive: true });
-	}
-}
-
-/** Verifies the directory is an initialized case; returns the resolved path. */
-export function assertCaseDir(caseDir: string): string {
-	const resolved = resolveCaseDir(caseDir);
-	const caseFile = join(resolved, CASE_FILE);
-	if (!existsSync(caseFile)) {
-		throw new CliError(`not an Aïdi case (missing ${caseFile})`);
-	}
-	if (!statSync(caseFile).isFile()) {
-		throw new CliError(`${caseFile} is not a regular file`);
-	}
-	return resolved;
-}
-
-export function caseFilePath(caseDir: string): string {
-	return join(caseDir, CASE_FILE);
-}
-
-export function auditFilePath(caseDir: string): string {
-	return join(caseDir, "audit", "audit.jsonl");
 }
 
 export function reportFilePath(caseDir: string): string {

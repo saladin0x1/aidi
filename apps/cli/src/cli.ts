@@ -17,7 +17,7 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { type Confidence, type EventId } from "@aidi/core";
-import { IMAGE_RECIPES_DIR, VMD_HELPER_PATH } from "@aidi/tool-adapters";
+import { CaseError, IMAGE_RECIPES_DIR, VMD_HELPER_PATH } from "@aidi/tool-adapters";
 import { runInit } from "./commands/init.ts";
 import { runIngest } from "./commands/ingest.ts";
 import { runList } from "./commands/list.ts";
@@ -111,9 +111,11 @@ function caseDirFrom(flags: Map<string, string[]>): string {
 
 const CASE_USAGE = `aidi case ${CLI_VERSION} — case workspace commands
 
-Usage (inside a case folder, or with --case <dir>):
-  aidi case init [dir] --name <name> [--description <text>]
-                (dir defaults to the current folder)
+You do not need these to start: run 'aidi' in a folder and accept it as a case.
+
+Usage (in the folder of a case, or with --case <dir>):
+  aidi case init [dir] [--name <name>] [--description <text>]
+                make a folder a case without the question, for scripts
   aidi case ingest <file>... [--case <dir>]
   aidi case list [--case <dir>]
   aidi case status [--case <dir>]
@@ -124,9 +126,8 @@ Usage (inside a case folder, or with --case <dir>):
   aidi case report [--case <dir>]
   aidi case help
 
-A case folder contains case.json plus evidence/, derived/, audit/, indexes/,
-reports/, and working/. Commands without --case use the current directory and
-fail closed if it is not a case.
+Records are kept in ~/.aidi/cases/, never in the folder. A folder that holds
+its own case.json, from an earlier version, still works.
 
 'aidi vm …' talks to the VM helper (see 'aidi vm help'). Everything else
 you type after 'aidi' goes to the agent harness
@@ -152,8 +153,8 @@ async function runCaseCommand(rest: readonly string[]): Promise<void> {
 				throw new CliError("init target must be a directory path, not a flag");
 			}
 			runInit({
-				caseDir: resolveCaseDir(target),
-				name: requireFlag(parsed.flags, "name"),
+				folder: target,
+				name: singleFlag(parsed.flags, "name"),
 				description: singleFlag(parsed.flags, "description"),
 			});
 			return;
@@ -183,7 +184,7 @@ async function runCaseCommand(rest: readonly string[]): Promise<void> {
 					.split(",")
 					.map((id) => id.trim())
 					.filter((id) => id.length > 0);
-				runFindingAdd({
+				await runFindingAdd({
 					caseDir,
 					claim: requireFlag(parsed.flags, "claim"),
 					confidence: parseConfidence(confidence) as Confidence,
@@ -202,7 +203,7 @@ async function runCaseCommand(rest: readonly string[]): Promise<void> {
 				if (state !== "confirmed" && state !== "disproved") {
 					throw new CliError("--state must be confirmed or disproved");
 				}
-				runFindingReview({ caseDir, findingId, state });
+				await runFindingReview({ caseDir, findingId, state });
 				return;
 			}
 			throw new CliError("finding needs an action: add or review");
@@ -280,7 +281,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-	if (error instanceof CliError) {
+	if (error instanceof CliError || error instanceof CaseError) {
 		console.error(`error: ${error.message}`);
 	} else {
 		console.error(error);
