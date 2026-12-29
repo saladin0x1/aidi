@@ -461,6 +461,9 @@ export async function startXonshRun(
 			spawnError = errorMessage(error);
 			resolveClosed();
 		});
+		// "close" waits for everyone who holds the output, also a process that was left
+		// behind. The command is over when the runner exits, so stop the rest then.
+		child.on("exit", () => void watcher.stopAll());
 		child.on("close", (code) => {
 			exitCode = code;
 			for (const notify of waiters.splice(0)) notify();

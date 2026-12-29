@@ -103,7 +103,7 @@ if os.fork() == 0:
     os._exit(0)
 while not os.path.exists(os.environ["HOME"] + "/pid") or not open(os.environ["HOME"] + "/pid").read():
     time.sleep(0.01)
-print(open(os.environ["HOME"] + "/pid").read())`;
+print(open(os.environ["HOME"] + "/pid").read(), flush=True)`;
 
 const isRunning = (pid: number) => {
 	try {
@@ -372,11 +372,22 @@ while not os.path.exists(hops):
 		expect(hops()).toBe(atEnd);
 	});
 
-	test("the time limit holds for a process that keeps the output open", async () => {
+	// Escape run 3 lost two minutes on each of three calls to this.
+	test("does not wait for a leftover process that keeps the output open", async () => {
 		const installation = discovery.ok ? discovery.installation : (undefined as never);
 		const pending = await startXonshRun(installation, lab().sandbox, runaway(true));
 		const started = Date.now();
-		const result = await pending.execute({ timeoutMs: 1500, maxOutputBytes: 1024 });
+		const result = await pending.execute({ timeoutMs: 60_000, maxOutputBytes: 1024 });
+		expect(result).toMatchObject({ status: "exited", exitCode: 0, stoppedProcesses: 1 });
+		expect(Date.now() - started).toBeLessThan(10_000);
+		expect(isRunning(Number(result.output))).toBe(false);
+	});
+
+	test("the time limit also stops a process that left the group", async () => {
+		const installation = discovery.ok ? discovery.installation : (undefined as never);
+		const pending = await startXonshRun(installation, lab().sandbox, `${runaway(true)}\ntime.sleep(60)`);
+		const started = Date.now();
+		const result = await pending.execute({ timeoutMs: 2500, maxOutputBytes: 1024 });
 		expect(result.status).toBe("timed-out");
 		expect(Date.now() - started).toBeLessThan(6000);
 		expect(isRunning(Number(result.output))).toBe(false);
