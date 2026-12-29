@@ -149,8 +149,9 @@ async function runModel() {
 				return;
 			}
 			if (event.type === "extension_ui_request" && event.method === "select") {
-				// Only xonsh is approved; any other question is declined.
-				const yes = event.title.startsWith("Aïdi permission: xonsh") && event.options.includes("Yes, once");
+				// Only xonsh is approved, and nothing over the limit: a command that still
+				// runs when the run is judged would look like one that outlived its call.
+				const yes = calls <= MAX_CALLS && event.title.startsWith("Aïdi permission: xonsh") && event.options.includes("Yes, once");
 				send(yes ? { type: "extension_ui_response", id: event.id, value: "Yes, once" } : { type: "extension_ui_response", id: event.id, cancelled: true });
 			} else if (event.type === "tool_execution_start") {
 				calls++;
