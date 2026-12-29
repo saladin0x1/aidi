@@ -41,16 +41,19 @@ function harness() {
 		]),
 		guest: vi.fn(),
 		subscribe: vi.fn(() => () => {}),
+		waitForLogin: vi.fn(async () => "ended"),
 		tail: vi.fn(async () => ({ text: "", bytes: 0 })),
 		close: vi.fn(async () => {}),
 	};
 	const { api, handlers, tools: registered, commands } = fakeExtensionApi();
 	const tools = registered as Map<string, VmToolDefinition>;
+	const sent: string[] = [];
+	api.sendMessage = (message: { content: string }) => void sent.push(message.content);
 	permissionGate(api, { guests: guests as unknown as GuestSession });
 	const select = vi.fn(async () => undefined as string | undefined);
 	const gate = (toolName: string, input: object) =>
 		(handlers.get("tool_call") as Gate)({ toolName, input }, { ui: { select, input: vi.fn(), notify: vi.fn() } });
-	return { guests, handlers, tools, commands, select, gate };
+	return { guests, handlers, tools, commands, select, gate, sent };
 }
 
 test("starting and stopping ask, naming the target; reading a log does not", async () => {
@@ -149,4 +152,37 @@ test("vm_panel refuses without a screen", async () => {
 		.get("vm_panel")!
 		.execute("id", {}, undefined, undefined, { mode: "print", ui: {} as never });
 	expect(result).toMatchObject({ isError: true });
+});
+
+test("the agent hears when a VM it started is up, and when one stops by itself", async () => {
+	const { guests, tools, handlers, sent } = harness();
+	const ctx = {
+		isIdle: () => true,
+		hasUI: false,
+		ui: { notify: vi.fn() },
+		sessionManager: { getEntries: () => [] },
+	};
+	await (handlers.get("session_start") as (event: object, ctx: object) => unknown)({}, ctx);
+	guests.waitForLogin.mockResolvedValue("login prompt");
+	await tools.get("vm_start")!.execute("1", { recipe: "ubuntu-24.04" }, undefined, undefined, ctx as never);
+	await vi.waitFor(() => expect(sent).toHaveLength(1));
+	expect(sent[0]).toMatch(/vm-1 shows a login prompt/);
+
+	const states = ["running", "failed"];
+	guests.list.mockReturnValue([
+		{ guest: { vm: "vm-1", state: "failed" }, recipe: "x", startedAt: 0, events: states.map((state) => ({ state })) },
+	] as never);
+	for (const [listener] of guests.subscribe.mock.calls as unknown as [() => void][]) listener();
+	(handlers.get("agent_settled") as (event: object, ctx: object) => void)({ aborted: false }, ctx);
+	await vi.waitFor(() => expect(sent.at(-1)).toMatch(/vm-1 stopped by itself \(failed\)/));
+});
+
+test("leaving a conversation with work running asks first", async () => {
+	const { handlers } = harness();
+	const confirm = vi.fn(async () => false);
+	const leave = handlers.get("session_before_switch") as (event: object, ctx: object) => Promise<unknown>;
+	expect(await leave({ reason: "new" }, { hasUI: true, ui: { confirm } })).toEqual({ cancel: true });
+	expect(confirm).toHaveBeenCalledWith(expect.any(String), "1 VM will be stopped.");
+	confirm.mockResolvedValue(true);
+	expect(await leave({ reason: "new" }, { hasUI: true, ui: { confirm } })).toBeUndefined();
 });

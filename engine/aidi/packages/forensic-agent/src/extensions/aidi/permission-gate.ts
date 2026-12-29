@@ -32,9 +32,12 @@ import {
 	parsePolicy,
 	type ShellAnalysis,
 } from "@aidi/core";
-import { GuestSession } from "@aidi/tool-adapters";
+import { GuestSession, TaskSession } from "@aidi/tool-adapters";
+import { TaskNotices } from "./task-notices.ts";
+import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
+import { VmPanelHost } from "./vm-panel.ts";
 import { registerVmTools, VM_TOOLS, type VmExtensionApi } from "./vm-tools.ts";
-import { XONSH_TOOL, XonshCalls, xonshToolDefinition } from "./xonsh-tool.ts";
+import { realXonshAdapter, timeLimitSeconds, XONSH_TOOL, XonshCalls, xonshToolDefinition } from "./xonsh-tool.ts";
 
 /** Structural contract with the engine's tool_call event. */
 interface ToolCallEvent {
@@ -54,6 +57,7 @@ interface GateContext {
 	readonly ui: GateUi;
 	/** The session's working directory; the case folder for xonsh calls. */
 	readonly cwd?: string;
+	readonly mode?: string;
 }
 
 type GateResult = { block?: boolean; reason?: string } | undefined;
@@ -69,6 +73,8 @@ export interface PermissionGateOptions {
 	readonly xonsh?: XonshCalls;
 	/** Replaces the real aidi-vmd session; used by tests. */
 	readonly guests?: GuestSession;
+	/** Replaces this conversation's background tasks; used by tests. */
+	readonly tasks?: TaskSession;
 }
 
 interface LoadedPolicy {
@@ -118,6 +124,9 @@ function requestFrom(event: ToolCallEvent): PermissionRequest {
 	if (VM_TOOLS.has(event.toolName)) {
 		const resource = event.toolName === "vm_start" ? input.recipe : input.vm;
 		return { tool: event.toolName, ...(typeof resource === "string" ? { resource } : {}) };
+	}
+	if (TASK_TOOLS.has(event.toolName)) {
+		return { tool: event.toolName, ...(typeof input.task === "string" ? { resource: input.task } : {}) };
 	}
 	return { tool: event.toolName, command, path };
 }
@@ -172,6 +181,11 @@ function automaticScope(decision: PermissionDecision): "default" | "guard" | "po
 	return "policy";
 }
 
+function duration(seconds: number): string {
+	if (seconds < 120) return `${seconds} seconds`;
+	return seconds < 7200 ? `${Math.round(seconds / 60)} minutes` : `${Math.round(seconds / 3600)} hours`;
+}
+
 /**
  * Display lines for a parsed shell command, for the approval prompt: one line
  * per program and per Python statement. The prompt title already shows the
@@ -194,7 +208,7 @@ function describeAnalysis(analysis: ShellAnalysis): string[] {
 }
 
 export default function permissionGate(
-	pi: GateExtensionApi & VmExtensionApi,
+	pi: GateExtensionApi & VmExtensionApi & TaskExtensionApi,
 	options: PermissionGateOptions = {},
 ): void {
 	const agentDir = process.env.AIDI_CODING_AGENT_DIR ?? join(homedir(), ".aidi", "agent");
@@ -202,7 +216,9 @@ export default function permissionGate(
 	const auditPath = join(agentDir, "permission-audit.jsonl");
 	let lastPolicyError: string | undefined;
 	const sessionApprovals = new Map<string, SessionApproval>();
-	const xonsh = options.xonsh ?? new XonshCalls();
+	const tasks = options.tasks ?? new TaskSession();
+	const guests = options.guests ?? new GuestSession();
+	const xonsh = options.xonsh ?? new XonshCalls(realXonshAdapter, tasks);
 	pi.registerTool(xonshToolDefinition(xonsh));
 	pi.registerFlag("permission-gate", {
 		type: "boolean",
@@ -210,7 +226,7 @@ export default function permissionGate(
 	});
 
 	/**
-	 * Records what the user does directly in the VM panel. Their keypress is the
+	 * Records what the user does directly in the panel. Their keypress is the
 	 * approval, but a deny rule still refuses it. Returns the refusal, if any.
 	 */
 	const authorizeUser = (tool: string, resource: string, ui: Pick<GateUi, "notify">): string | undefined => {
@@ -233,7 +249,10 @@ export default function permissionGate(
 		});
 		return denied ? decision.reason : undefined;
 	};
-	registerVmTools(pi, options.guests ?? new GuestSession(), authorizeUser);
+	const panel = new VmPanelHost(guests, tasks, authorizeUser);
+	const notices = new TaskNotices(pi);
+	registerVmTools(pi, guests, panel, notices);
+	registerTaskTools(pi, tasks, guests, panel, notices);
 
 	/**
 	 * Applies a decision: records it, prompts when it asks, and returns a block
@@ -353,17 +372,41 @@ export default function permissionGate(
 	 */
 	async function gateXonsh(event: ToolCallEvent, ctx: GateContext, policy: PermissionPolicy): Promise<GateResult> {
 		const command = typeof event.input?.command === "string" ? event.input.command : undefined;
-		const request: PermissionRequest = { tool: event.toolName, command };
+		const background = event.input?.background === true;
+		const params = {
+			command: command ?? "",
+			background,
+			...(typeof event.input?.timeout === "number" ? { timeout: event.input.timeout } : {}),
+		};
+		// A remembered approval covers neither another mode nor a longer background run.
+		const request: PermissionRequest = {
+			tool: event.toolName,
+			command,
+			...(background ? { resource: `background ${timeLimitSeconds(params)}` } : {}),
+		};
 		const refuse = async (reason: string) =>
 			(await settle(ctx, request, { effect: "deny", reason, via: "default" })) ?? { block: true, reason };
 		if (command === undefined || command.trim().length === 0) return refuse("xonsh needs a non-empty command string");
 		if (!event.toolCallId) return refuse("xonsh call has no tool call id; refusing to run it");
 
-		const prepared = await xonsh.prepare(ctx.cwd ?? process.cwd(), command);
+		if (background) {
+			if (ctx.mode === "print" || ctx.mode === "json") {
+				return refuse("background tasks need an interactive session: this one ends before they do");
+			}
+			const refusal = xonsh.backgroundRefusal();
+			if (refusal) return refuse(refusal);
+		}
+
+		const caseDir = ctx.cwd ?? process.cwd();
+		const prepared = await xonsh.prepare(caseDir, command);
 		if (!prepared.ok) return refuse(prepared.reason);
 
 		const { decision, reasons } = evaluateShellAnalysis(policy, XONSH_TOOL, prepared.run.analysis);
-		const details = [...describeAnalysis(prepared.run.analysis), ...reasons.map((reason) => `why asking: ${reason}`)];
+		const details = [
+			...(background ? [`keeps running in the background for up to ${duration(timeLimitSeconds(params))}`] : []),
+			...describeAnalysis(prepared.run.analysis),
+			...reasons.map((reason) => `why asking: ${reason}`),
+		];
 		const blocked = await settle(ctx, request, decision, decision.effect === "ask" ? details : []);
 		if (blocked) {
 			prepared.run.cancel();
@@ -371,7 +414,7 @@ export default function permissionGate(
 				? { block: true, reason: `${blocked.reason} (${reasons.join("; ")})` }
 				: blocked;
 		}
-		xonsh.approve(event.toolCallId, command, prepared.run);
+		xonsh.approve(event.toolCallId, params, caseDir, prepared.run);
 		return undefined;
 	}
 

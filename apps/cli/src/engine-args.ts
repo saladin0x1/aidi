@@ -21,11 +21,12 @@
  */
 
 /**
- * The default loadout: read-only built-ins, the sandboxed xonsh shell, and the
- * disposable-guest tools. The gate registers the last two inactive, so they
+ * The default loadout: read-only built-ins, the sandboxed xonsh shell and its
+ * background tasks (ADR 0012), and the disposable-guest tools. The gate
+ * registers all but the built-ins inactive, so they
  * are on only because this list names them; `--tools -xonsh` turns one off.
  */
-export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh,vm_list,vm_start,vm_log,vm_stop,vm_panel";
+export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel";
 
 /**
  * The engine recognizes these subcommands only as the leading arguments, so a

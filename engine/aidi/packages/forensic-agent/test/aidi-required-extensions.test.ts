@@ -20,6 +20,9 @@ test("the permission gate and VM features load even when extensions are turned o
 		const aidi = extensions.find((extension) => extension.path === "<inline:aidi>");
 		expect(aidi?.handlers.get("tool_call")).toHaveLength(1);
 		expect([...(aidi?.tools.keys() ?? [])].sort()).toEqual([
+			"task_list",
+			"task_output",
+			"task_stop",
 			"vm_list",
 			"vm_log",
 			"vm_panel",
@@ -28,6 +31,7 @@ test("the permission gate and VM features load even when extensions are turned o
 			"xonsh",
 		]);
 		expect(aidi?.commands.has("vms")).toBe(true);
+		expect(aidi?.commands.has("tasks")).toBe(true);
 		expect(aidi?.flags.has("permission-gate")).toBe(true);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });

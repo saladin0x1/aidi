@@ -169,6 +169,14 @@ const APP_KEYBINDINGS = {
 		defaultKeys: "shift+ctrl+o",
 		description: "Tree filter: cycle backward",
 	},
+	"app.panel.stop": {
+		defaultKeys: "x",
+		description: "Panel: stop the selected task or VM",
+	},
+	"app.panel.close": {
+		defaultKeys: "q",
+		description: "Panel: close it",
+	},
 } as const satisfies KeybindingDefinitions;
 
 export type AppKeybinding = keyof typeof APP_KEYBINDINGS;

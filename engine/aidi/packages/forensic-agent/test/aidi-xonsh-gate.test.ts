@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCase, InMemoryCaseStore, type ShellAnalysis, snapshotCaseStore } from "@aidi/core";
-import type { PendingXonshRun, XonshExecuteOptions, XonshRunResult } from "@aidi/tool-adapters";
+import { type PendingXonshRun, TaskSession, type XonshExecuteOptions, type XonshRunResult } from "@aidi/tool-adapters";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import permissionGate from "../src/extensions/aidi/permission-gate.ts";
 import { type XonshAdapterPort, XonshCalls, type xonshToolDefinition } from "../src/extensions/aidi/xonsh-tool.ts";
@@ -95,7 +95,7 @@ function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolea
 		},
 	};
 	const fake = fakeExtensionApi();
-	permissionGate(fake.api, { xonsh: new XonshCalls(adapter) });
+	permissionGate(fake.api, { xonsh: new XonshCalls(adapter, new TaskSession()) });
 	const handler = fake.handlers.get("tool_call") as Handler;
 	const tool = fake.tools.get("xonsh") as Tool;
 	return { handler, tool, caseDir, agentDir, started };
@@ -242,5 +242,36 @@ describe("xonsh through the permission gate", () => {
 		expect(audit).toContain('"tool":"xonsh"');
 		expect(audit).toContain('"decision":"allow"');
 		expect(audit).not.toContain("secret-case-path");
+	});
+
+	describe("background runs", () => {
+		const call = (id: string, more: object = {}) => ({
+			toolName: "xonsh",
+			toolCallId: id,
+			input: { command: "sleep 5", ...more },
+		});
+
+		test("the question says how long it keeps running, and a foreground approval does not cover it", async () => {
+			const { handler, caseDir } = setup(fakeRun(literal(["sleep", "5"])).run);
+			const remember = ui("Yes, for this session (exact request)");
+			expect(await handler(call("1"), { ui: remember, cwd: caseDir })).toBeUndefined();
+			expect(await handler(call("2"), { ui: remember, cwd: caseDir })).toBeUndefined();
+			expect(remember.select).toHaveBeenCalledTimes(1);
+			await handler(call("3", { background: true, timeout: 10_800 }), { ui: remember, cwd: caseDir });
+			expect(remember.select).toHaveBeenCalledTimes(2);
+			expect(remember.select.mock.calls[1]![0]).toContain("keeps running in the background for up to 3 hours");
+			await handler(call("4", { background: true, timeout: 10_800 }), { ui: remember, cwd: caseDir });
+			expect(remember.select).toHaveBeenCalledTimes(2);
+			await handler(call("5", { background: true, timeout: 86_400 }), { ui: remember, cwd: caseDir });
+			expect(remember.select).toHaveBeenCalledTimes(3);
+		});
+
+		test("are refused without starting anything when nobody will be there for the end", async () => {
+			const { handler, caseDir, started } = setup(fakeRun(literal(["sleep", "5"])).run);
+			const print = { ui: ui(), cwd: caseDir, mode: "print" };
+			const refused = await handler(call("1", { background: true }), print);
+			expect(refused).toMatchObject({ block: true, reason: expect.stringContaining("interactive session") });
+			expect(started.count).toBe(0);
+		});
 	});
 });

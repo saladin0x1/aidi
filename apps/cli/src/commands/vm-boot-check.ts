@@ -19,17 +19,11 @@ export async function runVmBootCheck(args: readonly string[], helperPath: string
 		for (let run = 1; run <= times; run++) {
 			const started = Date.now();
 			const { vm } = await guests.start(recipe);
-			let console = "";
-			let offset = 0;
-			while (!/ login: *$/m.test(console)) {
-				const left = started + BOOT_LIMIT_MS - Date.now();
-				if (left <= 0) throw new CliError(`${vm} showed no login prompt within ${BOOT_LIMIT_MS / 1000} s`);
-				const log = await guests.log(vm, offset, left);
-				console = (console + log.text).slice(-4096);
-				offset = log.nextOffset;
-				if (log.state === "stopped" || log.state === "failed") {
-					throw new CliError(`${vm} ended before its login prompt: ${log.state} ${guests.guest(vm).reason ?? ""}`);
-				}
+			const outcome = await guests.waitForLogin(vm, BOOT_LIMIT_MS);
+			if (outcome === "no login prompt") throw new CliError(`${vm} showed no login prompt within ${BOOT_LIMIT_MS / 1000} s`);
+			if (outcome === "ended") {
+				const { state, reason } = guests.guest(vm);
+				throw new CliError(`${vm} ended before its login prompt: ${state} ${reason ?? ""}`);
 			}
 			const booted = Date.now();
 			const last = await guests.destroy(vm);

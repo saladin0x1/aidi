@@ -1,18 +1,21 @@
 /**
  * The agent's disposable-guest tools and the `/vms` command (ADR 0006,
  * decisions 9 and 15). They do nothing beyond list, boot, observe, and
- * destroy: no command runs in a guest and no file enters or leaves one.
+ * destroy: no command runs in a guest and no file enters or leaves one. A note
+ * tells the agent when a guest it started is up or has stopped (ADR 0012).
  *
  * The permission gate decides each call first. Console output is written by
  * the guest, so it is returned as marked, untrusted data.
  */
-import { type GuestSession, GuestSessionError, VmdError } from "@aidi/tool-adapters";
+import { type GuestSession, GuestSessionError, TaskSessionError, VmdError } from "@aidi/tool-adapters";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
-import { VmPanelHost } from "./vm-panel.ts";
+import type { TaskNotices } from "./task-notices.ts";
+import type { VmPanelHost } from "./vm-panel.ts";
 
 export const VM_TOOLS: ReadonlySet<string> = new Set(["vm_list", "vm_start", "vm_log", "vm_stop", "vm_panel"]);
 
 const MAX_WAIT_SECONDS = 60;
+const BOOT_LIMIT_MS = 120_000;
 
 interface VmToolResult {
 	readonly content: { readonly type: "text"; readonly text: string }[];
@@ -49,25 +52,25 @@ export interface VmExtensionApi {
 	): void;
 }
 
-function ok(text: string, details: Readonly<Record<string, unknown>>): VmToolResult {
+export function ok(text: string, details: Readonly<Record<string, unknown>>): VmToolResult {
 	return { content: [{ type: "text", text }], details, isError: false };
 }
 
-function stringParam(params: unknown, name: string): string {
+export function stringParam(params: unknown, name: string): string {
 	const value = (params as Record<string, unknown> | null)?.[name];
 	if (typeof value !== "string" || value.length === 0)
 		throw new GuestSessionError(`${name} must be a non-empty string`);
 	return value;
 }
 
-function numberParam(params: unknown, name: string, max: number): number {
+export function numberParam(params: unknown, name: string, max: number): number {
 	const value = (params as Record<string, unknown> | null)?.[name] ?? 0;
 	if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
 		throw new GuestSessionError(`${name} must be a non-negative number`);
 	return Math.min(Math.floor(value), max);
 }
 
-function tool(
+export function tool(
 	name: string,
 	promptSnippet: string,
 	description: string,
@@ -87,7 +90,8 @@ function tool(
 			try {
 				return await run(params, signal, ctx);
 			} catch (error) {
-				if (!(error instanceof GuestSessionError || error instanceof VmdError)) throw error;
+				const expected = [GuestSessionError, TaskSessionError, VmdError].some((kind) => error instanceof kind);
+				if (!expected || !(error instanceof Error)) throw error;
 				return {
 					content: [{ type: "text", text: `${name} failed: ${error.message}` }],
 					details: { status: "failed" },
@@ -101,15 +105,47 @@ function tool(
 export function registerVmTools(
 	pi: VmExtensionApi,
 	guests: GuestSession,
-	authorizeUser: (tool: string, resource: string, ui: ExtensionContext["ui"]) => string | undefined,
+	panel: VmPanelHost,
+	notices: TaskNotices,
 ): void {
-	const panel = new VmPanelHost(guests, authorizeUser);
+	/** Guests the agent started and has not been told the end of. */
+	const watched = new Set<string>();
+	const watch = async (vm: string) => {
+		watched.add(vm);
+		const started = Date.now();
+		// Fails when the guest is destroyed or the session closes, and then there is nothing to report.
+		const result = await guests.waitForLogin(vm, BOOT_LIMIT_MS).catch(() => undefined);
+		if (!watched.has(vm) || result === undefined || result === "ended") return;
+		const up = result === "login prompt";
+		notices.add({
+			id: `${vm} boot`,
+			text: up
+				? `${vm} shows a login prompt on its console after ${Math.round((Date.now() - started) / 1000)} s, so it seems to be up.`
+				: `${vm} has shown no login prompt after ${BOOT_LIMIT_MS / 1000} s. Read vm_log to see why.`,
+			failed: !up,
+			wakes: true,
+		});
+	};
+	guests.subscribe(() => {
+		for (const { guest, events } of guests.list()) {
+			if (!watched.has(guest.vm) || (guest.state !== "stopped" && guest.state !== "failed")) continue;
+			watched.delete(guest.vm);
+			// A guest that was asked to stop is no news.
+			if (events.some(({ state }) => state === "stopping")) continue;
+			notices.add({
+				id: `${guest.vm} end`,
+				text: `${guest.vm} stopped by itself (${guest.state}). Its console log stays readable until vm_stop deletes it.`,
+				failed: true,
+				wakes: true,
+			});
+		}
+	});
 	pi.registerCommand("vms", {
 		description: "Images this Mac can boot and this session's virtual machines (/vms close hides the panel)",
 		handler: async (args, ctx) => {
 			if (args.trim() === "close") {
 				if (!panel.hide()) ctx.ui.notify("The VM panel is not open", "info");
-			} else if (ctx.mode === "tui") panel.show(ctx, { focus: true });
+			} else if (ctx.mode === "tui") panel.show(ctx, { focus: true, scope: "vms" });
 			else ctx.ui.notify("/vms needs an interactive session", "warning");
 		},
 	});
@@ -175,13 +211,14 @@ export function registerVmTools(
 		tool(
 			"vm_start",
 			"Start a fresh, disposable Linux VM from a golden image (no network)",
-			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; the login prompt usually appears in vm_log within about 10 seconds.
+			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; a note tells you when it shows a login prompt, usually within about 10 seconds, so do not poll vm_log.
 
 Every VM is a fresh copy, starts once, and has no network and no shared folders. You can watch it boot, but you cannot yet log in, run commands in it, or move files in or out. Do not use it for malware. Stop each VM with vm_stop when you are done; all of them are destroyed when the session ends.`,
 			{ recipe: { type: "string", description: "Golden image recipe, for example ubuntu-24.04" } },
 			["recipe"],
 			async (params) => {
 				const guest = await guests.start(stringParam(params, "recipe"));
+				void watch(guest.vm);
 				return ok(`${guest.vm} is ${guest.state} from golden image sha256 ${guest.image}.`, {
 					vm: guest.vm,
 					state: guest.state,
@@ -240,7 +277,9 @@ Every VM is a fresh copy, starts once, and has no network and no shared folders.
 			{ vm },
 			["vm"],
 			async (params) => {
-				const last = await guests.destroy(stringParam(params, "vm"));
+				const vm = stringParam(params, "vm");
+				watched.delete(vm);
+				const last = await guests.destroy(vm);
 				return ok(`${last.vm} ${last.state}${last.reason ? ` (${last.reason})` : ""} and was deleted.`, {
 					vm: last.vm,
 					state: last.state,

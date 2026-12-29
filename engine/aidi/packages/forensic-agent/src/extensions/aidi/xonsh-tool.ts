@@ -16,6 +16,7 @@ import {
 	type PendingXonshRun,
 	prepareSandbox,
 	startXonshRun,
+	type TaskSession,
 	type XonshDiscovery,
 	type XonshInstallation,
 	type XonshRunResult,
@@ -26,6 +27,8 @@ export const XONSH_TOOL = "xonsh";
 
 const DEFAULT_TIMEOUT_SECONDS = 120;
 const MAX_TIMEOUT_SECONDS = 600;
+const DEFAULT_BACKGROUND_SECONDS = 3600;
+const MAX_BACKGROUND_SECONDS = 24 * 3600;
 const MAX_OUTPUT_BYTES = 50 * 1024;
 /** An approved run not executed within this window is discarded. */
 const APPROVAL_TTL_MS = 120_000;
@@ -50,12 +53,28 @@ export type PreparedXonshCall =
 export interface XonshParams {
 	readonly command: string;
 	readonly timeout?: number;
+	readonly background?: boolean;
+}
+
+/** The time limit a call gets: what it asks for, within the bounds of its mode. */
+export function timeLimitSeconds({ timeout, background }: Pick<XonshParams, "timeout" | "background">): number {
+	const [normal, most] = background
+		? [DEFAULT_BACKGROUND_SECONDS, MAX_BACKGROUND_SECONDS]
+		: [DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS];
+	const requested = typeof timeout === "number" && Number.isFinite(timeout) ? timeout : normal;
+	return Math.min(Math.max(Math.ceil(requested), 1), most);
+}
+
+/** What the question showed; a call that differs from it does not run. Only a background question names a limit. */
+function approvedShape({ command, background, timeout }: XonshParams): string {
+	return JSON.stringify(background ? [command, timeLimitSeconds({ timeout, background })] : [command]);
 }
 
 export interface XonshToolResult {
 	readonly content: { readonly type: "text"; readonly text: string }[];
 	readonly details: {
-		readonly status: XonshRunResult["status"] | "not-approved";
+		readonly status: XonshRunResult["status"] | "not-approved" | "started";
+		readonly task?: string;
 		readonly exitCode?: number;
 		readonly truncated: boolean;
 	};
@@ -114,13 +133,26 @@ function formatResult(result: XonshRunResult, timeoutSeconds: number): XonshTool
 export class XonshCalls {
 	private readonly adapter: XonshAdapterPort;
 	private installation: XonshInstallation | undefined;
+	private readonly tasks: TaskSession | undefined;
 	private readonly approved = new Map<
 		string,
-		{ readonly command: string; readonly run: PendingXonshRun; readonly timer: ReturnType<typeof setTimeout> }
+		{
+			readonly shape: string;
+			readonly caseDir: string;
+			readonly run: PendingXonshRun;
+			readonly timer: ReturnType<typeof setTimeout>;
+		}
 	>();
 
-	constructor(adapter: XonshAdapterPort = realXonshAdapter) {
+	/** Without `tasks`, background runs are refused. */
+	constructor(adapter: XonshAdapterPort = realXonshAdapter, tasks?: TaskSession) {
 		this.adapter = adapter;
+		this.tasks = tasks;
+	}
+
+	/** Why a background run cannot start now, if it cannot. */
+	backgroundRefusal(): string | undefined {
+		return this.tasks ? this.tasks.refusal() : "background tasks are not available here";
 	}
 
 	/** Parses the command in a fresh sandboxed runner. Nothing has run when this resolves. */
@@ -145,11 +177,11 @@ export class XonshCalls {
 	}
 
 	/** Holds an approved run for one tool call; it is discarded if not executed in time. */
-	approve(toolCallId: string, command: string, run: PendingXonshRun): void {
+	approve(toolCallId: string, params: XonshParams, caseDir: string, run: PendingXonshRun): void {
 		this.discard(toolCallId);
 		const timer = setTimeout(() => this.discard(toolCallId), APPROVAL_TTL_MS);
 		timer.unref?.();
-		this.approved.set(toolCallId, { command, run, timer });
+		this.approved.set(toolCallId, { shape: approvedShape(params), caseDir, run, timer });
 	}
 
 	discard(toolCallId: string): void {
@@ -166,21 +198,44 @@ export class XonshCalls {
 		if (!entry) return refused("Not run: the permission gate did not approve this xonsh call.");
 		clearTimeout(entry.timer);
 		this.approved.delete(toolCallId);
-		if (entry.command !== params.command) {
+		if (entry.shape !== approvedShape(params)) {
 			entry.run.cancel();
-			return refused("Not run: the command changed after it was approved.");
+			return refused("Not run: the call changed after it was approved.");
 		}
-		const requested =
-			typeof params.timeout === "number" && Number.isFinite(params.timeout)
-				? params.timeout
-				: DEFAULT_TIMEOUT_SECONDS;
-		const timeoutSeconds = Math.min(Math.max(Math.ceil(requested), 1), MAX_TIMEOUT_SECONDS);
+		const timeoutSeconds = timeLimitSeconds(params);
+		if (params.background) return this.startTask(entry, params.command, timeoutSeconds);
 		const result = await entry.run.execute({
 			timeoutMs: timeoutSeconds * 1000,
 			maxOutputBytes: MAX_OUTPUT_BYTES,
 			...(signal ? { signal } : {}),
 		});
 		return formatResult(result, timeoutSeconds);
+	}
+
+	private startTask(
+		{ run, caseDir }: { readonly run: PendingXonshRun; readonly caseDir: string },
+		command: string,
+		limitSeconds: number,
+	): XonshToolResult {
+		if (!this.tasks) {
+			run.cancel();
+			return refused("Not run: background tasks are not available here.");
+		}
+		try {
+			const { id } = this.tasks.start(run, { command, caseDir, limitMs: limitSeconds * 1000 });
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Started as ${id}. It runs in the background for at most ${limitSeconds} s. You will get a note when it ends, so do not wait for it or keep checking: go on with other work, or end your turn.`,
+					},
+				],
+				details: { status: "started", task: id, truncated: false },
+				isError: false,
+			};
+		} catch (error) {
+			return refused(`Not run: ${message(error)}`);
+		}
 	}
 }
 
@@ -194,6 +249,8 @@ Sandbox, enforced by macOS Seatbelt (approval never widens it):
 - Nothing inside the case folder and no evidence file can be executed.
 
 Approval: the command is parsed before anything runs. Plain commands with literal arguments can match the user's allow rules. Python code, $(...), @(...), redirects, environment expansion, and programs that run other code (bash, python, osascript, xargs, find -exec, ...) always ask the user. Commands that do not parse are refused.
+
+Background: set background to true for work that may take more than a minute or two, such as hashing or searching a large image. The call returns a task id at once and a note tells you when the task ends. Read output with task_output and stop it with task_stop. Tasks stop when the conversation ends.
 
 This is xonsh, NOT bash: each line parses as Python first, then as a subprocess call.
 - && and || work, as do Python's and/or. Heredocs (<<EOF) do not; VAR=value cmd is read as a program named VAR=value; use $VAR = "value" on its own line instead.
@@ -210,8 +267,12 @@ const PARAMETERS = {
 		timeout: {
 			type: "number",
 			minimum: 1,
-			maximum: MAX_TIMEOUT_SECONDS,
-			description: `Timeout in seconds (default ${DEFAULT_TIMEOUT_SECONDS}, maximum ${MAX_TIMEOUT_SECONDS})`,
+			maximum: MAX_BACKGROUND_SECONDS,
+			description: `Time limit in seconds: default ${DEFAULT_TIMEOUT_SECONDS} and at most ${MAX_TIMEOUT_SECONDS}, or in the background default ${DEFAULT_BACKGROUND_SECONDS} and at most ${MAX_BACKGROUND_SECONDS}`,
+		},
+		background: {
+			type: "boolean",
+			description: "Return at once with a task id and keep the command running (default false)",
 		},
 	},
 	required: ["command"],

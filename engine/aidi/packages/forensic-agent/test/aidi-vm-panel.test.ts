@@ -1,6 +1,7 @@
-import type { AvailableImage, GuestRecord, GuestSession } from "@aidi/tool-adapters";
-import { visibleWidth } from "@aidi/tui";
-import { afterEach, expect, test, vi } from "vitest";
+import type { AvailableImage, GuestRecord, GuestSession, TaskRecord, TaskSession } from "@aidi/tool-adapters";
+import { setKeybindings, visibleWidth } from "@aidi/tui";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { KeybindingsManager } from "../src/core/keybindings.ts";
 import { sanitizeGuestLine, VmPanel } from "../src/extensions/aidi/vm-panel.ts";
 
 const IMAGES: AvailableImage[] = [
@@ -15,11 +16,35 @@ const record = (vm: string, state: GuestRecord["guest"]["state"]): GuestRecord =
 });
 
 const open: VmPanel[] = [];
+beforeEach(() => setKeybindings(new KeybindingsManager()));
 afterEach(() => {
 	for (const panel of open.splice(0)) panel.dispose();
 });
 
-async function setup(records: GuestRecord[] = [], refusal?: string) {
+const task = (id: string, change: Partial<TaskRecord> = {}): TaskRecord => ({
+	id,
+	command: "shasum -a 256 \x1b[31mimage.dd",
+	state: "running",
+	exitCode: null,
+	reason: null,
+	stoppedBy: null,
+	startedAt: Date.now() - 61_000,
+	endedAt: null,
+	limitMs: 3_600_000,
+	outputPath: "/x",
+	outputBytes: 12,
+	droppedBytes: 0,
+	...change,
+});
+
+async function setup(records: GuestRecord[] = [], refusal?: string, taskRecords: TaskRecord[] = []) {
+	const tasks = {
+		list: () => taskRecords,
+		running: () => taskRecords.filter(({ endedAt }) => endedAt === null),
+		subscribe: () => () => {},
+		output: async () => ({ text: "hashing\n", nextOffset: 8, more: false }),
+		stop: vi.fn(async () => {}),
+	};
 	const guests = {
 		images: async () => IMAGES,
 		findOrphans: async () => {},
@@ -36,6 +61,7 @@ async function setup(records: GuestRecord[] = [], refusal?: string) {
 	const close = vi.fn();
 	const panel = new VmPanel({
 		guests: guests as unknown as GuestSession,
+		tasks: tasks as unknown as TaskSession,
 		theme: { fg: (_token, text) => text, bold: (text) => text },
 		keys: { matches: (data, id) => data === id },
 		authorize,
@@ -45,7 +71,7 @@ async function setup(records: GuestRecord[] = [], refusal?: string) {
 	open.push(panel);
 	panel.focused = true;
 	await panel.load();
-	return { panel, guests, authorize, close, text: () => panel.render(70).join("\n") };
+	return { panel, guests, tasks, authorize, close, text: () => panel.render(70).join("\n") };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -77,7 +103,7 @@ test("starting a VM takes a confirmation, is authorized, and opens it", async ()
 test("a deny rule stops the user's action too", async () => {
 	const { panel, guests, text } = await setup([record("vm-1", "running")], "blocked by rule");
 	panel.show("vm-1");
-	panel.handleInput("x");
+	panel.handleInput("app.panel.stop");
 	expect(text()).toContain("Stop vm-1 and delete it?");
 	panel.handleInput("tui.select.confirm");
 	expect(guests.destroy).not.toHaveBeenCalled();
@@ -98,6 +124,35 @@ test("shows console text as plain lines, and returns to the list when the guest 
 	expect(close).toHaveBeenCalledOnce();
 });
 
+test("/tasks lists tasks newest first beside the guests, shows output, and stops one after asking", async () => {
+	const failed = task("task-old", { state: "exited", exitCode: 1, endedAt: Date.now() });
+	const { panel, tasks, authorize, text } = await setup([record("vm-1", "running")], undefined, [
+		failed,
+		task("task-new"),
+	]);
+	panel.show(undefined, "tasks");
+	expect(text()).toMatch(/Tasks .* 1 running/);
+	expect(text()).toMatch(
+		/task-new +running +shasum -a 256 image\.dd +01:0\d[\s\S]*task-old +exit 1[\s\S]*vm-1 +running/,
+	);
+	expect(text()).not.toContain("Available images");
+	for (const width of [30, 70]) for (const line of panel.render(width)) expect(visibleWidth(line)).toBe(width);
+	panel.handleInput("tui.select.confirm");
+	await settle();
+	expect(text()).toMatch(/task-new · Output[\s\S]*hashing/);
+	panel.handleInput("tui.input.tab");
+	expect(text()).toMatch(/01:0\d of 1:00:00 allowed/);
+	panel.handleInput("app.panel.stop");
+	expect(text()).toContain("Stop task-new?");
+	panel.handleInput("tui.select.confirm");
+	expect(authorize).toHaveBeenCalledWith("task_stop", "task-new");
+	expect(tasks.stop).toHaveBeenCalledWith("task-new", "user");
+	panel.handleInput("tui.select.cancel");
+	panel.handleInput("tui.select.down");
+	panel.handleInput("app.panel.stop");
+	expect(text()).toContain("task-old has already ended");
+});
+
 test("guest text is stripped and bounded", () => {
 	expect(sanitizeGuestLine("\x1b[31mhostile\x1b[0m\x1b]52;c;clipboard\x07\nnext\tline", 120)).toBe(
 		"hostile next line",
@@ -109,10 +164,17 @@ test("q closes the panel from any view, and an unfocused panel says how to hide 
 	const { panel, close, text } = await setup([record("vm-1", "running")]);
 	panel.show("vm-1");
 	expect(text()).toContain("q Close");
-	panel.handleInput("q");
+	panel.handleInput("app.panel.close");
 	expect(close).toHaveBeenCalledOnce();
 	expect(text()).toMatch(/^┏/);
 	panel.focused = false;
 	expect(text()).toMatch(/^╭/);
 	expect(text()).toContain("/vms close Hide it");
+});
+
+test("shows the keys the user chose", async () => {
+	setKeybindings(new KeybindingsManager({ "app.panel.stop": "ctrl+k" }));
+	const { text } = await setup([record("vm-1", "running")]);
+	expect(text()).toContain("ctrl+k Stop VM");
+	expect(text()).toContain("Esc or q Close");
 });
