@@ -34,4 +34,15 @@ Runs one xonsh command in a fresh process under a macOS Seatbelt profile (ADR 00
 
 The sandbox denies network access, reads outside system roots, the xonsh environment, the case folder and the registered evidence, writes outside `working/`, and execution of anything in the case. It does not stop an approved interpreter from interpreting case files.
 
+`execute()` accepts `onOutput` for callers that need every byte rather than the last 50 KiB. The runner holds a pipe to its parent (descriptor 4) and kills its process group when that pipe closes, so a run cannot outlive a killed harness.
+
 Integration tests use the real `sandbox-exec` and skip when xonsh is not installed.
+
+## Background tasks (`src/task-session.ts`)
+
+`TaskSession` runs approved xonsh runs in the background (ADR 0012). It works without a model or a terminal.
+
+- `start()` returns a task id at once and refuses a fifth running task. `stop()` and `close()` end tasks and wait for them. A task whose process does not end is reported as `stopping`, never as gone.
+- `<case>/tasks/<id>/output.log` keeps the first 64 MiB and the last 64 KiB. `task.json` (`schemaVersion` 1) holds the command, times, state, exit code, and the SHA-256 of the output file.
+- `onEnded` reports each end once. A failing listener can neither undo a start nor hide an end.
+- If the harness is killed, `task.json` keeps saying `running` with `endedAt: null`. Readers must treat that as "end not recorded".

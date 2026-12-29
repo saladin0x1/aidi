@@ -19,6 +19,7 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import type { Socket } from "node:net";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +63,8 @@ export interface XonshExecuteOptions {
 	readonly timeoutMs: number;
 	readonly maxOutputBytes: number;
 	readonly signal?: AbortSignal;
+	/** Receives all output as it arrives, however much of it the result keeps. */
+	readonly onOutput?: (chunk: Buffer) => void;
 }
 
 export type XonshRunResult =
@@ -312,8 +315,12 @@ class OutputTail {
 		}
 	}
 
+	bytes(): Buffer {
+		return Buffer.concat(this.chunks);
+	}
+
 	text(): string {
-		return Buffer.concat(this.chunks).toString("utf8");
+		return this.bytes().toString("utf8");
 	}
 }
 
@@ -341,13 +348,20 @@ export async function startXonshRun(
 	const child = spawn(
 		SANDBOX_EXEC,
 		[...seatbeltArguments(installation, sandbox), installation.python, "-I", "-B", XONSH_RUNNER_PATH],
-		{ cwd: sandbox.caseDir, env, stdio: ["pipe", "pipe", "pipe", "pipe"], detached: true },
+		{ cwd: sandbox.caseDir, env, stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"], detached: true },
 	);
+	// Descriptor 4 carries nothing. It closes when this process dies, and the runner then kills its group.
+	(child.stdio[4] as Socket | undefined)?.on("error", () => {}).resume();
 
 	// Bounds anything printed before execution; execute() applies the caller's limit.
 	const output = new OutputTail(64 * 1024);
-	child.stdout?.on("data", (chunk: Buffer) => output.push(chunk));
-	child.stderr?.on("data", (chunk: Buffer) => output.push(chunk));
+	let onOutput: ((chunk: Buffer) => void) | undefined;
+	for (const stream of [child.stdout, child.stderr]) {
+		stream?.on("data", (chunk: Buffer) => {
+			output.push(chunk);
+			onOutput?.(chunk);
+		});
+	}
 
 	const messages: Record<string, unknown>[] = [];
 	const waiters: (() => void)[] = [];
@@ -452,6 +466,9 @@ export async function startXonshRun(
 				kill();
 				return { status: "failed", reason: analysis.error, output: "", truncated: false };
 			}
+			onOutput = executeOptions.onOutput;
+			const early = output.bytes();
+			if (early.length > 0) onOutput?.(early);
 			output.setLimit(executeOptions.maxOutputBytes);
 			let outcome: "timed-out" | "aborted" | undefined;
 			const timer = setTimeout(() => {

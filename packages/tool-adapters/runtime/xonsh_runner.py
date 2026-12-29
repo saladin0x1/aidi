@@ -9,7 +9,9 @@ One command per process. Protocol, with JSON lines:
   fd 3         <- {"type": "result", "status": <int>, "error": "<message>"?}
 
 Command output goes to this process's stdout and stderr; the protocol uses fd 3
-only. The abstract syntax tree that was reported is the one compiled and
+only. Descriptor 4 carries nothing: it closes when the harness is gone, and the
+runner then kills its process group, so no command outlives the session that
+started it. The abstract syntax tree that was reported is the one compiled and
 executed: the text is never parsed a second time. xonsh's parse depends on the
 names in scope, so the parse context is fixed to exactly the globals the tree
 runs with. This runner is a policy aid, not a sandbox: Python code can do
@@ -20,10 +22,13 @@ import ast
 import builtins
 import json
 import os
+import signal
 import subprocess
 import sys
+import threading
 
 PROTOCOL_FD = 3
+PARENT_FD = 4
 MAX_COMMAND_BYTES = 64 * 1024
 MAX_SNIPPET = 200
 GLOB_CHARS = frozenset("*?[")
@@ -41,6 +46,21 @@ def read_message():
     if not isinstance(value, dict):
         raise ValueError("protocol message must be an object")
     return value
+
+
+def die_with_parent():
+    """Kill this process group once the harness that started it is gone."""
+    os.set_inheritable(PARENT_FD, False)
+
+    def watch():
+        try:
+            while os.read(PARENT_FD, 1):
+                pass
+        except OSError:
+            pass
+        os.killpg(os.getpgrp(), signal.SIGKILL)
+
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def snippet(node):
@@ -187,6 +207,7 @@ def main():
         emit({"type": "result", "status": 125, "error": "not approved"})
         return 125
 
+    die_with_parent()
     # Commands must never read the protocol channel.
     null = os.open(os.devnull, os.O_RDONLY)
     os.dup2(null, 0)

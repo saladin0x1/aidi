@@ -33,7 +33,7 @@ export interface PermissionRequest {
 	readonly command?: string;
 	/** Requested path for file tools. This is not necessarily canonical. */
 	readonly path?: string;
-	/** What a VM tool acts on: a recipe or a guest name. */
+	/** What a VM or task tool acts on, or a mark for a background xonsh run. */
 	readonly resource?: string;
 }
 
@@ -48,8 +48,19 @@ export type PermissionDecision =
 
 export const POLICY_SCHEMA_VERSION = 1;
 
-/** Built-in tools whose operation is observational rather than mutating. */
-const READ_TOOLS: ReadonlySet<string> = new Set(["read", "grep", "find", "ls", "vm_list", "vm_log", "vm_panel"]);
+/** Tools that need no question by default: they observe, or end a task this conversation started. */
+const DEFAULT_ALLOWED: ReadonlySet<string> = new Set([
+	"read",
+	"grep",
+	"find",
+	"ls",
+	"vm_list",
+	"vm_log",
+	"vm_panel",
+	"task_list",
+	"task_output",
+	"task_stop",
+]);
 
 /**
  * Best-effort shell-text guards retained for immediate catastrophic-command
@@ -185,7 +196,7 @@ export function evaluatePermission(policy: PermissionPolicy, request: Permission
 		}
 	}
 
-	if (READ_TOOLS.has(request.tool)) return { effect: "allow", via: "default" };
+	if (DEFAULT_ALLOWED.has(request.tool)) return { effect: "allow", via: "default" };
 	return { effect: "ask", via: "default" };
 }
 

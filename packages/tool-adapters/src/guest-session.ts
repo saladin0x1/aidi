@@ -203,6 +203,25 @@ export class GuestSession {
 		}
 	}
 
+	/**
+	 * Waits for a login prompt on the console. The console belongs to the guest,
+	 * so this suggests that it booted and proves nothing.
+	 */
+	async waitForLogin(vm: string, limitMs: number, signal?: AbortSignal): Promise<"login prompt" | "ended" | "no login prompt"> {
+		const deadline = Date.now() + limitMs;
+		let recent = "";
+		let offset = 0;
+		while (true) {
+			const left = deadline - Date.now();
+			if (left <= 0) return "no login prompt";
+			const log = await this.log(vm, offset, left, signal);
+			recent = (recent + log.text).slice(-4096);
+			offset = log.nextOffset;
+			if (/ login: *$/m.test(recent)) return "login prompt";
+			if (ENDED.has(log.state) && !log.more) return "ended";
+		}
+	}
+
 	/** Shuts a guest down, by force if it does not comply, and deletes everything it had. */
 	async destroy(vm: string): Promise<VmdGuest> {
 		const orphan = this.orphans.find(({ guest }) => guest.vm === vm);
