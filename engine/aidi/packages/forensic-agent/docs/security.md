@@ -6,7 +6,7 @@ The engine is not a sandbox. It runs as your user, and so do its extensions.
 |---|---|---|
 | [Permission gate](forensic-policy.md) | You see and approve what the agent does | Text rules can be bypassed; an approved call has its tool's full power, and a [background task](background-tasks.md) keeps it while you do something else |
 | [Frozen copies](cases.md#evidence) | Tools read a hashed copy, so the originals cannot be changed and the case keeps what was read | Files outside the case folder |
-| [xonsh sandbox](xonsh.md) | No network; writes only in the case's `working/`; cannot open the originals or run files from the case | It can read system folders such as `/etc` and `/opt/homebrew` |
+| [xonsh sandbox](xonsh.md) | No network; writes only in the case's `working/`; cannot open the originals, run files from the case, or see other programs and their keys | It can read system folders such as `/etc` and `/opt/homebrew`, and see the size and dates of any file whose path it knows. Its output goes to the model provider |
 | [Virtual machine](virtual-machines.md) | No network, no shared folders, deleted after use | Not yet approved for malware |
 | [Launcher defaults](harness.md#what-the-launcher-forces) | Files in the working folder cannot add instructions, extensions, or MCP servers | Text the agent reads can still try to mislead it |
 

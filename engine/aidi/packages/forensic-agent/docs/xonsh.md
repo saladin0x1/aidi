@@ -7,6 +7,7 @@
 - Each call is a new process, so variables and `cd` do not carry over.
 - macOS's `sandbox-exec` blocks the network. A command can write only in the case's `working/` folder, and read only the case and system and tool folders.
 - No file of the case can be executed.
+- A command cannot see other programs, their arguments, or their environment, and cannot open your terminals.
 - A call stops after 120 seconds by default; `timeout` can raise that to 600. For longer work, use a [background task](background-tasks.md).
 - Output is limited to the last 50 KiB, and truncation is reported.
 
@@ -14,4 +15,4 @@
 
 The command is parsed first, and the gate decides from what the parser found rather than from the text. Only the exact parsed command that was approved can run. The question shows each program and Python statement. A command that does not parse is refused. Python code, interpreters, and programs chosen at run time always ask.
 
-Use `aidi --tools -xonsh` to turn the tool off. The design is recorded in ADR 0004.
+Use `aidi --tools -xonsh` to turn the tool off. The design is recorded in ADR 0004, and how the sandbox is tested in `docs/research/xonsh-sandbox-testing.md` in the repository.

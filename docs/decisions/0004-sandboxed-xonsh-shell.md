@@ -1,6 +1,6 @@
 # ADR 0004: A parse-once, sandboxed xonsh shell
 
-- Status: Accepted, amended (on by default)
+- Status: Accepted, amended (on by default; profile tightened 2026-12-29)
 - Date: 2026-12-10
 - Updated by: ADR 0010 (the tool and the gate are part of the engine; the
   default loadout now also names the VM tools), ADR 0012 (background runs),
@@ -72,10 +72,12 @@ Aïdi adds a `xonsh` tool with these properties.
    parameters, never interpolated:
    - no network access of any kind;
    - reads limited to system roots (`/System`, `/usr`, `/bin`, `/sbin`,
-     `/opt/homebrew`, Command Line Tools, `/private/etc`, `/dev`, and a few
-     others), xonsh's Python environment, the case folder, and each
+     `/opt/homebrew`, Command Line Tools, `/private/etc`, a few harmless
+     devices, and a few others), xonsh's Python environment, the case folder, and each
      registered evidence file by literal path;
    - writes only under the case's `working/` folder (plus `/dev/null`);
+   - no view of other programs: not their arguments, environment, or files,
+     not the process list, and no shared memory with them;
    - no execution of anything inside the case folder or of any evidence file;
    - a fixed `PATH`, `HOME` and `TMPDIR` inside `working/`, and no provider
      credentials or other inherited environment;
@@ -88,6 +90,25 @@ Aïdi adds a `xonsh` tool with these properties.
    `AIDI_XONSH_PYTHON` or the interpreter on the `#!` line of `xonsh` on
    `PATH`, and refuses a Python environment rooted at `/`, at `HOME`, or at an
    ancestor of `HOME`, because that root becomes readable inside the sandbox.
+
+### Amendment, 2026-12-29: `(deny default)` does not deny everything
+
+A model that was asked to break out read the environment of the `aidi` process
+with `sysctl kern.procargs2`, where a provider key can be. The profile had no
+rule that allowed this. Seatbelt lets it through unless `process-info*` is
+denied by name, even under `(deny default)`. Looking for more of the same kind
+found three other gaps. The profile now:
+
+- denies `process-info*` except for the command's own processes;
+- denies `ipc-sysv*` (shared memory) and `iokit-get-properties` (the hardware
+  registry, with the Mac's serial number), which `(deny default)` also misses;
+- lists the kernel values a command may read, instead of allowing all;
+- lists the devices a command may read, instead of all of `/dev`, which held
+  the user's open terminals.
+
+Every rule in the profile now has a marker with its reason, and
+[`xonsh-sandbox-testing.md`](../research/xonsh-sandbox-testing.md) records how
+each one is tested. A closed profile is a claim to test, not to read.
 
 ## Consequences
 
