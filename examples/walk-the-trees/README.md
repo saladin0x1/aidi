@@ -18,24 +18,30 @@ The model had never seen any of them: the malware is from the test files.
 
 ## The whole scan, start to finish
 
-Before any tree votes, the file is turned into 696 numbers. This animation
-follows a small, harmless `Hello` program of 15,960 bytes through every step,
-from the raw bytes to the score.
+Before any tree votes, the file becomes 696 numbers. This animation follows a
+small, harmless `Hello` program of 15,960 bytes from its raw bytes to a score,
+and ends by putting it next to Mirai on the same 201 trees.
 
-<img src="images/scan.gif" width="680" alt="A small Hello program is scanned into 696 numbers in five steps: read into 16 slots, count every byte value, slide a window to measure randomness, fill 177 text boxes, then 201 trees vote. It ends at 66 percent, below the 93.2 percent alarm, not flagged.">
+<video src="https://github.com/saladin0x1/aidi/raw/main/examples/walk-the-trees/images/scan.mp4" width="680" controls muted autoplay loop playsinline poster="images/scan-poster.png">
+  <img src="images/scan-poster.png" width="680" alt="A small Hello program is scanned into 696 numbers, then scored by the 201 trees. It ends at 66.4 percent, below the 93.2 percent alarm, not flagged, next to Mirai at 99.8 percent.">
+</video>
 
-| Step | What happens | Numbers |
+> If the video does not play in your viewer, open
+> [`images/scan.mp4`](images/scan.mp4) directly.
+
+The 696 numbers come in four groups:
+
+| Group | Numbers | What it reads |
 | --- | --- | --- |
-| 1. Read the file | Drawn as 16 slots. Most of it is zeros; the real content sits in a few. Its size, overall randomness, and first bytes are read here | 7 |
-| 2. Count every byte | One box for each value from 0 to 255 | 256 |
-| 3. Slide the window | Look at 2,048 bytes, move 1,024, and measure how random each part is | 256 |
-| 4. Fill the text boxes | How many texts, how long, which letters, and which words such as `/bin/` | 177 |
-| 5. The 201 trees vote | The 696 numbers go in, each tree adds points up or down, one score comes out | - |
+| General | 7 | Size, overall randomness, and the first bytes |
+| Bytes | 256 | How often each byte value from 0 to 255 occurs |
+| Randomness | 256 | How random each 2,048-byte window is |
+| Texts | 177 | Counts, lengths, letters, and words such as `/bin/` |
 
-This Hello ends at 66%, below the 93.2% alarm, so it is not flagged. That 66% is
-`+0.68` points: 107 trees found it a little more suspicious, 94 a little more
-harmless. The rest of this page walks those trees by hand.
-
+Then the 201 trees vote. Hello ends at 66.4%, below the 93.2% alarm, so it is not
+flagged: `+0.68` points, 107 trees a little more suspicious and 94 a little more
+harmless. Mirai, a real botnet, climbs to 99.8% on the very same trees. The rest
+of this page walks those trees by hand.
 
 ## One tree
 
