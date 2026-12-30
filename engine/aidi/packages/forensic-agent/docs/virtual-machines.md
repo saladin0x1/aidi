@@ -41,9 +41,20 @@ To use other keys than `x` and `q`, set `app.panel.stop` and `app.panel.close` i
 
 The panel asks before it starts or stops a VM: Enter confirms, Esc cancels. That is your approval, so the permission gate does not ask again, but a `deny` rule still refuses and the action is logged.
 
+## Use a VM yourself
+
+Start a VM, then run this in another terminal:
+
+```sh
+aidi vm ssh            # or: aidi vm ssh vm-1a2b3c4d
+```
+
+It opens a shell as root, without a password, and copy and paste work as in any terminal. If the VM has a window, it shows the same session. Ctrl+B, then D, leaves the shell and keeps the VM running. The VM has no network. The agent cannot use this shell, and what you do in it is not recorded.
+
 ## Problems
 
 - **An image is not ready:** bake it with the command above.
+- **`aidi vm ssh` says that the VM offers no shell:** its image is older than this feature. Bake it again.
 - **A VM is listed as left by an earlier session:** a previous run was killed before it could clean up. Stop it to delete its files.
 - **Anything about the helper or this Mac:** run `aidi vm capabilities`.
 

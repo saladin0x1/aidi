@@ -246,11 +246,11 @@ export function registerVmTools(
 			"Start a fresh, disposable Linux VM from a golden image (no network)",
 			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; a note tells you when it shows a login prompt, usually within about 10 seconds, so do not poll vm_log. If the user kept one warm, you get that one and it is up at once.
 
-Set window to true when the user wants to see the VM's screen. A window opens on their Mac. They can only watch: nobody can type into the VM. A VM started without it has no screen, and one cannot be added later: start another VM with window set to true.
+Set window to true when the user wants to see the VM's screen. A window opens on their Mac. The window itself takes no input. A VM started without it has no screen, and one cannot be added later: start another VM with window set to true.
 
 Apple's Virtualization framework (VZ) runs the VMs on this Mac.
 
-Every VM is a fresh copy, starts once, and has no network and no shared folders. You can watch it boot, but you cannot yet log in, run commands in it, or move files in or out. Do not use it for malware. Stop each VM with vm_stop when you are done; all of them are destroyed when the session ends.`,
+Every VM is a fresh copy, starts once, and has no network and no shared folders. You can watch it boot, but you cannot log in, run commands in it, or move files in or out. The user can: "aidi vm ssh <vm>" in another terminal opens a shell without a password, with copy and paste, and the window shows the same session. Do not use it for malware. Stop each VM with vm_stop when you are done; all of them are destroyed when the session ends.`,
 			{
 				recipe: { type: "string", description: "Golden image recipe, for example ubuntu-24.04" },
 				window: {
@@ -265,11 +265,14 @@ Every VM is a fresh copy, starts once, and has no network and no shared folders.
 				void watch(guest.vm);
 				// Without this the model took the panel for the screen, and the user looked for a window that could not exist.
 				const screen = window ? "Its screen is open in a window on the user's Mac." : "It has no screen.";
-				return ok(`${guest.vm} is ${guest.state} from golden image sha256 ${guest.image}. ${screen}`, {
-					vm: guest.vm,
-					state: guest.state,
-					image: guest.image,
-				});
+				return ok(
+					`${guest.vm} is ${guest.state} from golden image sha256 ${guest.image}. ${screen} For a shell in it, the user can run in another terminal: aidi vm ssh ${guest.vm}`,
+					{
+						vm: guest.vm,
+						state: guest.state,
+						image: guest.image,
+					},
+				);
 			},
 		),
 	);

@@ -503,6 +503,7 @@ export class VmPanel implements Component {
 				field("Disk sha256", guest.image ? `${guest.image.slice(0, 16)}…${guest.image.slice(-8)}` : "unknown"),
 				field("Hardware", "2 CPUs · 1 GiB of memory"),
 				field("Network", "none (air-gapped)"),
+				field("Your shell", `aidi vm ssh ${guest.vm}`),
 				field("Console", `${this.console.bytes} bytes${guest.serialTruncated ? ", later output dropped" : ""}`),
 			];
 		}
