@@ -66,4 +66,4 @@ export { readRunOutputs, saveRunOutput } from "./case-runs.ts";
 export type { TypstDiscovery, TypstInstallation, TypstJob } from "./typst.ts";
 export { discoverTypst, drawPdf, typstProfile } from "./typst.ts";
 export type { CitedFinding } from "./case-reports.ts";
-export { addCitedFinding, evidenceBytes, evidenceNamed, latestReport, reportSlug, saveReport } from "./case-reports.ts";
+export { addCitedFinding, caseFileBytes, evidenceBytes, evidenceNamed, latestReport, otherEvidence, reportSlug, saveReport } from "./case-reports.ts";

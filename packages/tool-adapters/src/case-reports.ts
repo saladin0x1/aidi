@@ -4,13 +4,14 @@
  * recorded, with its place in the audit log.
  */
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import type { AddFindingInput, CaseStore, EvidenceItem, Finding } from "@aidi/core";
 import { appendCaseAudit, CaseError, readCase, updateCase } from "./case-workspace.ts";
 
-/** Above this, a report shows no picture of the file. */
-const PICTURE_LIMIT = 128 * 1024 ** 2;
+/** Above this, a report shows no picture of a file and tries no rule on it. */
+const READ_LIMIT = 128 * 1024 ** 2;
+const MOST_OTHERS = 200;
 
 export interface CitedFinding extends Pick<AddFindingInput, "claim" | "confidence"> {
 	/** The examined file, by the name it has in the case. */
@@ -74,18 +75,55 @@ export async function addCitedFinding(caseDir: string, input: CitedFinding): Pro
 	return { label, finding };
 }
 
-/** The bytes of an evidence item, checked against its hash. Undefined when it is too large for a picture. */
+/** The bytes of an evidence item, checked against its hash. Undefined when it is too large. */
 export function evidenceBytes(caseDir: string, item: EvidenceItem): Buffer | undefined {
-	if ((item.sizeBytes ?? 0) > PICTURE_LIMIT) return undefined;
+	if ((item.sizeBytes ?? 0) > READ_LIMIT) return undefined;
 	const frozen = join(caseDir, "evidence", item.hashes.sha256);
 	const path = existsSync(frozen) ? frozen : item.source.path;
 	const stats = statSync(path, { throwIfNoEntry: false });
-	if (!stats?.isFile() || stats.size > PICTURE_LIMIT) return undefined;
+	if (!stats?.isFile() || stats.size > READ_LIMIT) return undefined;
 	const bytes = readFileSync(path);
 	if (createHash("sha256").update(bytes).digest("hex") !== item.hashes.sha256) {
 		throw new CaseError(`${item.displayName} is not the file that was registered`);
 	}
 	return bytes;
+}
+
+/**
+ * A file that a YARA rule names: evidence, or something the agent made in
+ * `working/`, such as an unpacked copy. Nothing else can be named.
+ */
+export function caseFileBytes(caseDir: string, name: string): Buffer {
+	const work = `${join(realpathSync(caseDir), "working")}/`;
+	const inWork = name.startsWith(work) ? name.slice(work.length) : name.startsWith("working/") ? name.slice(8) : undefined;
+	if (inWork !== undefined) {
+		let path: string;
+		try {
+			path = realpathSync(join(work, inWork));
+		} catch {
+			throw new CaseError(`there is no file ${name}`);
+		}
+		// The sandboxed shell can put a link there that leads anywhere.
+		if (!path.startsWith(work)) throw new CaseError(`${name} leads out of the case's working folder`);
+		const stats = statSync(path);
+		if (!stats.isFile() || stats.size > READ_LIMIT) throw new CaseError(`${name} is not a file of at most 128 MiB`);
+		return readFileSync(path);
+	}
+	const bytes = evidenceBytes(caseDir, evidenceNamed(readCase(caseDir), caseDir, name));
+	if (!bytes) throw new CaseError(`${name} is too large, or no longer there`);
+	return bytes;
+}
+
+/** The other files of the case, each content once, to see what else a rule matches. */
+export function* otherEvidence(caseDir: string, item: EvidenceItem): Generator<{ readonly name: string; readonly bytes: Buffer }> {
+	const seen = new Set([item.hashes.sha256]);
+	for (const other of readCase(caseDir).listEvidence()) {
+		if (seen.has(other.hashes.sha256)) continue;
+		if (seen.size > MOST_OTHERS) return;
+		seen.add(other.hashes.sha256);
+		const bytes = evidenceBytes(caseDir, other);
+		if (bytes) yield { name: other.displayName, bytes };
+	}
 }
 
 /** A name that is safe in a path and easy to recognize: "Dead on Arrival" is `dead-on-arrival`. */

@@ -1,15 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import {
 	addCitedFinding,
+	caseFileBytes,
 	CaseEvidence,
 	CaseHome,
 	evidenceBytes,
 	evidenceNamed,
 	latestReport,
+	otherEvidence,
 	readCase,
 	reportSlug,
 	saveReport,
@@ -101,4 +103,26 @@ test("a title becomes a plain file name", () => {
 	expect(reportSlug("  Été: ../../etc/passwd  ")).toBe("ete-etc-passwd");
 	expect(reportSlug("沉默")).toBe("report");
 	expect(reportSlug("x".repeat(200))).toHaveLength(60);
+});
+
+test("a rule may name evidence and files the agent made, and nothing else", async () => {
+	const { caseDir } = await examined();
+	writeFileSync(join(caseDir, "working", "unpacked"), "inside");
+	symlinkSync(join(caseDir, "case.json"), join(caseDir, "working", "link"));
+	expect(caseFileBytes(caseDir, "sub/program").toString()).toBe("bytes");
+	expect(caseFileBytes(caseDir, "working/unpacked").toString()).toBe("inside");
+	expect(caseFileBytes(caseDir, join(caseDir, "working", "unpacked")).toString()).toBe("inside");
+	for (const name of ["working/link", "working/../case.json", "working/../../../secret", "working/none", "working/", "/etc/hosts"]) {
+		expect(() => caseFileBytes(caseDir, name), name).toThrow();
+	}
+});
+
+test("other files are given once per content, without the examined one", async () => {
+	const { caseDir } = await examined();
+	const folder = join(caseDir, "..", "..", "..", "intake");
+	for (const [name, text] of Object.entries({ a: "one", b: "one", c: "bytes" })) writeFileSync(join(folder, name), text);
+	const evidence = new CaseEvidence(caseDir, folder);
+	await evidence.register(await evidence.survey(""), { actor: "agent", tool: { name: "aidi-register", version: "1" } });
+	const item = evidenceNamed(readCase(caseDir), caseDir, "sub/program");
+	expect([...otherEvidence(caseDir, item)].map(({ bytes }) => bytes.toString())).toEqual(["one"]);
 });
