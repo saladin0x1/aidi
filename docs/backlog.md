@@ -241,27 +241,18 @@ already has, in a mode that only watches, and count false alarms. XGBoost can
 follow once there are enough of the user's own answers to learn from. A hosted
 service such as Jev would see every command, so it needs the user's consent.
 
-### B26. IDA as a native tool
+### B26. Finish IDA as a native tool
 
-`third_party/ida-mcp` links the official IDA MCP server (MIT). Aïdi does not
-start it yet. Its main tool, `execute_python`, runs whatever Python the model
-writes on the Mac with all of the user's rights, and text inside a malicious
-file can steer the model. That is the unrestricted access that ADRs 0003 and
-0004 rule out, so it needs containment before it is connected.
+The agent can use IDA in a sandbox (ADR 0015), and `/login` stores where the
+license is. Still open:
 
-1. Test whether IDA's worker runs in a Seatbelt sandbox: no network, writing only
-   in the case, its own IDA folder instead of `~/.idapro`.
-2. Start the linked server that way, with pinned dependencies, only when a tool
-   list names it. Give it the frozen copy of a file, never the original.
-3. Every `execute_python` call goes through the permission gate and shows its
-   code. Results are marked as untrusted.
-4. Done: `/login` has "Select your IDA license". It lists the `.hexlic` files in
-   Downloads, checks the chosen one, and stores only its path in
-   `~/.aidi/ida.json`. Still open: the same for the IDA program, and using both.
-5. Needs IDA 9.4 or newer with idalib, `uv`, and an ADR.
-
-Done means: the agent decompiles a function of a case file, and an attempt from
-`execute_python` to reach the network or a file outside the case fails.
+1. Set up the linked server (`third_party/ida-mcp`) with one command and pinned
+   packages. Until then `serverDir` in `~/.aidi/ida.json` must name a copy that is
+   already set up.
+2. Limit the loopback exception to the ports the server uses.
+3. Limit the decompiler's internet access to Hex-Rays, for example through a
+   small proxy in Aïdi.
+4. Leave the IDA tools out of the default list on a Mac without IDA.
 
 ## Done
 
