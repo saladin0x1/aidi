@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { CaseHome } from "@aidi/tool-adapters";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getDocsPath } from "../src/config.ts";
@@ -28,7 +28,7 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-function gate(answer?: string, rules: object[] = []) {
+function gate(answer?: string, rules: object[] = [], cwd: string = folder) {
 	writeFileSync(join(root, "agent", "permissions.json"), JSON.stringify({ schemaVersion: 1, rules }));
 	const home = new CaseHome(join(root, "home"));
 	if (home.locate(folder).kind === "none") home.create(folder);
@@ -39,73 +39,66 @@ function gate(answer?: string, rules: object[] = []) {
 	const call = (toolName: string, path?: string) =>
 		(fake.handlers.get("tool_call") as Handler)(
 			{ toolName, toolCallId: "1", input: path === undefined ? {} : { path } },
-			{ ui, cwd: folder, model: { provider: "zai", id: "glm" } },
+			{ ui, cwd },
 		);
 	return { call, select };
 }
 
 const TOOLS = ["read", "grep", "find", "ls"];
 
-test("the folder and Aïdi's documentation open without a question", async () => {
+test("the current folder and what is in it open without a question", async () => {
+	mkdirSync(join(folder, "sub"));
+	writeFileSync(join(folder, "sub", "more.txt"), "x");
 	const { call, select } = gate();
-	expect(await call("read", "notes.txt")).toBeUndefined();
-	for (const tool of ["grep", "find", "ls"]) expect(await call(tool), tool).toBeUndefined();
-	expect(await call("read", join(getDocsPath(), "index.md"))).toBeUndefined();
+	for (const path of ["notes.txt", "./notes.txt", "sub/../notes.txt", join(folder, "notes.txt"), "sub/more.txt"]) {
+		expect(await call("read", path), path).toBeUndefined();
+	}
+	for (const tool of ["grep", "find", "ls"]) {
+		for (const path of [undefined, ".", "sub", folder]) expect(await call(tool, path), tool).toBeUndefined();
+	}
 	expect(select).not.toHaveBeenCalled();
 });
 
-test("anything else on the Mac asks, says who gets it, and stays closed without a yes", async () => {
+test("everything else on the Mac is refused, whatever the user answers or a rule says", async () => {
 	symlinkSync(join(root, "private"), join(folder, "shortcut"));
-	const { call, select } = gate();
+	symlinkSync(join(root, "private", "id_ed25519"), join(folder, "innocent.txt"));
+	const rules = TOOLS.map((tool) => ({ tool, pattern: "*", effect: "allow" }));
+	const { call, select } = gate("Yes, once", rules);
 	const paths = [
-		join(root, "private"),
-		join(root, "private", "id_ed25519"),
-		"../private",
-		homedir(),
 		"~",
+		"~/.ssh",
+		homedir(),
 		"/",
 		"/etc",
+		"..",
+		"../private",
+		"notes.txt/../../private",
+		join(root, "private", "id_ed25519"),
+		join(root, "intake-other"),
+		join(root, "agent", "auth.json"),
+		join(getDocsPath(), "index.md"),
+		"shortcut",
+		"shortcut/id_ed25519",
+		"innocent.txt",
 	];
 	for (const tool of TOOLS) {
-		for (const path of paths) {
-			select.mockClear();
-			expect(await call(tool, path), `${tool} ${path}`).toMatchObject({ block: true });
-			// A search above Aïdi's keys is refused at once, so it is not even asked.
-			if (tool !== "grep") expect(select.mock.calls[0]?.[0], `${tool} ${path}`).toContain("sent to zai (glm)");
-		}
-	}
-	for (const tool of ["find", "ls"]) expect(await call(tool, "shortcut"), tool).toMatchObject({ block: true });
-});
-
-test("a yes or a rule for the path opens it", async () => {
-	const asked = gate("Yes, once");
-	expect(await asked.call("read", join(root, "private", "id_ed25519"))).toBeUndefined();
-	expect(asked.select).toHaveBeenCalledTimes(1);
-	const ruled = gate(undefined, [{ tool: "read", pattern: `${root}/private/*`, effect: "allow" }]);
-	expect(await ruled.call("read", join(root, "private", "id_ed25519"))).toBeUndefined();
-	expect(ruled.select).not.toHaveBeenCalled();
-	// The text matches the rule, the real path does not.
-	writeFileSync(join(root, "other"), "x");
-	expect(await ruled.call("read", `${root}/private/../other`)).toMatchObject({ block: true });
-	expect(ruled.select).toHaveBeenCalledTimes(1);
-	const denied = gate("Yes, once", [{ tool: "read", pattern: `${root}/other`, effect: "deny" }]);
-	expect(await denied.call("read", `${root}/private/../other`)).toMatchObject({ block: true });
-	expect(denied.select).not.toHaveBeenCalled();
-});
-
-test("no answer and no rule opens Aïdi's API keys", async () => {
-	symlinkSync(join(root, "agent", "auth.json"), join(root, "private", "harmless.txt"));
-	const { call, select } = gate("Yes, once", [{ tool: "read", pattern: "*", effect: "allow" }]);
-	for (const [tool, path] of [
-		["read", join(root, "agent", "auth.json")],
-		["read", join(root, "private", "harmless.txt")],
-		["read", join(root, "agent", "..", "agent", "auth.json")],
-		["grep", join(root, "agent", "auth.json")],
-		["grep", join(root, "agent")],
-		["grep", root],
-	] as const) {
-		const result = await call(tool, path);
-		expect(result?.reason, `${tool} ${path}`).toContain("API keys");
+		for (const path of paths) expect(await call(tool, path), `${tool} ${path}`).toMatchObject({ block: true });
 	}
 	expect(select).not.toHaveBeenCalled();
+});
+
+test("Aïdi started in the home folder, or above it, gives them nothing", async () => {
+	for (const cwd of [homedir(), dirname(homedir()), "/"]) {
+		const { call } = gate("Yes, once", [], cwd);
+		for (const tool of TOOLS) {
+			const result = await call(tool, ".");
+			expect(result?.reason, `${tool} in ${cwd}`).toContain("holds the home folder");
+		}
+	}
+});
+
+test("Aïdi's API keys stay closed even in their own folder", async () => {
+	const { call } = gate("Yes, once", [], join(root, "agent"));
+	expect((await call("read", "auth.json"))?.reason).toContain("API keys");
+	expect((await call("grep", "."))?.reason).toContain("API keys");
 });

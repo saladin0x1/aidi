@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getDocsPath } from "../src/config.ts";
 import permissionGate from "../src/extensions/aidi/permission-gate.ts";
 import { fakeExtensionApi } from "./aidi-fake-extension-api.ts";
 
@@ -195,11 +194,10 @@ describe("configured policy", () => {
 });
 
 describe("tool routing", () => {
-	test("read tools open Aïdi's documentation without any prompt", async () => {
+	test("read tools pass without any prompt in the current folder", async () => {
 		const { handler } = harness();
-		const ctx = { ui: uiThatMustNotPrompt() };
-		const path = join(getDocsPath(), "index.md");
-		expect(await handler({ toolName: "read", input: { path } }, ctx)).toBeUndefined();
+		const ctx = { ui: uiThatMustNotPrompt(), cwd: process.cwd() };
+		expect(await handler({ toolName: "ls", input: { path: "test" } }, ctx)).toBeUndefined();
 	});
 
 	test("edit gets the same menu with the path summarized", async () => {

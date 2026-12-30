@@ -121,3 +121,16 @@ prompt makes the model provider an explicit part of the case's scope.
 Refusing home and system folders keeps a mistaken start from turning a whole
 disk into a case. Registration is recorded as a tool run with its audit line,
 so the evidence trail is unchanged from explicit ingestion.
+
+## Amendment, 2026-12-30: the built-in tools stay in the current folder
+
+`read`, `grep`, `find`, and `ls` run in Aïdi's own process with all of the
+user's rights. The gate used to allow them everywhere, so the agent could read an
+SSH key or Aïdi's API keys without a question. They now see the folder Aïdi was
+started in and nothing else. A path outside it, also through a link, is refused.
+No answer and no rule widens it, and Aïdi started in the home folder or above it
+gets none of them.
+
+Two things follow. The agent cannot open Aïdi's documentation and names the
+document instead. It reads results in the case's `working/` folder with `xonsh`,
+which is sandboxed.
