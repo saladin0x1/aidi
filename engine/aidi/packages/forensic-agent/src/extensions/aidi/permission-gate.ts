@@ -18,6 +18,10 @@
  *
  * `score_file` (ADR 0013) gets the same frozen copies, and only those.
  *
+ * The answer of every tool that looks at the case is saved (`run-records.ts`),
+ * and `finding_add` and `report_write` may state only what those answers show
+ * (`report-tools.ts`, ADR 0018).
+ *
  * The `vm_*` tools (ADR 0006, decision 15) are registered here too. Starting
  * and destroying a guest asks; listing and reading are allowed by default.
  *
@@ -43,6 +47,7 @@ import type { BeforeAgentStartEvent, ToolResultEvent, ToolResultEventResult } fr
 import { type CaseContext, CaseFolders } from "./case-folders.ts";
 import { FileScores, registerScoreTool, SCORE_TOOL } from "./file-score-tool.ts";
 import { IDA_TOOLS, IdaSession, idaOpenDetails, registerIdaTools } from "./ida-tools.ts";
+import { REPORT_PROMPT, REPORT_TOOL, type ReportExtensionApi, Reports, registerReportTools } from "./report-tools.ts";
 import { RunRecords } from "./run-records.ts";
 import { TaskNotices } from "./task-notices.ts";
 import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
@@ -96,6 +101,8 @@ export interface PermissionGateOptions {
 	readonly scores?: FileScores;
 	/** Replaces the real IDA; used by tests. */
 	readonly ida?: IdaSession;
+	/** Replaces what draws and opens reports; used by tests. */
+	readonly reports?: (cases: CaseFolders) => Reports;
 	/** Replaces the saving of answers in the case; used by tests. */
 	readonly runs?: RunRecords;
 }
@@ -247,7 +254,7 @@ function describeAnalysis(analysis: ShellAnalysis): string[] {
 }
 
 export default function permissionGate(
-	pi: GateExtensionApi & VmExtensionApi & TaskExtensionApi,
+	pi: GateExtensionApi & VmExtensionApi & TaskExtensionApi & ReportExtensionApi,
 	options: PermissionGateOptions = {},
 ): void {
 	const agentDir = process.env.AIDI_CODING_AGENT_DIR ?? join(homedir(), ".aidi", "agent");
@@ -265,6 +272,7 @@ export default function permissionGate(
 	registerScoreTool(pi, scores);
 	const ida = options.ida ?? new IdaSession();
 	registerIdaTools(pi, ida);
+	registerReportTools(pi, options.reports?.(cases) ?? new Reports(cases));
 	pi.registerFlag("permission-gate", {
 		type: "boolean",
 		description: "Refuse to start unless the permission gate is present",
@@ -507,7 +515,9 @@ export default function permissionGate(
 		if (ctx.mode !== "rpc") await cases.open(ctx);
 	});
 	pi.on("before_agent_start", async (event, ctx) => {
-		event.systemPromptOptions.sections.case_folder = await cases.describe(ctx);
+		const { sections, selectedTools } = event.systemPromptOptions;
+		sections.case_folder = await cases.describe(ctx);
+		if (selectedTools.includes(REPORT_TOOL) && (await cases.caseDir(ctx))) sections.reporting = REPORT_PROMPT;
 	});
 	pi.on("tool_result", async (event, ctx) => {
 		const notes = [...cases.takeNotes(event.toolCallId)];

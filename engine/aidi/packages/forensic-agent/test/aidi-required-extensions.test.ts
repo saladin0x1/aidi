@@ -20,11 +20,13 @@ test("the permission gate and VM features load even when extensions are turned o
 		const aidi = extensions.find((extension) => extension.path === "<inline:aidi>");
 		expect(aidi?.handlers.get("tool_call")).toHaveLength(1);
 		expect([...(aidi?.tools.keys() ?? [])].sort()).toEqual([
-			"ida_close",
+			"finding_add",
+		"ida_close",
 			"ida_open",
 			"ida_python",
 			"ida_reference",
-			"score_file",
+			"report_write",
+		"score_file",
 			"task_list",
 			"task_output",
 			"task_stop",

@@ -30,6 +30,7 @@
 			"@aidi/tui": ["./packages/tui/src/index.ts"],
 			"@aidi/tui/*": ["./packages/tui/src/*"],
 			"@aidi/core": ["../../packages/core/src/index.ts"],
+			"@aidi/reporting": ["../../packages/reporting/src/index.ts"],
 			"@aidi/tool-adapters": ["../../packages/tool-adapters/src/index.ts"],
 			"typebox": ["./node_modules/typebox"]
 		}

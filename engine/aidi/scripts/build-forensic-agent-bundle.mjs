@@ -17,7 +17,7 @@ const banner = {
 };
 // Aïdi's domain packages stay outside the engine (ADR 0010). They resolve from
 // the repository root at run time and find their own runtime files there.
-const aidiDomainPackages = ["@aidi/core", "@aidi/tool-adapters"];
+const aidiDomainPackages = ["@aidi/core", "@aidi/reporting", "@aidi/tool-adapters"];
 const allowedExternalPackages = new Set([
 	...aidiDomainPackages,
 	"@silvia-odwyer/photon-node",
