@@ -12,6 +12,18 @@
 - Nothing keeps running after a call: whatever the command left behind is stopped, and the result says so.
 - Output is limited to the last 50 KiB, and truncation is reported.
 
+## Linux programs
+
+macOS has no `readelf`. The agent reads ELF files in Python with [pyelftools](https://github.com/eliben/pyelftools) instead: header, sections, symbols, and debug data. It is plain Python, so it works the same on Intel and Apple silicon, inside the same sandbox.
+
+Aïdi does not install it. Add it to the Python that xonsh runs on:
+
+```text
+"$(head -1 "$(which xonsh)" | cut -c3-)" -m pip install pyelftools
+```
+
+Like all Python code, it asks before it runs. Without it, the agent uses `rabin2`, `nm`, or `objdump`.
+
 ## Approval
 
 The command is parsed first, and the gate decides from what the parser found rather than from the text. Only the exact parsed command that was approved can run. The question shows each program and Python statement. A command that does not parse is refused. Python code, interpreters, and programs chosen at run time always ask.

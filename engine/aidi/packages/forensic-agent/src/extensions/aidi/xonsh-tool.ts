@@ -252,6 +252,9 @@ export class XonshCalls {
 	}
 }
 
+// X1: the ELF line is here because a model spent two calls looking for readelf on
+// 2026-12-30. pyelftools is plain Python, so a broken file raises an error there;
+// GNU readelf is C and has had a buffer overflow of this kind (CVE-2021-20294).
 const DESCRIPTION = `Execute a command in xonsh (the Python-powered shell) inside Aïdi's sandbox for the current case. Returns combined stdout and stderr (the last 50 KB) and the exit status.
 
 Sandbox, enforced by macOS Seatbelt (approval never widens it):
@@ -263,6 +266,8 @@ Sandbox, enforced by macOS Seatbelt (approval never widens it):
 - No file of the case can be executed.
 
 Approval: the command is parsed before anything runs. Plain commands with literal arguments can match the user's allow rules. Python code, $(...), @(...), redirects, environment expansion, and programs that run other code (bash, python, osascript, xargs, find -exec, ...) always ask the user. Commands that do not parse are refused.
+
+Linux programs (ELF): macOS has no readelf. Read them in Python with pyelftools: from elftools.elf.elffile import ELFFile, then ELFFile(open("name", "rb")) gives the header, sections, symbols, and debug data. It only reads the file and never runs it. If it is not installed, use rabin2, nm, or objdump.
 
 Background: set background to true for work that may take more than a minute or two, such as hashing or searching a large image. The call returns a task id at once and a note tells you when the task ends. Read output with task_output and stop it with task_stop. Tasks stop when the conversation ends.
 

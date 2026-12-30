@@ -132,6 +132,7 @@ describe("xonsh through the permission gate", () => {
 		expect(tool.parameters.additionalProperties).toBe(false);
 		expect(tool.description).toContain("NOT bash");
 		expect(tool.description).toContain("No network access");
+		expect(tool.description).toContain("from elftools.elf.elffile import ELFFile");
 	});
 
 	test("outside a case, asks about the folder and never starts a runner when the user declines", async () => {
