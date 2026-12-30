@@ -104,6 +104,33 @@ A UI confirmation records intent but cannot bypass adapter checks or make host s
 
 Shell command-text matching is a bypassable defense-in-depth guard, not a hard security floor. See [ADR 0003](decisions/0003-permission-intent-and-containment.md).
 
+## Standards alignment
+
+Aïdi's forensic invariants (`AGENTS.md`) follow the principles of the ISO/IEC
+27037 family. It aligns with them in principle; it does **not** claim formal
+conformance or a legal chain of custody.
+
+| Aïdi invariant | ISO/IEC principle |
+| --- | --- |
+| Hash before analysis: SHA-256 on ingest, enforced in `CaseStore` | 27037, integrity at acquisition |
+| Evidence is immutable; never modify, rename, mount read-write, or execute the original | 27037, preservation and non-alteration |
+| Analysis writes go to a separate case workspace, never beside the source | 27037, work on a copy |
+| Provenance: source evidence, tool, version, parameters, and time on every result | 27037 and 27042, documented handling |
+| Observation, inference, and finding kept distinct; reports trace to stored runs | 27042, analysis and interpretation |
+| Failures, truncation, and gaps stay visible; absence is not proof | 27041, a suitable and defensible method |
+
+**The deliberate stop.** Invariant 8 refuses to assert a complete chain of
+custody without the external records and controls a case requires. Aïdi records
+handling events and preserves integrity; it does not certify custody. The
+correct claim is "follows the preservation principles of ISO/IEC 27037", not
+"ISO/IEC 27037 certified".
+
+- **ISO/IEC 27037:2012** covers identification, collection, acquisition, and
+  preservation. The preservation part is the evidence freeze above.
+- **ISO/IEC 27042:2015** covers the analysis and interpretation of evidence.
+- **ISO/IEC 27041:2015** covers assuring that an investigative method is
+  suitable, and **27043:2015** the overall investigation process.
+
 ## Initial implementation order
 
 1. Core case/evidence/provenance types and schemas.
