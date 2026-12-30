@@ -16,6 +16,27 @@ Four files on their way through Aïdi's malware model, one question at a time.
 
 The model had never seen any of them: the malware is from the test files.
 
+## The whole scan, start to finish
+
+Before any tree votes, the file is turned into 696 numbers. This animation
+follows a small, harmless `Hello` program of 15,960 bytes through every step,
+from the raw bytes to the score.
+
+<img src="images/scan.gif" width="680" alt="A small Hello program is scanned into 696 numbers in five steps: read into 16 slots, count every byte value, slide a window to measure randomness, fill 177 text boxes, then 201 trees vote. It ends at 66 percent, below the 93.2 percent alarm, not flagged.">
+
+| Step | What happens | Numbers |
+| --- | --- | --- |
+| 1. Read the file | Drawn as 16 slots. Most of it is zeros; the real content sits in a few. Its size, overall randomness, and first bytes are read here | 7 |
+| 2. Count every byte | One box for each value from 0 to 255 | 256 |
+| 3. Slide the window | Look at 2,048 bytes, move 1,024, and measure how random each part is | 256 |
+| 4. Fill the text boxes | How many texts, how long, which letters, and which words such as `/bin/` | 177 |
+| 5. The 201 trees vote | The 696 numbers go in, each tree adds points up or down, one score comes out | - |
+
+This Hello ends at 66%, below the 93.2% alarm, so it is not flagged. That 66% is
+`+0.68` points: 107 trees found it a little more suspicious, 94 a little more
+harmless. The rest of this page walks those trees by hand.
+
+
 ## One tree
 
 A file is turned into 696 numbers. Every box asks about one of them, and the answer
