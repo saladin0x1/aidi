@@ -174,6 +174,21 @@
 #panel(breaks: true, grid(columns: (30mm, 1fr), row-gutter: 9pt, ..(own + others).map(((k, v)) => fact(k, v)).flatten()))
 #if d.techniques.len() > 0 { cap[In ATT&CK terms: #d.techniques.map(t => [#t.id #t.name]).join(", ").] }
 
+#head("The YARA rule")
+#if d.yara == none {
+  [None suggested. ]
+  say(d.noRule)
+} else {
+  [A suggestion for finding this file elsewhere. Aïdi looked up every string below in ]
+  d.yara.files.dedup().map(f => code(if f.len() > 24 { breakable(f) } else { f })).join([ and ])
+  [ and found it. ]
+  if d.yara.others == 0 { [There was no other file in this case to try it on, so false alarms are unknown.] }
+  else if d.yara.hits.len() == 0 { [It matches none of the #d.yara.others other files in this case. Try it on more clean files before you rely on it.] }
+  else { [*It also matches #d.yara.hits.len() of the #d.yara.others other files in this case:* #d.yara.hits.slice(0, calc.min(5, d.yara.hits.len())).map(f => code(breakable(f))).join(", ").] }
+  panel(breaks: true, { set par(leading: 0.55em); set text(hyphenate: false); code(d.yara.text.trim(at: end).split("\n").map(l => { let t = l.trim(at: start); h((l.len() - t.len()) * 0.32em); t }).join(linebreak()), size: 8.4pt) })
+  cap[Also saved as a `.yar` file beside this PDF.]
+}
+
 #head("What was not proved")
 #block(stroke: (left: 2pt + c.red), inset: (left: 12pt, y: 3pt), say(d.limits))
 #if d.closing != none { v(3mm); text(15pt, weight: 500, say(d.closing, cites: false)) }

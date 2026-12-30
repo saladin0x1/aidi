@@ -8,6 +8,17 @@ export const OUTPUTS = {
 	R3: "nothing here",
 };
 
+/** The bytes of `sample.elf`: what the rule of the draft below looks for, and zeros. */
+export const SAMPLE = new Uint8Array(4096);
+SAMPLE.set(Buffer.from("\x7fELF"), 0);
+SAMPLE.set(Buffer.from("beacon.example.com"), 100);
+SAMPLE.set([0x55, 0x48, 0x89, 0xe5, 0x90, 0x0f, 0x05], 200);
+
+export function fileOf(name: string): Uint8Array {
+	if (name === "sample.elf") return SAMPLE;
+	throw new Error(`${name} is not evidence of this case`);
+}
+
 export function madeUpCase() {
 	let id = 0;
 	const store = new InMemoryCaseStore(createCase({ name: "made up" }), {
@@ -65,6 +76,20 @@ export const goodDraft = () => ({
 	actions: ["Block port 4444. [F1]"],
 	indicators: [{ kind: "domain", value: "beacon.example.com", source: "R2" }],
 	techniques: [{ id: "T1071.001", name: "web protocols" }],
+	yara: {
+		name: "Made_Up_Beacon",
+		description: "A made-up program that calls port 4444",
+		variants: [
+			{
+				label: "as it arrives",
+				file: "sample.elf",
+				strings: [
+					{ name: "host", text: "beacon.example.com", why: "The name it calls" },
+					{ name: "code", hex: "55 48 89 e5 ?? 0f 05", why: "How it starts" },
+				],
+			},
+		],
+	} as object | undefined,
 	limits: "It was never run.",
 	closing: "It only wanted to talk.",
 });

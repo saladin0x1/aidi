@@ -7,12 +7,17 @@ import type { ByteMap } from "./byte-map.ts";
 import { checkDraft, runsBehind, type Sources } from "./check.ts";
 import { type Block, DraftError, type Indicator, type ReportDraft } from "./draft.ts";
 import { parseInline, visible } from "./inline.ts";
+import { checkRule } from "./yara.ts";
 
 export interface ReportInput {
 	readonly draft: ReportDraft;
 	readonly sources: Sources;
 	readonly evidence: EvidenceItem;
 	readonly map?: ByteMap | undefined;
+	/** The bytes of a file of the case, for the check of the YARA rule. Throws when there is no such file. */
+	readonly fileOf: (name: string) => Uint8Array;
+	/** The other files of the case, to see whether the rule matches them too. */
+	readonly others?: Iterable<{ readonly name: string; readonly bytes: Uint8Array }>;
 	/** The person the report is for or by, as they want to be named. */
 	readonly analyst?: string | undefined;
 	/** The language model that wrote the words. */
@@ -96,7 +101,17 @@ export function buildReport(input: ReportInput) {
 	const outside = draft.marks.flatMap(({ offset, length }, index) =>
 		offset + length > size ? [`marks[${index}] ends after the last byte of the file (${size} bytes)`] : [],
 	);
-	if (check.problems.length + outside.length > 0) throw new DraftError([...check.problems, ...outside]);
+	const written = new Date(input.writtenAt).toISOString().slice(0, 10);
+	const { rule, problems: inRule } = draft.yara
+		? checkRule(
+				draft.yara,
+				{ sha256: evidence.hashes.sha256, author: input.analyst ? `${input.analyst}, with Aïdi` : "Aïdi", date: written },
+				input.fileOf,
+			)
+		: { rule: undefined, problems: [] };
+	const problems = [...check.problems, ...outside, ...inRule];
+	if (problems.length > 0) throw new DraftError(problems);
+	const others = rule ? [...(input.others ?? [])].map(({ name, bytes }) => ({ name: visible(name), hit: rule.matches(bytes) })) : [];
 
 	const cited = [...check.cited].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 	const findings = sources.findings
@@ -123,6 +138,15 @@ export function buildReport(input: ReportInput) {
 		actions: draft.actions.map(parseInline),
 		indicators: draft.indicators.map(({ kind, value }) => ({ kind, value: visible(DEFANGED.has(kind) ? defang(value) : value) })),
 		techniques: draft.techniques.map(({ id, name }) => ({ id, name: visible(name) })),
+		yara: rule
+			? {
+					text: rule.text,
+					files: draft.yara!.variants.map(({ file }) => visible(file)),
+					others: others.length,
+					hits: others.filter(({ hit }) => hit).map(({ name }) => name),
+				}
+			: null,
+		noRule: rule ? null : parseInline(draft.noRule),
 		limits: parseInline(draft.limits),
 		closing: draft.closing ? parseInline(draft.closing) : null,
 		findings: findings.map(({ finding, label, runs }) => ({
@@ -149,7 +173,7 @@ export function buildReport(input: ReportInput) {
 		analyst: input.analyst ? visible(input.analyst) : null,
 		model: input.model ? visible(input.model) : null,
 		aidi: input.aidiVersion,
-		written: new Date(input.writtenAt).toISOString().slice(0, 10),
+		written,
 	});
 }
 

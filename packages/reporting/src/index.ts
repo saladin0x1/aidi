@@ -11,6 +11,8 @@ export { DraftError, INDICATOR_KINDS, parseDraft } from "./draft.ts";
 export type { InlineRun, InlineText } from "./inline.ts";
 export { parseInline, visible } from "./inline.ts";
 export { Outputs, unsupported } from "./support.ts";
+export type { CheckedRule, YaraDraft, YaraString, YaraVariant } from "./yara.ts";
+export { checkRule } from "./yara.ts";
 
 /** The page template, in Typst's language, and the fonts it uses. */
 export const TEMPLATE_PATH = fileURLToPath(new URL("../template/report.typ", import.meta.url));

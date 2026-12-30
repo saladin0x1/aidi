@@ -119,6 +119,7 @@ export function checkDraft(draft: ReportDraft, sources: Sources): DraftCheck {
 	});
 	draft.actions.forEach((action, index) => sentence(action, `actions[${index}]`));
 	sentence(draft.limits, "limits");
+	if (!draft.yara) sentence(draft.noRule, "noRule");
 	if (draft.closing) sentence(draft.closing, "closing");
 	draft.marks.forEach(({ offset, length, label, source }, index) => {
 		const outputs = outputsOf([source], `marks[${index}]`);
@@ -133,11 +134,25 @@ export function checkDraft(draft: ReportDraft, sources: Sources): DraftCheck {
 	});
 	// Headings cannot cite, so a number in one must be in something the report cites anywhere.
 	const all = new Outputs([...cited].map((label) => sources.runs.get(label)!.text));
-	[draft.title, ...draft.sections.map(({ title }) => title)].forEach((title, index) => {
-		const missing = numbersIn(title).filter((word) => unsupported({ runs: [{ text: word }], cites: [] }, all).length > 0);
+	const uncitable: (readonly [at: string, text: string])[] = [
+		["title", draft.title],
+		...draft.sections.map(({ title }, index) => [`sections[${index}].title`, title] as const),
+		// The strings of a rule are looked up in the file itself. These are the words around them.
+		...(draft.yara
+			? [
+					["yara.description", draft.yara.description] as const,
+					...draft.yara.variants.flatMap(({ label, strings }, index) => [
+						[`yara.variants[${index}].label`, label] as const,
+						...strings.map(({ why }, position) => [`yara.variants[${index}].strings[${position}].why`, why] as const),
+					]),
+				]
+			: []),
+	];
+	for (const [at, text] of uncitable) {
+		const missing = numbersIn(text).filter((word) => unsupported({ runs: [{ text: word }], cites: [] }, all).length > 0);
 		if (missing.length > 0) {
-			problems.push(`${index === 0 ? "title" : `sections[${index - 1}].title`}: ${missing.map((word) => JSON.stringify(word)).join(", ")} not found in any cited answer`);
+			problems.push(`${at}: ${missing.map((word) => JSON.stringify(word)).join(", ")} not found in any cited answer`);
 		}
-	});
+	}
 	return { problems, cited: [...cited], uncited, statements };
 }

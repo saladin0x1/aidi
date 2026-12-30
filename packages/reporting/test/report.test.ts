@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildReport, byteMap, checkDraft, describeRun, DraftError, parseDraft } from "../src/index.ts";
-import { goodDraft, madeUpCase } from "./fixture.ts";
+import { fileOf, goodDraft, madeUpCase, SAMPLE } from "./fixture.ts";
 
 const problems = (change: (draft: any) => void): readonly string[] => {
 	const draft = goodDraft();
@@ -19,6 +19,7 @@ const build = (overrides: object = {}) => {
 		draft: parseDraft(goodDraft()),
 		sources: sources(),
 		evidence,
+		fileOf,
 		aidiVersion: "0.1.0",
 		writtenAt: Date.UTC(2026, 11, 30),
 		...overrides,
@@ -131,7 +132,7 @@ describe("the data for the page", () => {
 		const { evidence, sources } = madeUpCase();
 		const draft = parseDraft(goodDraft());
 		const small = { ...evidence, sizeBytes: 600 };
-		expect(() => buildReport({ draft, sources: sources(), evidence: small, aidiVersion: "1", writtenAt: 0 })).toThrow(/ends after the last byte/);
+		expect(() => buildReport({ draft, sources: sources(), evidence: small, fileOf, aidiVersion: "1", writtenAt: 0 })).toThrow(/ends after the last byte/);
 	});
 });
 
@@ -149,5 +150,31 @@ describe("the picture of the file", () => {
 		expect(byteMap(new Uint8Array(0))).toBeUndefined();
 		expect(byteMap(new Uint8Array([7]))!.squares).toEqual([0]);
 		expect(byteMap(new Uint8Array(1537))!.squares).toHaveLength(769);
+	});
+});
+
+describe("the rule in a report", () => {
+	test("says how it did on the other files of the case", () => {
+		const others = [
+			{ name: "copy.elf", bytes: SAMPLE },
+			{ name: "clean.elf", bytes: new Uint8Array(500) },
+		];
+		expect(build({ others }).yara).toMatchObject({ files: ["sample.elf"], others: 2, hits: ["copy.elf"] });
+		expect(build().yara).toMatchObject({ others: 0, hits: [] });
+	});
+
+	test("is refused when a string is not in the file, or a reason claims a number nobody saw", () => {
+		const draft = goodDraft() as any;
+		draft.yara.variants[0].strings[0].text = "beacon.example.org";
+		expect(() => build({ draft: parseDraft(draft) })).toThrow(/yara.variants\[0\].strings\[0\] is not in sample.elf/);
+		expect(problems((d) => (d.yara.variants[0].strings[0].why = "Used by 77 gangs")).join()).toMatch(/strings\[0\].why: "77"/);
+	});
+
+	test("may be missing only with a reason", () => {
+		const without = (more: object) => problems((d) => Object.assign(d, { yara: undefined }, more));
+		expect(without({})).toEqual(["yara: suggest a rule that finds this file elsewhere, or say in noRule why there is none"]);
+		expect(without({ noRule: "It is a harmless text file." })).toEqual([]);
+		const data = build({ draft: parseDraft({ ...goodDraft(), yara: undefined, noRule: "It is harmless." }) });
+		expect(data).toMatchObject({ yara: null, noRule: { runs: [{ text: "It is harmless." }] } });
 	});
 });

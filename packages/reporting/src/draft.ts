@@ -3,6 +3,7 @@
  * model output, so it is unknown data until `parseDraft` has checked its shape.
  */
 import type { MapMark } from "./byte-map.ts";
+import type { YaraDraft, YaraString } from "./yara.ts";
 
 export type Block =
 	| { readonly kind: "text"; readonly text: string }
@@ -66,6 +67,9 @@ export interface ReportDraft {
 	readonly actions: readonly string[];
 	readonly indicators: readonly Indicator[];
 	readonly techniques: readonly { readonly id: string; readonly name: string }[];
+	/** The rule to find this file elsewhere, or why there is none. A report needs one of the two. */
+	readonly yara: YaraDraft | undefined;
+	readonly noRule: string;
 	/** What was not proved. A report without it is refused. */
 	readonly limits: string;
 	readonly closing: string;
@@ -202,6 +206,46 @@ function readBlock(reader: Reader, value: unknown, at: string): Block {
 	}
 }
 
+function readRule(reader: Reader, value: unknown): YaraDraft {
+	const rule = reader.object(value, "yara");
+	const variants = reader.list(
+		rule.variants,
+		"yara.variants",
+		(value, at) => {
+			const variant = reader.object(value, at);
+			const strings = reader.list(
+				variant.strings,
+				`${at}.strings`,
+				(value, where): YaraString => {
+					const string = reader.object(value, where);
+					return {
+						name: reader.text(string.name, `${where}.name`, { max: 41 }),
+						// Not trimmed: a space can be part of what is looked for.
+						...(typeof string.text === "string" && string.text !== "" ? { text: string.text.slice(0, 500) } : {}),
+						...(typeof string.hex === "string" && string.hex !== "" ? { hex: string.hex.slice(0, 1500) } : {}),
+						...(string.wide === true ? { wide: true } : {}),
+						why: reader.text(string.why, `${where}.why`, { max: 200 }),
+					};
+				},
+				true,
+			);
+			return {
+				label: reader.text(variant.label, `${at}.label`, { max: 60 }),
+				file: reader.text(variant.file, `${at}.file`, { max: 1000 }),
+				need: variant.need === undefined ? strings.length : reader.count(variant.need, `${at}.need`),
+				strings,
+			};
+		},
+		true,
+	);
+	if (variants.length > 4) reader.problems.push("yara.variants has more than 4 entries");
+	return {
+		name: reader.text(rule.name, "yara.name", { max: 100 }),
+		description: reader.text(rule.description, "yara.description", { max: 200 }),
+		variants,
+	};
+}
+
 /** Checks the shape of a draft. Throws a `DraftError` that lists every problem. */
 export function parseDraft(value: unknown): ReportDraft {
 	const reader = new Reader();
@@ -253,9 +297,14 @@ export function parseDraft(value: unknown): ReportDraft {
 			if (id && !/^T\d{4}(\.\d{3})?$/.test(id)) reader.problems.push(`${at}.id must look like T1059 or T1059.001`);
 			return { id, name: reader.text(technique.name, `${at}.name`, { max: 80 }) };
 		}),
+		yara: draft.yara === undefined || draft.yara === null ? undefined : readRule(reader, draft.yara),
+		noRule: reader.text(draft.noRule, "noRule", { optional: true, max: 400 }),
 		limits: reader.text(draft.limits, "limits"),
 		closing: reader.text(draft.closing, "closing", { optional: true, max: 200 }),
 	};
+	if (!parsed.yara && !parsed.noRule) {
+		reader.problems.push("yara: suggest a rule that finds this file elsewhere, or say in noRule why there is none");
+	}
 	if (reader.problems.length > 0) throw new DraftError(reader.problems);
 	return parsed;
 }
