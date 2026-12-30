@@ -31,16 +31,20 @@ swift build --package-path "$PKG" -c release -Xswiftc -DAIDI_BUILDINFO
 BIN_DIR=$(swift build --package-path "$PKG" -c release -Xswiftc -DAIDI_BUILDINFO --show-bin-path)
 
 mkdir -p "$OUT"
-cp "$BIN_DIR/aidi-vmd" "$OUT/aidi-vmd"
-codesign --force --sign - --entitlements "$PKG/aidi-vmd.entitlements" "$OUT/aidi-vmd"
-codesign --verify --strict "$OUT/aidi-vmd"
+# Signed under another name and then moved: writing over a signed program that is
+# running makes macOS kill it, and an open session would lose its VMs.
+NEW=$OUT/aidi-vmd.new
+cp "$BIN_DIR/aidi-vmd" "$NEW"
+codesign --force --sign - --entitlements "$PKG/aidi-vmd.entitlements" "$NEW"
+codesign --verify --strict "$NEW"
 
 # The signature must carry the virtualization entitlement and nothing else.
-ENTITLEMENTS=$(codesign -d --entitlements - --xml "$OUT/aidi-vmd" 2>/dev/null | plutil -convert json -o - -- -)
+ENTITLEMENTS=$(codesign -d --entitlements - --xml "$NEW" 2>/dev/null | plutil -convert json -o - -- -)
 if [[ $ENTITLEMENTS != '{"com.apple.security.virtualization":true}' ]]; then
 	print -u2 "build-vmd: unexpected entitlements: $ENTITLEMENTS"
 	exit 1
 fi
 
+mv "$NEW" "$OUT/aidi-vmd"
 "$OUT/aidi-vmd" --version
 print "build-vmd: signed $OUT/aidi-vmd"
