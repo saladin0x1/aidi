@@ -1,6 +1,7 @@
 /**
  * `aidi vm window`: boots a disposable guest and shows its screen in a window
- * (ADR 0014). The user can only watch. Ctrl+C destroys the guest.
+ * (ADR 0014). The user can only watch it; `aidi vm ssh` is for typing. Ctrl+C
+ * destroys the guest.
  */
 import { GuestSession, GuestSessionError, VmdError } from "@aidi/tool-adapters";
 import { CliError } from "../cli-error.ts";
@@ -17,7 +18,7 @@ export async function runVmWindow(args: readonly string[], helperPath: string, p
 	try {
 		const started = Date.now();
 		const { vm } = await guests.start(recipe, { window: true });
-		print(`${vm}: its screen is open in a window. You can watch, not type. Press Ctrl+C to destroy it.`);
+		print(`${vm}: its screen is open in a window. To type, run in another terminal: aidi vm ssh ${vm}. Press Ctrl+C here to destroy it.`);
 		const outcome = await guests.waitForLogin(vm, BOOT_LIMIT_MS, stop.signal).catch(() => "cancelled" as const);
 		if (outcome === "login prompt") print(`${vm}: login prompt after ${((Date.now() - started) / 1000).toFixed(1)} s`);
 		await new Promise<void>((resolve) => {
