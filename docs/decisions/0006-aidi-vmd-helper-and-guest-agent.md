@@ -66,7 +66,8 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    each peer by the kernel's audit token, never by a reusable process id.
 3. **A wiring allowlist.** A guest may receive only: a per-run boot disk
    overlay, a read-only first-boot seed disk written by the helper, read-only evidence or sample disks, one vsock device, a one-way
-   serial log, and the network of ADR 0007. Never: shared directories, the
+   serial log, the network of ADR 0007, and, when a window was asked for, a
+   graphics device without any input device (ADR 0014). Never: shared directories, the
    Rosetta share, clipboard or display-agent channels, USB, audio, or port
    forwards.
 4. **A minimal guest agent.** The agent never initiates control. Commands:
