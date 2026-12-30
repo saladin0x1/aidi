@@ -1,0 +1,134 @@
+import { describe, expect, test } from "vitest";
+import { buildReport, byteMap, checkDraft, DraftError, parseDraft } from "../src/index.ts";
+import { goodDraft, madeUpCase } from "./fixture.ts";
+
+const problems = (change: (draft: any) => void): readonly string[] => {
+	const draft = goodDraft();
+	change(draft);
+	try {
+		return checkDraft(parseDraft(draft), madeUpCase().sources()).problems;
+	} catch (error) {
+		if (error instanceof DraftError) return error.problems;
+		throw error;
+	}
+};
+
+const build = (overrides: object = {}) => {
+	const { evidence, sources } = madeUpCase();
+	return buildReport({
+		draft: parseDraft(goodDraft()),
+		sources: sources(),
+		evidence,
+		aidiVersion: "0.1.0",
+		writtenAt: Date.UTC(2026, 11, 30),
+		...overrides,
+	});
+};
+
+describe("the check", () => {
+	test("accepts a draft whose sources hold it", () => {
+		expect(problems(() => {})).toEqual([]);
+	});
+
+	test.each<[string, (draft: any) => void, RegExp]>([
+		["a wrong number in the lede", (d) => (d.lede = "It has 191 parts. [R2]"), /^lede: "191" not found in R2$/],
+		["a number without a source", (d) => (d.what = "It has 4096 bytes."), /^what: cite the saved answer that shows "4096"$/],
+		["a true number from the wrong answer", (d) => (d.worry = "Score 0.9912. [R3]"), /^worry: "0.9912" not found in R3$/],
+		["an answer that does not exist", (d) => (d.limits = "Untested. [R9]"), /no saved answer R9/],
+		["a finding that does not exist", (d) => (d.limits = "Untested. [F7]"), /no finding F7/],
+		["a number in the title", (d) => (d.title = "Dead in 99 Days"), /^title: "99" not found/],
+		["a number in a heading", (d) => (d.sections[0].title = "The 12 calls"), /^sections\[0\].title: "12"/],
+		["an invented line of code", (d) => (d.sections[0].blocks[2].parts[0].lines += "\n00401002 call system"), /"00401002 call system" not found in R2/],
+		["an invented number in a note", (d) => (d.sections[0].blocks[2].parts[0].note = "Port 80."), /parts\[0\].note: "80"/],
+		["an invented cell", (d) => (d.sections[0].blocks[3].rows[0][1] = "4445"), /rows\[0\]: "4445" not found in R2/],
+		["an invented bar", (d) => (d.sections[0].blocks[4].bars[0].value = 0.5), /bars\[0\]: "0.5" not found in R1/],
+		["an invented step", (d) => (d.sections[0].blocks[1].steps[1] = "Then 3 more. [R2]"), /steps\[1\]: "3" not found/],
+		["an invented indicator", (d) => (d.indicators[0].value = "other.example.com"), /^indicators\[0\]: "other.example.com"/],
+		["an invented place in the file", (d) => (d.marks[0].offset = 1), /^marks\[0\]: "1" not found/],
+		["an invented action", (d) => (d.actions[0] = "Block port 80. [F1]"), /^actions\[0\]: "80" not found in F1/],
+	])("refuses %s", (_name, change, message) => {
+		const found = problems(change);
+		expect(found.join("\n")).toMatch(new RegExp(message.source, "m"));
+	});
+
+	test("refuses a finding that a person has disproved", () => {
+		const { store, finding, sources } = madeUpCase();
+		store.setFindingState(finding.id, "disproved");
+		expect(checkDraft(parseDraft(goodDraft()), sources()).problems.join()).toMatch(/a person has disproved F1/);
+	});
+
+	test("reports every problem at once", () => {
+		const found = problems((d) => {
+			d.what = "7";
+			d.worry = "8";
+			d.limits = "9";
+		});
+		expect(found.map((problem) => problem.split(":")[0])).toEqual(["what", "worry", "limits"]);
+	});
+});
+
+describe("the shape", () => {
+	test("needs a statement of what was not proved", () => {
+		expect(problems((d) => delete d.limits)).toEqual(["limits must be a non-empty text"]);
+	});
+
+	test("refuses what is no draft", () => {
+		for (const value of [null, "text", [], 7]) expect(() => parseDraft(value)).toThrow(DraftError);
+		expect(problems((d) => (d.sections = []))).toEqual(["sections must be a non-empty list"]);
+		expect(problems((d) => (d.sections[0].blocks[0].kind = "html")).join()).toMatch(/kind must be text, steps/);
+		expect(problems((d) => (d.sections[0].blocks[3].rows[0] = ["one"])).join()).toMatch(/must have 2 cells/);
+		expect(problems((d) => (d.lede = "x".repeat(401))).join()).toMatch(/longer than 400/);
+		expect(problems((d) => (d.techniques[0].id = "powershell")).join()).toMatch(/must look like T1059/);
+	});
+});
+
+describe("the data for the page", () => {
+	test("is the same for the same input", () => {
+		expect(JSON.stringify(build())).toBe(JSON.stringify(build()));
+	});
+
+	test("takes facts from the case, and lists what was cited", () => {
+		const data = build({ analyst: "A. Person", model: "a-model" });
+		expect(data.file).toEqual({ name: "sample.elf", size: "4,096", sha256: "a".repeat(64), md5: null });
+		expect(data.receipts.map(({ label, what }) => [label, what])).toEqual([["R1", "sample.elf"], ["R2", "examine R2 ..."]]);
+		expect(data.findings).toMatchObject([{ label: "F1", state: "recorded", confidence: "high", runs: ["R2"] }]);
+		expect(data).toMatchObject({ analyst: "A. Person", model: "a-model", written: "2026-12-30", statements: 10, uncited: 5 });
+	});
+
+	test("groups the digits of whole numbers only", () => {
+		const { sources, evidence } = madeUpCase();
+		const draft = goodDraft() as any;
+		draft.sections[0].blocks[4].bars.push({ label: "bytes", value: 4096 });
+		const data = build({ draft: parseDraft(draft), sources: sources(), evidence });
+		const bars = data.sections[0]!.blocks[4] as { bars: { shown: string }[] };
+		expect(bars.bars.map(({ shown }) => shown)).toEqual(["0.9912", "0.932", "4,096"]);
+	});
+
+	test("defangs what could be clicked", () => {
+		expect(build().indicators).toEqual([{ kind: "domain", value: "beacon[.]example[.]com" }]);
+	});
+
+	test("a mark must lie inside the file", () => {
+		const { evidence, sources } = madeUpCase();
+		const draft = parseDraft(goodDraft());
+		const small = { ...evidence, sizeBytes: 600 };
+		expect(() => buildReport({ draft, sources: sources(), evidence: small, aidiVersion: "1", writtenAt: 0 })).toThrow(/ends after the last byte/);
+	});
+});
+
+describe("the picture of the file", () => {
+	test("has one square per piece, and marks the ones a mark touches", () => {
+		const bytes = new Uint8Array(1536 * 4);
+		bytes.set([1, 2, 3, 4], 8);
+		const map = byteMap(bytes, [{ offset: 7, length: 2, label: "x" }])!;
+		expect(map).toMatchObject({ columns: 64, bytesPerSquare: 4, marked: [1, 2] });
+		expect(map.squares).toHaveLength(1536);
+		expect(map.squares.slice(0, 4)).toEqual([0, 0, 1, 0]);
+	});
+
+	test("works for files of any size, and is absent for an empty one", () => {
+		expect(byteMap(new Uint8Array(0))).toBeUndefined();
+		expect(byteMap(new Uint8Array([7]))!.squares).toEqual([0]);
+		expect(byteMap(new Uint8Array(1537))!.squares).toHaveLength(769);
+	});
+});

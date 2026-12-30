@@ -1,0 +1,38 @@
+{
+	"name": "@aidi/reporting",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Reports from case records: draft format, number check, cover picture, and page template",
+	"type": "module",
+	"license": "MIT",
+	"author": "Aïdi Forensics Project",
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"check": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"fonts",
+		"template"
+	],
+	"dependencies": {
+		"@aidi/core": "0.1.0"
+	},
+	"devDependencies": {
+		"@types/node": "22.19.19",
+		"typescript": "7.0.2",
+		"vitest": "4.1.12"
+	}
+}
