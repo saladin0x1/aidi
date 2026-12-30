@@ -145,7 +145,7 @@ describe("reading a file of the case folder", () => {
 		expect(readdirSync(join(records(), "evidence"))).toEqual([]);
 		const first = await call("read", { path: "note.txt" });
 		expect(first.text).toContain("version one");
-		expect(first.text).toContain("[Aïdi: Registered 1 file as evidence.]");
+		expect(first.text).toContain("[Aïdi: Registered 1 file as evidence. Saved as R1.]");
 		expect(first.text).not.toContain(records());
 		expect(readCase(records()).listEvidence()).toHaveLength(1);
 
@@ -162,15 +162,18 @@ describe("reading a file of the case folder", () => {
 		expect((await call("read", { path: "never-there.txt" })).isError).toBe(true);
 	});
 
-	it("does not follow a link out of the folder, and leaves files elsewhere alone", async () => {
+	it("reads nothing outside the folder, neither by a link nor by its path", async () => {
 		const { folder, start, call, records } = await setup([YES]);
 		writeFileSync(join(root, "outside.txt"), "OUTSIDE");
 		symlinkSync(join(root, "outside.txt"), join(folder, "link.txt"));
 		await start();
 		const link = await call("read", { path: "link.txt" });
 		expect(link.isError).toBe(true);
-		expect(link.text).toContain("leads out of the case folder");
-		expect((await call("read", { path: join(root, "outside.txt") })).text).toContain("OUTSIDE");
+		expect(link.text).toContain("link.txt is outside the current folder");
+		// `read` sees the current folder and nothing else, so naming the file directly fails too.
+		const outside = await call("read", { path: join(root, "outside.txt") });
+		expect(outside.isError).toBe(true);
+		expect(outside.text).not.toContain("OUTSIDE");
 		expect(readCase(records()).listEvidence()).toHaveLength(0);
 	});
 
