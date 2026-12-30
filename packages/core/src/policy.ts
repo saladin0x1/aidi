@@ -63,6 +63,9 @@ const DEFAULT_ALLOWED: ReadonlySet<string> = new Set([
 	"score_file",
 	"ida_reference",
 	"ida_close",
+	// They write only in the case, and what they may say is checked (ADR 0018).
+	"finding_add",
+	"report_write",
 ]);
 
 /**
