@@ -17,13 +17,15 @@ Milestones 1 and 2 work: the helper reports what this Mac can do, and boots and 
 | `vm.status` | This session's guests and any orphaned ones |
 | `vm.event` | Notification of every guest state change, numbered from 1 |
 
-A guest gets 2 virtual CPUs, 1 GiB of memory, a copy-on-write clone of a golden disk, a read-only cloud-init seed disk, a one-way serial log of at most 16 MiB, and an entropy device. With `screen` it also gets a graphics device, but never a keyboard or pointer (ADR 0014). It has no network device. Because Ubuntu waits two minutes for a network before it offers a login, the seed adds a dummy interface that exists only inside the guest. The seed creates no account, so nobody can log in.
+A guest gets 2 virtual CPUs, 1 GiB of memory, a copy-on-write clone of a golden disk, a read-only cloud-init seed disk, a one-way serial log of at most 16 MiB, an entropy device, and a vsock device. With `screen` it also gets a graphics device, but never a keyboard or pointer (ADR 0014). It has no network device. Because Ubuntu waits two minutes for a network before it offers a login, the seed adds a dummy interface that exists only inside the guest. The seed creates no account.
+
+The vsock device carries one thing: a shell for the user (ADR 0017). While a guest runs, the helper passes the guest's `sshd` on as `ssh.sock` in the run folder, for `aidi vm ssh`. The helper always dials; a guest cannot call the Mac.
 
 Each guest lives in `~/.aidi/runs/<name>/`, which `vm.destroy` deletes. The helper destroys every guest when its input closes or it receives SIGTERM, SIGINT, or SIGHUP. If it is killed outright, the folder it leaves is reported as `orphaned`, and any later session can destroy it.
 
 ### Prepared images
 
-A stock cloud image repeats its first-boot setup in every guest. A bake therefore boots the stock image once with purpose `prepare`: the guest finishes that setup, switches off cloud-init, snapd, and other services that are useless offline, removes its machine id, random seed, and SSH host keys so clones do not share them, and powers off. The harness stores the resulting disk as a second golden image and prefers it.
+A stock cloud image repeats its first-boot setup in every guest. A bake therefore boots the stock image once with purpose `prepare`: the guest finishes that setup, switches off cloud-init, snapd, and other services that are useless offline, removes its machine id, random seed, and SSH host keys so clones do not share them, sets up the shell, and powers off. The harness stores the resulting disk as a second golden image and prefers it.
 
 Measured on the development Mac (Intel) on 2026-12-23, over five boots: login prompt after 7.3 to 9.1 seconds, down from 13 to 18, and a clean shutdown and delete in about 1.1 seconds, down from about 20.
 

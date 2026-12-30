@@ -43,7 +43,7 @@ export interface GoldenImageManifest {
 	readonly source: ImageSource & { readonly obtained: "download" | "local-file"; readonly hashOrigin: string };
 	readonly disk: { readonly file: "disk.raw"; readonly bytes: number; readonly sha256: string };
 	/** Present when the stock image was booted once to finish its setup (see prepare-image.ts). */
-	readonly prepared?: { readonly fromDisk: string; readonly version: 1; readonly helper: string };
+	readonly prepared?: { readonly fromDisk: string; readonly version: 1 | 2; readonly helper: string };
 	readonly bakedAt: string;
 	readonly bakedBy: { readonly aidi: string; readonly node: string };
 }
@@ -151,8 +151,8 @@ export function parseImageRecipe(value: unknown): ImageRecipe {
 
 function preparedOf(value: unknown): NonNullable<GoldenImageManifest["prepared"]> {
 	const fields = record(value, "prepared", ["fromDisk", "version", "helper"]);
-	if (fields.version !== 1) throw new Error("prepared.version must be 1");
-	return { fromDisk: text(fields, "fromDisk", "prepared", HEX64), version: 1, helper: text(fields, "helper", "prepared") };
+	if (fields.version !== 1 && fields.version !== 2) throw new Error("prepared.version must be 1 or 2");
+	return { fromDisk: text(fields, "fromDisk", "prepared", HEX64), version: fields.version, helper: text(fields, "helper", "prepared") };
 }
 
 function parseManifest(value: unknown): GoldenImageManifest {

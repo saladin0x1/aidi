@@ -13,7 +13,9 @@ import { dirname, join } from "node:path";
 import { type GoldenImage, GoldenImageError, type GoldenImageManifest, hashFile, listGoldenImages } from "./golden-image.ts";
 import { startVmd, type VmdGuest } from "./vmd.ts";
 
-const PREPARED_MARKER = "AIDI-PREPARED-1";
+/** 2 added the shell of ADR 0017. An image of an older version is made again. */
+const PREPARED_VERSION = 2;
+const PREPARED_MARKER = `AIDI-PREPARED-${PREPARED_VERSION}`;
 const LIMIT_MS = 5 * 60_000;
 
 export interface PrepareOptions {
@@ -27,7 +29,9 @@ export interface PrepareOptions {
 /** Returns the prepared form of a stock image, making it first if it is missing. */
 export async function ensurePreparedImage(stock: GoldenImage, options: PrepareOptions): Promise<GoldenImage & { readonly reused: boolean }> {
 	const storeDir = join(options.homeDir, "images");
-	const existing = (await listGoldenImages(storeDir)).find(({ manifest }) => manifest.prepared?.fromDisk === stock.manifest.disk.sha256);
+	const existing = (await listGoldenImages(storeDir)).find(
+		({ manifest: { prepared } }) => prepared?.fromDisk === stock.manifest.disk.sha256 && prepared.version === PREPARED_VERSION,
+	);
 	if (existing) return { ...existing, reused: true };
 
 	const vm = `prepare-${randomUUID().slice(0, 8)}`;
@@ -77,7 +81,7 @@ export async function ensurePreparedImage(stock: GoldenImage, options: PrepareOp
 		const manifest: GoldenImageManifest = {
 			...stock.manifest,
 			disk: { file: "disk.raw", ...disk },
-			prepared: { fromDisk: stock.manifest.disk.sha256, version: 1, helper: client.helper.commit },
+			prepared: { fromDisk: stock.manifest.disk.sha256, version: PREPARED_VERSION, helper: client.helper.commit },
 			bakedAt: new Date().toISOString(),
 		};
 		await writeFile(join(staging, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, { flag: "wx", mode: 0o444 });

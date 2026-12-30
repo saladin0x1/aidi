@@ -1,8 +1,8 @@
 // Disposable Linux guests under Virtualization.framework (ADRs 0005 and 0006).
 //
 // A guest gets a copy-on-write clone of a golden disk, a small read-only seed
-// disk, a one-way serial log, and an entropy device, and a screen if the request asks for one. It gets no
-// network, shared folder, clipboard, or input device. Each guest starts once and is then destroyed.
+// disk, a one-way serial log, an entropy device, and a vsock device for the user's shell (Shell.swift), and a
+// screen if the request asks for one. It gets no network, shared folder, clipboard, or input device. Each guest starts once and is then destroyed.
 //
 // Every guest and every table here belongs to `vmQueue`. Requests enter it
 // synchronously; the framework calls back on it.
@@ -83,12 +83,19 @@ enum GuestPurpose: String {
 }
 
 /// Printed on the console when preparation succeeded.
-private let preparedMarker = "AIDI-PREPARED-1"
+private let preparedMarker = "AIDI-PREPARED-2"
 
 /// Turns a stock Ubuntu cloud image into one that boots fast and offline. It
 /// switches off services that need a network or repeat first-boot work, sends
 /// boot messages to the serial log, and removes every identity a clone must
 /// not share: machine id, random seed, and SSH host keys.
+///
+/// It also gives the guest a shell for the user (ADR 0017): an sshd on vsock
+/// port 22 that asks for no password. Nothing but the Mac can reach vsock, and
+/// there the socket file decides who may connect. Its host key is made per boot.
+/// The screen logs in by itself and joins the same tmux session, so the window
+/// shows what the user does over SSH. `KillMode=process` keeps that session when
+/// SSH ends; systemd would otherwise kill it with the connection.
 private let prepareScript = """
 set -eu
 systemctl mask snapd.service snapd.socket snapd.seeded.service snapd.apparmor.service snapd.autoimport.service \\
@@ -101,6 +108,41 @@ echo 'GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=hvc0"
 GRUB_TIMEOUT=0' > /etc/default/grub.d/99-aidi.cfg
 update-grub
 touch /etc/cloud/cloud-init.disabled
+passwd -d root
+echo '[Unit]
+Description=Host key for the shell of Aidi
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/ssh-keygen -q -t ed25519 -N "" -f /run/aidi-ssh-key' > /etc/systemd/system/aidi-ssh-key.service
+echo '[Unit]
+Description=Shell for the user of Aidi
+[Socket]
+ListenStream=vsock::22
+Accept=yes
+[Install]
+WantedBy=sockets.target' > /etc/systemd/system/aidi-ssh.socket
+echo '[Unit]
+Description=Shell for the user of Aidi
+Requires=aidi-ssh-key.service
+After=aidi-ssh-key.service
+[Service]
+RuntimeDirectory=sshd
+RuntimeDirectoryPreserve=yes
+ExecStart=-/usr/sbin/sshd -i -h /run/aidi-ssh-key -o UsePAM=no -o PermitRootLogin=yes -o PasswordAuthentication=yes -o PermitEmptyPasswords=yes
+StandardInput=socket
+StandardError=journal
+KillMode=process' > /etc/systemd/system/aidi-ssh@.service
+systemctl enable aidi-ssh.socket
+command -v tmux > /dev/null
+echo 'set -g window-size smallest
+set -g status off
+set -g set-clipboard off' > /etc/tmux.conf
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+echo '[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin root --noclear %I $TERM' > /etc/systemd/system/getty@tty1.service.d/aidi.conf
+echo '[ "$(tty)" != /dev/tty1 ] || exec tmux new-session -A -s aidi' >> /root/.profile
 rm -f /etc/ssh/ssh_host_* /var/lib/systemd/random-seed /var/lib/dbus/machine-id
 truncate -s 0 /etc/machine-id
 fstrim -a || true
@@ -207,6 +249,7 @@ private final class Guest: NSObject, VZVirtualMachineDelegate {
 	let lock: Int32
 	let serial: SerialLog
 	let screen: Bool
+	var shell: ShellSocket?
 	var state = GuestState.creating
 	var reason: String?
 	var machine: VZVirtualMachine?
@@ -376,6 +419,7 @@ final class GuestManager {
 		configuration.storageDevices = [storage, seedStorage].map(VZVirtioBlockDeviceConfiguration.init(attachment:))
 		configuration.serialPorts = [console]
 		configuration.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
+		configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
 		if screen {
 			// Output only. No keyboard or pointer is added, so nobody can type into the guest.
 			let graphics = VZVirtioGraphicsDeviceConfiguration()
@@ -395,7 +439,10 @@ final class GuestManager {
 		move(guest, .booting)
 		machine.start { result in
 			switch result {
-			case .success: if guest.state == .booting { self.move(guest, .running) }
+			case .success:
+				guard guest.state == .booting else { return }
+				guest.shell = ShellSocket(path: guest.dir.appendingPathComponent("ssh.sock").path, machine: machine)
+				self.move(guest, .running)
 			case .failure(let error): self.ended(guest, .failed, error.localizedDescription)
 			}
 		}
@@ -465,6 +512,8 @@ final class GuestManager {
 		guard [.booting, .running, .stopping].contains(guest.state) else { return }
 		move(guest, state, reason)
 		if guest.screen { closeWindow(guest.id) }
+		guest.shell?.finish()
+		guest.shell = nil
 		guest.machine = nil
 		guest.serial.finish()
 	}
