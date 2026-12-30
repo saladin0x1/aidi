@@ -113,10 +113,13 @@ export function buildReport(input: ReportInput) {
 	if (problems.length > 0) throw new DraftError(problems);
 	const others = rule ? [...(input.others ?? [])].map(({ name, bytes }) => ({ name: visible(name), hit: rule.matches(bytes) })) : [];
 
-	const cited = [...check.cited].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 	const findings = sources.findings
 		.map((finding, index) => ({ finding, label: `F${index + 1}`, runs: runsBehind(finding, sources) }))
 		.filter(({ finding }) => finding.state !== "disproved");
+	// Every finding is listed, also one that no sentence cites, and each points to its answers.
+	const cited = [...new Set([...check.cited, ...findings.flatMap(({ runs }) => runs)])].sort(
+		(a, b) => Number(a.slice(1)) - Number(b.slice(1)),
+	);
 	return withoutLinks({
 		schemaVersion: 1,
 		title: visible(draft.title),

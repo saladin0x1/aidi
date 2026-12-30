@@ -95,6 +95,19 @@ describe("what a live model did wrong on 2026-12-30", () => {
 			expect(problems((d) => (d[name] = "x".repeat(COVER_ANSWER + 1)))).toEqual([`${name} is longer than 260 characters`]);
 		}
 	});
+
+	test("an answer that only a finding rests on is listed too, so its link leads somewhere", () => {
+		const { store, sources, evidence } = madeUpCase();
+		const runs = new Map(sources().runs);
+		const { id } = store.recordToolRun({ tool: { name: "xonsh", version: "1" }, args: { command: "look again" } });
+		store.attachOutput(id, { sha256: "c".repeat(64), bytes: 5 });
+		runs.set("R3", { run: store.getToolRun(id)!, text: "quiet" });
+		const event = store.addEvent({ evidenceId: evidence.id, dataType: "aidi:run:cited", sourceToolRun: id });
+		store.addFinding({ claim: "It is quiet.", confidence: "low", supports: [event.id], toolRuns: [id] });
+		const data = build({ draft: parseDraft(goodDraft()), sources: { runs, findings: store.listFindings() }, evidence });
+		expect(data.findings[1]).toMatchObject({ label: "F2", runs: ["R3"] });
+		expect(data.receipts.map(({ label }) => label)).toEqual(["R1", "R2", "R3"]);
+	});
 });
 
 describe("the data for the page", () => {
