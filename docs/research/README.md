@@ -41,6 +41,9 @@ from it.
   tool: Microsoft's MCP server and its tools, Secure Mode and XPIA, which
   debugger transports a Mac can reach, offline symbols, unattended install,
   and open-source servers. Feeds the WinDbg ADR (0011, not written).
+- `elf-malware-classifier.md` — what EMBER2024 gave us, the ready-made model we
+  tested first (`EMBER2024_all.model`), and how we trained our own XGBoost model:
+  features, criteria, and results (ADR 0013).
 
 ## Method
 
