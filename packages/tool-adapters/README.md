@@ -46,6 +46,14 @@ The sandbox denies network access, reads outside system roots, the xonsh environ
 
 Integration tests use the real `sandbox-exec` and skip when xonsh is not installed.
 
+## File scores (`src/file-score.ts`, `runtime/score_elf.py`)
+
+Scores a Linux program with a trained XGBoost model (ADR 0013). How it was trained is in `docs/research/elf-malware-classifier.md`.
+
+- `scoreFile()` reads the file in a sandbox of its own: no writing, no network, no other program, no view of the case. The file arrives as an open descriptor. It needs the Python that xonsh is installed in, and no package.
+- The result is `scored`, `unsupported` (the model cannot judge this file), or `failed`, `timed-out`, `aborted`. A model that does not match its `card.json` is refused.
+- `recordFileScore()` stores a tool run and an `ml:score:elf` event on the evidence item, never a finding.
+
 ## Background tasks (`src/task-session.ts`)
 
 `TaskSession` runs approved xonsh runs in the background (ADR 0012). It works without a model or a terminal.

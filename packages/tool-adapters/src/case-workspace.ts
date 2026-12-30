@@ -57,7 +57,8 @@ export interface CaseAuditEntry {
 		| "evidence-ingest"
 		| "finding-add"
 		| "finding-review"
-		| "report-generate";
+		| "report-generate"
+		| "file-score";
 	readonly caseId: string;
 	readonly subject?: string;
 	readonly details?: Readonly<Record<string, unknown>>;

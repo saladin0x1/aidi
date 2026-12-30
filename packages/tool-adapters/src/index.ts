@@ -55,3 +55,5 @@ export {
 } from "./case-workspace.ts";
 export type { EvidenceLimits, EvidenceSurvey, RegisterOptions, RegisterResult } from "./case-evidence.ts";
 export { CaseEvidence, EVIDENCE_LIMITS } from "./case-evidence.ts";
+export type { FileScore, ScoreModel, ScoreOptions, ScoreReason } from "./file-score.ts";
+export { loadScoreModel, recordFileScore, scoreFile, scoreProfile } from "./file-score.ts";
