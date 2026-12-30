@@ -252,9 +252,11 @@ export class XonshCalls {
 	}
 }
 
-// X1: the ELF line is here because a model spent two calls looking for readelf on
+// X1: the ELF line is there because a model spent two calls looking for readelf on
 // 2026-12-30. pyelftools is plain Python, so a broken file raises an error there;
 // GNU readelf is C and has had a buffer overflow of this kind (CVE-2021-20294).
+// X2: pefile does the same for Windows programs. The UPX line says where to write,
+// because the frozen original cannot be changed and upx tries exactly that by default.
 const DESCRIPTION = `Execute a command in xonsh (the Python-powered shell) inside Aïdi's sandbox for the current case. Returns combined stdout and stderr (the last 50 KB) and the exit status.
 
 Sandbox, enforced by macOS Seatbelt (approval never widens it):
@@ -267,7 +269,11 @@ Sandbox, enforced by macOS Seatbelt (approval never widens it):
 
 Approval: the command is parsed before anything runs. Plain commands with literal arguments can match the user's allow rules. Python code, $(...), @(...), redirects, environment expansion, and programs that run other code (bash, python, osascript, xargs, find -exec, ...) always ask the user. Commands that do not parse are refused.
 
-Linux programs (ELF): macOS has no readelf. Read them in Python with pyelftools: from elftools.elf.elffile import ELFFile, then ELFFile(open("name", "rb")) gives the header, sections, symbols, and debug data. It only reads the file and never runs it. If it is not installed, use rabin2, nm, or objdump.
+Reading a program without running it, in Python:
+- Linux (ELF): from elftools.elf.elffile import ELFFile, then ELFFile(open("name", "rb")) gives the header, sections, symbols, and debug data. macOS has no readelf.
+- Windows (PE: .exe, .dll): import pefile, then pefile.PE("name") gives the headers, sections with get_entropy(), DIRECTORY_ENTRY_IMPORT, resources, and get_imphash().
+- Sections named UPX0 and UPX1 mean it is packed. upx -d -o <a new file in the working folder> <name> writes an unpacked copy; look at both.
+- If a package is missing, rabin2 and objdump -p read both kinds.
 
 Background: set background to true for work that may take more than a minute or two, such as hashing or searching a large image. The call returns a task id at once and a note tells you when the task ends. Read output with task_output and stop it with task_stop. Tasks stop when the conversation ends.
 

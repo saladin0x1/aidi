@@ -12,17 +12,26 @@
 - Nothing keeps running after a call: whatever the command left behind is stopped, and the result says so.
 - Output is limited to the last 50 KiB, and truncation is reported.
 
-## Linux programs
+## Reading programs
 
-macOS has no `readelf`. The agent reads ELF files in Python with [pyelftools](https://github.com/eliben/pyelftools) instead: header, sections, symbols, and debug data. It is plain Python, so it works the same on Intel and Apple silicon, inside the same sandbox.
+The agent reads programs in Python, inside the same sandbox, and never runs them:
 
-Aïdi does not install it. Add it to the Python that xonsh runs on:
+| Files | Package | What it gives |
+| --- | --- | --- |
+| Linux (ELF) | [pyelftools](https://github.com/eliben/pyelftools) | header, sections, symbols, debug data |
+| Windows (`.exe`, `.dll`) | [pefile](https://github.com/erocarrera/pefile) | headers, sections, imports, resources, imphash |
+
+Both are plain Python, so they are the same on Intel and Apple silicon. Aïdi does not install them. Add them to the Python that xonsh runs on:
 
 ```text
-"$(head -1 "$(which xonsh)" | cut -c3-)" -m pip install pyelftools
+"$(head -1 "$(which xonsh)" | cut -c3-)" -m pip install pyelftools pefile
 ```
 
-Like all Python code, it asks before it runs. Without it, the agent uses `rabin2`, `nm`, or `objdump`.
+Like all Python code, they ask before they run. Without them, the agent uses `rabin2` or `objdump`.
+
+If `upx` is installed, the agent can unpack a file packed with it. The unpacked copy goes to the case's `working/` folder, and the original stays as it was.
+
+`score_file` knows only Linux programs, so a Windows program gets no score.
 
 ## Approval
 
