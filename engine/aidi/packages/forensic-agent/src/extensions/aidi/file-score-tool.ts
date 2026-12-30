@@ -58,7 +58,7 @@ export function describeScore(name: string, result: FileScore, model: ScoreModel
 		...(result.source === "ember-record"
 			? ["This is a record of facts that EMBER2024 published about a file. The scored file itself is not here."]
 			: []),
-		"What moved the score most:",
+		"What moved the score, strongest first:",
 		...result.reasons.map(
 			({ what, effect }) => `  ${effect > 0 ? "up  " : "down"} ${Math.abs(effect).toFixed(2)}  ${what}`,
 		),
@@ -121,6 +121,7 @@ The model knows only Linux programs. For anything else, such as Windows programs
 
 When you report a score:
 - Give the score, the alarm level, and what moved it. You cannot change the score.
+- What moved it most is the first line of that list, even when a later one is easier to explain. "letters used in texts" is about single characters, not words.
 - Say "suspicious" or "not flagged", never "is malware" or "is clean". The model misses malware and flags harmless files.
 - It is one observation. Look for others before you suggest a finding.`,
 		{ path: { type: "string", description: "The file to score, relative to the current folder" } },
