@@ -1210,10 +1210,7 @@ export class InteractiveMode {
 					`Press ${keyText("app.tools.expand")} to show full startup help${showDetails ? " and loaded resources" : ""}.`,
 				);
 			const onboarding = () =>
-				theme.fg(
-					"dim",
-					"Aïdi's file tools see only this folder. Ask it to explain the tools it has.",
-				);
+				theme.fg("dim", "Aïdi's file tools see only this folder. Ask it to explain the tools it has.");
 			const header = new BuiltInHeader(
 				() => `${withLogo(compactInstructions())}\n${compactOnboarding()}\n\n${onboarding()}`,
 				() => `${withLogo(expandedInstructions())}\n\n${onboarding()}`,
