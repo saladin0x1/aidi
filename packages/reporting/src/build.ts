@@ -25,8 +25,14 @@ export interface ReportInput {
 const DEFANGED: ReadonlySet<Indicator["kind"]> = new Set(["domain", "url", "ip", "email"]);
 
 /** Written so that nobody opens it by a click. */
-function defang(value: string): string {
-	return value.replace(/^http/i, "hxxp").replace(/\[\.\]/g, ".").replace(/\./g, "[.]");
+const defang = (value: string) => value.replace(/\[\.\]/g, ".").replace(/\./g, "[.]");
+
+/** Some PDF readers turn any web address into a link, so none is left whole, not even in quoted lines. */
+function withoutLinks<T>(value: T): T {
+	if (typeof value === "string") return value.replace(/\bhttp(s?):\/\//gi, "hxxp$1://") as T;
+	if (Array.isArray(value)) return value.map(withoutLinks) as T;
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(Object.entries(value).map(([name, each]) => [name, withoutLinks(each)])) as T;
 }
 
 /** 1512960 as 1,512,960. Digits after a point stay together. */
@@ -35,16 +41,16 @@ function grouped(value: number): string {
 	return whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (rest === undefined ? "" : `.${rest}`);
 }
 
-/** What a run looked at, in one line: the command, the file, or the first line of code. */
+/** What a run looked at, in one line: the command, the file, or the first line of code that does something. */
 export function describeRun({ tool, args }: ToolRun): string {
 	const { command, code, file, path, pattern, task, vm } = args;
 	const target = [command, code, path ?? file, task, vm].find((value) => typeof value === "string" && value.length > 0);
 	const text = [tool.name === "grep" || tool.name === "find" ? pattern : undefined, target]
 		.filter((value) => typeof value === "string")
 		.join(" in ");
-	const lines = visible(text).split("\n").filter((line) => line.trim().length > 0);
-	const first = (lines[0] ?? "").slice(0, 160);
-	return lines.length > 1 || (lines[0] ?? "").length > 160 ? `${first} ...` : first;
+	const lines = visible(text).split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+	const telling = lines.find((line) => !/^(import|from) |^#/.test(line)) ?? lines[0] ?? "";
+	return lines.length > 1 || telling.length > 160 ? `${telling.slice(0, 160)} ...` : telling;
 }
 
 function buildBlock(block: Block) {
@@ -96,7 +102,7 @@ export function buildReport(input: ReportInput) {
 	const findings = sources.findings
 		.map((finding, index) => ({ finding, label: `F${index + 1}`, runs: runsBehind(finding, sources) }))
 		.filter(({ finding }) => finding.state !== "disproved");
-	return {
+	return withoutLinks({
 		schemaVersion: 1,
 		title: visible(draft.title),
 		lede: parseInline(draft.lede),
@@ -144,7 +150,7 @@ export function buildReport(input: ReportInput) {
 		model: input.model ? visible(input.model) : null,
 		aidi: input.aidiVersion,
 		written: new Date(input.writtenAt).toISOString().slice(0, 10),
-	};
+	});
 }
 
 export type ReportData = ReturnType<typeof buildReport>;

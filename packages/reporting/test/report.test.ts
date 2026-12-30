@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildReport, byteMap, checkDraft, DraftError, parseDraft } from "../src/index.ts";
+import { buildReport, byteMap, checkDraft, describeRun, DraftError, parseDraft } from "../src/index.ts";
 import { goodDraft, madeUpCase } from "./fixture.ts";
 
 const problems = (change: (draft: any) => void): readonly string[] => {
@@ -106,6 +106,25 @@ describe("the data for the page", () => {
 
 	test("defangs what could be clicked", () => {
 		expect(build().indicators).toEqual([{ kind: "domain", value: "beacon[.]example[.]com" }]);
+	});
+
+	test("leaves no address that a PDF reader could open, wherever it stands", () => {
+		const { store, sources, evidence } = madeUpCase();
+		const runs = new Map(sources().runs);
+		runs.set("R3", { ...runs.get("R3")!, text: "GET http://evil.example.com/a HTTPS://evil.example.com/b" });
+		const draft = goodDraft() as any;
+		draft.lede = "It asks `http://evil.example.com/a` for orders. [R3]";
+		draft.sections[0].blocks[2] = { kind: "code", source: "R3", parts: [{ lines: "HTTPS://evil.example.com/b" }] };
+		draft.indicators = [{ kind: "url", value: "http://evil.example.com/a", source: "R3" }];
+		const data = build({ draft: parseDraft(draft), sources: { runs, findings: store.listFindings() }, evidence });
+		expect(JSON.stringify(data)).not.toMatch(/https?:\/\//i);
+		expect(data.indicators[0]!.value).toBe("hxxp://evil[.]example[.]com/a");
+	});
+
+	test("says what a command did, not what it imported", () => {
+		const { sources } = madeUpCase();
+		const run = { ...sources().runs.get("R2")!.run, args: { command: "import struct\n# look\nd = open('x')\nprint(d)" } };
+		expect(describeRun(run)).toBe("d = open('x') ...");
 	});
 
 	test("a mark must lie inside the file", () => {
