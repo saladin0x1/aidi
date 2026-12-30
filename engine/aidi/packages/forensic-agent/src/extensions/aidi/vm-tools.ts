@@ -216,7 +216,7 @@ export function registerVmTools(
 		tool(
 			"vm_panel",
 			"Show the user the VM panel",
-			"Show the user a live panel of images and virtual machines. Use it when they ask to see their VMs, optionally opened on one VM. Set close to hide it again; VMs keep running. It returns at once and tells you nothing new; use vm_list or vm_log to read state yourself.",
+			"Show the user a live text panel of images and virtual machines in this terminal. Use it when they ask for an overview, optionally opened on one VM. It is not the VM's screen: for that, see window in vm_start. Set close to hide it again; VMs keep running. It returns at once and tells you nothing new; use vm_list or vm_log to read state yourself.",
 			{
 				vm: { type: "string", description: "Guest to open the panel on (optional)" },
 				close: { type: "boolean", description: "Hide the panel instead of showing it" },
@@ -231,9 +231,10 @@ export function registerVmTools(
 				if (ctx.mode !== "tui")
 					throw new GuestSessionError("there is no interactive screen; use vm_list or vm_log");
 				panel.show(ctx, { focus: false, ...(typeof name === "string" ? { vm: name } : {}) });
-				return ok("The VM panel is on the user's screen. They can type /vms to use it or /vms close to hide it.", {
-					shown: true,
-				});
+				return ok(
+					"The VM panel is open in the terminal. It shows text, not the VM's screen. The user can type /vms to use it or /vms close to hide it.",
+					{ shown: true },
+				);
 			},
 		),
 	);
@@ -245,7 +246,9 @@ export function registerVmTools(
 			"Start a fresh, disposable Linux VM from a golden image (no network)",
 			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; a note tells you when it shows a login prompt, usually within about 10 seconds, so do not poll vm_log. If the user kept one warm, you get that one and it is up at once.
 
-Set window to true when the user wants to see the VM's screen. A window opens on their Mac. They can only watch: nobody can type into the VM.
+Set window to true when the user wants to see the VM's screen. A window opens on their Mac. They can only watch: nobody can type into the VM. A VM started without it has no screen, and one cannot be added later: start another VM with window set to true.
+
+Apple's Virtualization framework (VZ) runs the VMs on this Mac.
 
 Every VM is a fresh copy, starts once, and has no network and no shared folders. You can watch it boot, but you cannot yet log in, run commands in it, or move files in or out. Do not use it for malware. Stop each VM with vm_stop when you are done; all of them are destroyed when the session ends.`,
 			{
@@ -260,7 +263,9 @@ Every VM is a fresh copy, starts once, and has no network and no shared folders.
 				const window = (params as { window?: unknown } | null)?.window === true;
 				const guest = await guests.start(stringParam(params, "recipe"), { window });
 				void watch(guest.vm);
-				return ok(`${guest.vm} is ${guest.state} from golden image sha256 ${guest.image}.`, {
+				// Without this the model took the panel for the screen, and the user looked for a window that could not exist.
+				const screen = window ? "Its screen is open in a window on the user's Mac." : "It has no screen.";
+				return ok(`${guest.vm} is ${guest.state} from golden image sha256 ${guest.image}. ${screen}`, {
 					vm: guest.vm,
 					state: guest.state,
 					image: guest.image,

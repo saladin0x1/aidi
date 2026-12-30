@@ -135,6 +135,7 @@ test("the agent shows one panel without taking the keyboard; /vms gives it to th
 	const ctx = { mode: "tui", ui: { custom, notify: vi.fn() } } as never;
 	const shown = await tools.get("vm_panel")!.execute("id", {}, undefined, undefined, ctx);
 	expect(shown).toMatchObject({ isError: false });
+	expect(shown.content[0]?.text).toContain("not the VM's screen");
 	expect(overlays).toMatchObject([{ nonCapturing: true }]);
 	expect(focus).not.toHaveBeenCalled();
 	await (commands.get("vms") as { handler: (args: string, ctx: unknown) => Promise<void> }).handler("", ctx);
@@ -192,10 +193,12 @@ test("leaving a conversation with work running asks first", async () => {
 test("vm_start shows a window only when asked, and the question says so", async () => {
 	const { tools, guests, gate, select } = harness();
 	const start = tools.get("vm_start")!;
-	await start.execute("1", { recipe: "ubuntu-24.04" }, undefined, undefined, {} as never);
+	const headless = await start.execute("1", { recipe: "ubuntu-24.04" }, undefined, undefined, {} as never);
 	expect(guests.start).toHaveBeenLastCalledWith("ubuntu-24.04", { window: false });
-	await start.execute("2", { recipe: "ubuntu-24.04", window: true }, undefined, undefined, {} as never);
+	expect(headless.content[0]?.text).toContain("It has no screen.");
+	const shown = await start.execute("2", { recipe: "ubuntu-24.04", window: true }, undefined, undefined, {} as never);
 	expect(guests.start).toHaveBeenLastCalledWith("ubuntu-24.04", { window: true });
+	expect(shown.content[0]?.text).toContain("open in a window");
 	await gate("vm_start", { recipe: "ubuntu-24.04", window: true });
 	expect((select.mock.calls as unknown[][])[0]![0]).toContain("watch-only window");
 });
