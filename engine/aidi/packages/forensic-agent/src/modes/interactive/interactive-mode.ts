@@ -123,6 +123,8 @@ import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
 import type { TruncationResult } from "../../core/tools/truncate.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core/trust-manager.ts";
 import { getUsageCostBreakdown } from "../../core/usage-totals.ts";
+import { findIdaLicenses, saveIdaLicense, typedPath } from "../../extensions/aidi/ida-license.ts";
+import { sanitizeGuestLine } from "../../extensions/aidi/vm-panel.ts";
 import { getChangelogPath, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../../utils/changelog.ts";
 import { copyToClipboard, readClipboardFilePaths, readClipboardText } from "../../utils/clipboard.ts";
 import { extensionForImageMimeType, readClipboardImage } from "../../utils/clipboard-image.ts";
@@ -6035,6 +6037,10 @@ export class InteractiveMode {
 			this.showLoginAuthTypeSelector();
 			return;
 		}
+		if (providerRef.toLowerCase() === "ida") {
+			await this.chooseIdaLicense();
+			return;
+		}
 
 		const providerOptions = findMatchingProviders(this.getLoginProviderOptions(), providerRef);
 		if (providerOptions.length === 1) {
@@ -6051,6 +6057,30 @@ export class InteractiveMode {
 		}
 
 		this.showLoginProviderSelector(undefined, providerRef);
+	}
+
+	/** Lets the user pick the IDA license file. Aïdi keeps its path, never its content. */
+	private async chooseIdaLicense(): Promise<void> {
+		const typeIt = "Type or drop another path";
+		const files = findIdaLicenses();
+		const labels = new Map(files.map((file) => [sanitizeGuestLine(file.replace(os.homedir(), "~"), 200), file]));
+		const choice =
+			files.length > 0
+				? await this.showExtensionSelector("Select your IDA license file (.hexlic):", [...labels.keys(), typeIt])
+				: typeIt;
+		if (choice === undefined) return;
+		const typed =
+			choice === typeIt
+				? await this.showExtensionInput("Path of your IDA license file (.hexlic):", "~/Downloads/idapro.hexlic")
+				: undefined;
+		const file = labels.get(choice) ?? (typed?.trim() ? typedPath(typed) : undefined);
+		if (file === undefined) return;
+		try {
+			saveIdaLicense(file);
+			this.showStatus("IDA license selected. Aïdi remembers only where it is. The IDA tools are not connected yet.");
+		} catch (error) {
+			this.showError(error instanceof Error ? error.message : String(error));
+		}
 	}
 
 	/** `onBack` reopens the selector the login was started from when the user cancels it. */
@@ -6070,6 +6100,7 @@ export class InteractiveMode {
 			oauthProvider?.method && "loginLabel" in oauthProvider.method ? oauthProvider.method.loginLabel : undefined;
 		const subscriptionLabel = oauthLoginLabel ?? "Sign in with an account";
 		const apiKeyLabel = "Sign in with an API key";
+		const idaLabel = "Select your IDA license (.hexlic file)";
 		const availableAuthTypes = providerOptions
 			? new Set(providerOptions.map((provider) => provider.authType))
 			: new Set<AuthSelectorProvider["authType"]>(["oauth", "api_key"]);
@@ -6080,6 +6111,7 @@ export class InteractiveMode {
 		if (availableAuthTypes.has("api_key")) {
 			options.push(apiKeyLabel);
 		}
+		if (!providerOptions) options.push(idaLabel);
 
 		if (options.length === 0) {
 			this.showStatus("No login methods available.");
@@ -6100,6 +6132,10 @@ export class InteractiveMode {
 		this.showSelector((done) => {
 			const onSelect = (option: string) => {
 				done();
+				if (option === idaLabel) {
+					void this.chooseIdaLicense();
+					return;
+				}
 				const authType = option === subscriptionLabel ? "oauth" : "api_key";
 				if (providerOptions) {
 					const providerOption = providerOptions.find((provider) => provider.authType === authType);

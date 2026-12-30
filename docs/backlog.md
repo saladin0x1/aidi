@@ -255,8 +255,9 @@ file can steer the model. That is the unrestricted access that ADRs 0003 and
    list names it. Give it the frozen copy of a file, never the original.
 3. Every `execute_python` call goes through the permission gate and shows its
    code. Results are marked as untrusted.
-4. `/ida` asks once for the IDA program and the licence file (`.hexlic`). Aïdi
-   stores the paths, never prints or sends the licence, and never commits it.
+4. Done: `/login` has "Select your IDA license". It lists the `.hexlic` files in
+   Downloads, checks the chosen one, and stores only its path in
+   `~/.aidi/ida.json`. Still open: the same for the IDA program, and using both.
 5. Needs IDA 9.4 or newer with idalib, `uv`, and an ADR.
 
 Done means: the agent decompiles a function of a case file, and an attempt from
