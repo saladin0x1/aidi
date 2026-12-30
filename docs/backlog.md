@@ -276,9 +276,13 @@ home folder or reach the network, a VM still boots, and a test proves both.
 
 ### B29. Reports: what the first version leaves out
 
-- **A live model.** The whole path was tested with real tools and with the agent
-  played by hand. How often each model is refused, and whether its text keeps
-  the voice, is not measured.
+- **More live models.** One wrote a whole report on 2026-12-30 (GLM-5.4, one
+  Linux sample): three findings and two drafts were refused before the report
+  was accepted, and one attempt met a bug, since fixed. Other models and other
+  samples are not measured.
+- **A sentence can still be wrong.** That report said that the word "wallet"
+  raised the score most, and the answer it cited says otherwise. The check
+  compares numbers and quoted code, not meaning. A person has to read it.
 - **Numbers written as words** ("sixteen") are not checked.
 - **Other languages.** The fixed parts of the page are in English.
 - **Review inside a session.** Confirming a finding needs `aidi case finding
