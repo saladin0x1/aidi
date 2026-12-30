@@ -50,7 +50,7 @@ describe("engineArgs: hardened harness composition", () => {
 			"--tools",
 			"read,grep,find,ls,score_file,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
 			"--tools",
-			"read,grep,find,xonsh,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
+			"read,grep,find,xonsh,score_file,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
 		]);
 	});
 
