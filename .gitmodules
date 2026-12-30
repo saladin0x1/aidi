@@ -1,0 +1,3 @@
+[submodule "third_party/ida-mcp"]
+	path = third_party/ida-mcp
+	url = https://github.com/HexRaysSA/ida-mcp.git
