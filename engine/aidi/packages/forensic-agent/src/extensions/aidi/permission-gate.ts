@@ -535,7 +535,8 @@ export default function permissionGate(
 		// Copied first: the gate puts the path of the frozen copy into the input.
 		const asked = { ...event.input };
 		const result = await decide(event, ctx);
-		if (!result?.block) runs.begin(event.toolCallId, event.toolName, asked);
+		const version = event.toolName === XONSH_TOOL ? xonsh.version : undefined;
+		if (!result?.block) runs.begin(event.toolCallId, event.toolName, asked, version);
 		return result;
 	});
 

@@ -38,21 +38,34 @@ export class RunRecords {
 	private readonly save: typeof saveRunOutput;
 	private readonly begun = new Map<
 		string,
-		{ readonly tool: string; readonly args: Readonly<Record<string, unknown>>; readonly startedAt: number }
+		{
+			readonly tool: string;
+			readonly version: string;
+			readonly args: Readonly<Record<string, unknown>>;
+			readonly startedAt: number;
+		}
 	>();
 
 	constructor(save: typeof saveRunOutput = saveRunOutput) {
 		this.save = save;
 	}
 
-	/** `args` are what the agent asked for, before the gate put the frozen copy's path in. */
-	begin(toolCallId: string | undefined, tool: string, args: Readonly<Record<string, unknown>>): void {
+	/**
+	 * `args` are what the agent asked for, before the gate put the frozen copy's
+	 * path in. Built-in tools have Aïdi's own version.
+	 */
+	begin(
+		toolCallId: string | undefined,
+		tool: string,
+		args: Readonly<Record<string, unknown>>,
+		version: string = VERSION,
+	): void {
 		if (toolCallId === undefined || !EXAMINING.has(tool)) return;
 		const kept = Object.entries(args).map(([name, value]) => [
 			name,
 			typeof value === "string" ? value.slice(0, MAX_ARGUMENT) : value,
 		]);
-		this.begun.set(toolCallId, { tool, args: Object.fromEntries(kept), startedAt: Date.now() });
+		this.begun.set(toolCallId, { tool, version, args: Object.fromEntries(kept), startedAt: Date.now() });
 	}
 
 	/** Saves the answer and returns what the agent must be told, if anything. */
@@ -70,7 +83,7 @@ export class RunRecords {
 			const { label } = await this.save(
 				caseDir,
 				recorded ?? {
-					tool: { name: call.tool, version: VERSION },
+					tool: { name: call.tool, version: call.version },
 					args: call.args,
 					status: statusOf(answer, details),
 					startedAt: call.startedAt,

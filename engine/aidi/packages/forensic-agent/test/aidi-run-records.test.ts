@@ -104,3 +104,14 @@ test("an answer that cannot be saved still reaches the agent, which learns that 
 	const { call } = setup({ runs });
 	expect((await call("ls", {}, "notes.txt")).note).toMatch(/not saved, so nothing can cite it: disk full/);
 });
+
+test("a run names the version of the program that answered, not Aïdi's", async () => {
+	const saved: unknown[] = [];
+	const runs = new RunRecords(async (_caseDir, call) => {
+		saved.push(call);
+		return { label: "R1", sha256: "", bytes: 0 };
+	});
+	runs.begin("1", "xonsh", { command: "ls" }, "0.25.0");
+	await runs.finish({ toolCallId: "1", content: [{ type: "text", text: "a" }], isError: false }, "/case");
+	expect(saved).toMatchObject([{ tool: { name: "xonsh", version: "0.25.0" } }]);
+});

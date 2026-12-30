@@ -184,6 +184,11 @@ export class XonshCalls {
 		}
 	}
 
+	/** The version of xonsh that runs the commands, once one was prepared. */
+	get version(): string | undefined {
+		return this.installation?.version;
+	}
+
 	/** Holds an approved run for one tool call; it is discarded if not executed in time. */
 	approve(toolCallId: string, params: XonshParams, caseDir: string, run: PendingXonshRun): void {
 		this.discard(toolCallId);
