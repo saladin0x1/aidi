@@ -368,6 +368,10 @@ final class GuestManager {
 		}
 
 		try FileManager.default.createDirectory(at: runsDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+		// A backup or snapshot made while a guest runs would keep its disk after it is destroyed.
+		var (runs, values) = (runsDir, URLResourceValues())
+		values.isExcludedFromBackup = true
+		try runs.setResourceValues(values)
 		let dir = runsDir.appendingPathComponent(id)
 		guard mkdir(dir.path, 0o700) == 0 else {
 			throw errno == EEXIST ? RPCError(.conflict, "guest \(id) already exists") : systemError("run folder")
