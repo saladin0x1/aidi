@@ -22,7 +22,7 @@ Bakes a recipe from `images/` into a read-only raw disk under `~/.aidi/images/<s
 
 ## Guest session (`src/guest-session.ts`)
 
-`GuestSession` is the one place a harness session starts, lists, watches, and destroys disposable guests. The engine's tools and panel and `aidi vm boot-check` all use it. `images()` reports what this Mac can boot, `findOrphans()` finds guests a killed helper left behind, and console text comes back without terminal sequences.
+`GuestSession` is the one place a harness session starts, lists, watches, and destroys disposable guests. The engine's tools and panel and `aidi vm boot-check` all use it. `images()` reports what this Mac can boot, `findOrphans()` finds guests a killed helper left behind, and console text comes back without terminal sequences. `warm()` boots one guest ahead of time, which the next `start()` hands over, and `show()` opens a watch-only window (ADR 0014).
 
 ## Cases (`src/case-workspace.ts`, `src/case-evidence.ts`)
 

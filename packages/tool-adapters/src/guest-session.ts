@@ -49,6 +49,10 @@ export interface GuestRecord {
 	/** Null for an orphaned guest, whose origin is unknown. */
 	readonly recipe: string | null;
 	readonly startedAt: number | null;
+	/** Has a screen, so `show` can open a window on it. */
+	readonly screen: boolean;
+	/** Booted ahead of time and waiting for the next `start`. */
+	readonly spare: boolean;
 	readonly events: readonly { readonly at: number; readonly state: VmdGuest["state"]; readonly reason: string | null }[];
 }
 
@@ -82,6 +86,7 @@ export class GuestSession {
 	private guests = new Map<string, GuestRecord>();
 	private orphans: GuestRecord[] = [];
 	private listeners = new Set<() => void>();
+	private warming = false;
 
 	constructor(options: GuestSessionOptions = {}) {
 		this.helperPath = options.helperPath ?? VMD_HELPER_PATH;
@@ -120,7 +125,7 @@ export class GuestSession {
 		const found = names.length === 0 ? [] : await this.withClient((client) => client.guests());
 		this.orphans = found
 			.filter((guest) => guest.state === "orphaned")
-			.map((guest) => ({ guest, recipe: null, startedAt: null, events: [] }));
+			.map((guest) => ({ guest, recipe: null, startedAt: null, screen: false, spare: false, events: [] }));
 		this.wake();
 	}
 
@@ -130,8 +135,50 @@ export class GuestSession {
 		return () => this.listeners.delete(listener);
 	}
 
-	/** Clones the newest golden image of a recipe and begins booting it. Returns before the guest is up. */
-	async start(recipe: string): Promise<VmdGuest> {
+	/**
+	 * Gives a fresh guest of a recipe's newest golden image: the warm one if it
+	 * fits, or else a new one that has only begun to boot. With `window`, the user
+	 * can watch its screen.
+	 */
+	async start(recipe: string, { window = false }: { readonly window?: boolean } = {}): Promise<VmdGuest> {
+		const spare = [...this.guests.values()].find(
+			(record) => record.spare && record.recipe === recipe && !ENDED.has(record.guest.state) && (record.screen || !window),
+		);
+		if (spare) {
+			// Nobody used it before, so it is as fresh as a new one. Taken before any wait, so only once.
+			this.guests.set(spare.guest.vm, { ...spare, spare: false });
+			this.wake();
+		}
+		const guest = spare?.guest ?? (await this.create(recipe, { screen: window, spare: false }));
+		if (window) await this.show(guest.vm);
+		return this.guest(guest.vm);
+	}
+
+	/**
+	 * Boots one guest ahead of time for the next `start`. It has a screen, so that
+	 * it fits whatever is asked for. There is at most one: each holds 1 GiB.
+	 */
+	async warm(recipe: string): Promise<VmdGuest> {
+		const spare = [...this.guests.values()].find((record) => record.spare && !ENDED.has(record.guest.state));
+		if (spare || this.warming) throw new GuestSessionError("a VM is already warm; start it, or stop it first");
+		this.warming = true;
+		try {
+			return await this.create(recipe, { screen: true, spare: true });
+		} finally {
+			this.warming = false;
+		}
+	}
+
+	/** Opens a window with the guest's screen for the user, or brings it to the front. Watch only. */
+	async show(vm: string): Promise<void> {
+		this.guest(vm);
+		await this.withClient((client) => client.operateGuest("vm.show", vm));
+	}
+
+	private async create(
+		recipe: string,
+		{ screen, spare }: { readonly screen: boolean; readonly spare: boolean },
+	): Promise<VmdGuest> {
 		const images = await listGoldenImages(join(this.homeDir, "images"));
 		const image = images.filter(({ manifest }) => manifest.recipe === recipe && manifest.arch === GUEST_ARCH).at(-1);
 		if (!image) {
@@ -140,9 +187,10 @@ export class GuestSession {
 		}
 		const vm = `vm-${randomUUID().slice(0, 8)}`;
 		return this.withClient(async (client) => {
-			const guest = await client.createGuest(vm, image.manifest.disk.sha256, "run");
+			const guest = await client.createGuest(vm, image.manifest.disk.sha256, "run", screen);
 			const now = Date.now();
-			this.guests.set(vm, { guest, recipe, startedAt: now, events: [{ at: now, state: guest.state, reason: guest.reason }] });
+			const events = [{ at: now, state: guest.state, reason: guest.reason }];
+			this.guests.set(vm, { guest, recipe, startedAt: now, screen, spare, events });
 			try {
 				await client.operateGuest("vm.start", vm);
 			} catch (error) {

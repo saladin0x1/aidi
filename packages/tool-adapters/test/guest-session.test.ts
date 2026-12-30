@@ -82,6 +82,25 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 		expect(runs()).toEqual([]);
 	}, 30_000);
 
+	test("hands the warm guest over once, and shows only guests with a screen", async () => {
+		const session = new GuestSession({ helperPath: REAL, homeDir: home });
+		try {
+			const warm = await session.warm("blank");
+			await expect(session.warm("blank")).rejects.toThrow("already warm");
+			expect(session.list()).toMatchObject([{ spare: true, screen: true }]);
+			// Two at once: only one of them may get it.
+			const [first, second] = await Promise.all([session.start("blank"), session.start("blank")]);
+			expect([first.vm, second.vm].filter((vm) => vm === warm.vm)).toHaveLength(1);
+			expect(session.list().every(({ spare }) => !spare)).toBe(true);
+			const cold = first.vm === warm.vm ? second.vm : first.vm;
+			await expect(session.show(cold)).rejects.toMatchObject({ code: -32002 });
+			await expect(session.show("vm-none")).rejects.toThrow("no guest");
+		} finally {
+			await session.close();
+		}
+		expect(runs()).toEqual([]);
+	}, 30_000);
+
 	test("reports what a killed helper left as orphaned, and removes it on request", async () => {
 		const child = spawn(REAL, [], { env: { AIDI_VMD_HOME: home }, stdio: ["pipe", "pipe", "ignore"] });
 		child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vm.create", params: { operation: "op", vm: "g1", image: IMAGE, purpose: "run", screen: false } })}\n`);
