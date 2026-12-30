@@ -66,7 +66,7 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 			for (const line of lines) replies.push(JSON.parse(line));
 		});
 		const send = (id: number, vm: string) =>
-			child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id, method: "vm.create", params: { operation: "op", vm, image: IMAGE, purpose: "run" } })}\n`);
+			child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id, method: "vm.create", params: { operation: "op", vm, image: IMAGE, purpose: "run", screen: false } })}\n`);
 		send(1, "g1");
 		send(2, "g1");
 		send(3, "g2");
@@ -84,7 +84,7 @@ describe.skipIf(!existsSync(REAL))("guests with the real helper and a blank disk
 
 	test("reports what a killed helper left as orphaned, and removes it on request", async () => {
 		const child = spawn(REAL, [], { env: { AIDI_VMD_HOME: home }, stdio: ["pipe", "pipe", "ignore"] });
-		child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vm.create", params: { operation: "op", vm: "g1", image: IMAGE, purpose: "run" } })}\n`);
+		child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "vm.create", params: { operation: "op", vm: "g1", image: IMAGE, purpose: "run", screen: false } })}\n`);
 		await expect.poll(() => existsSync(join(home, "runs", "g1", "seed.iso")), { timeout: 10_000 }).toBe(true);
 
 		const client = await startVmd(REAL, { homeDir: home });

@@ -10,13 +10,14 @@ Milestones 1 and 2 work: the helper reports what this Mac can do, and boots and 
 | --- | --- |
 | `vmd.hello` | Protocol handshake: the client asks for `aidi-vmd/1`, the helper confirms or answers -32000 |
 | `vmd.capabilities` | Host architecture and macOS version, whether Virtualization.framework is supported and the binary is entitled, guest limits, and platform features (save and restore, macOS guests, Rosetta, nested virtualization) |
-| `vm.create` | Clones a golden disk into a new run folder. `purpose` is `run` for a normal guest or `prepare` for the one boot that prepares an image |
+| `vm.show` | Opens a watch-only window with the guest's screen, or brings it to the front. Only for a guest created with `screen` |
+| `vm.create` | Clones a golden disk into a new run folder. `screen` adds a graphics device. `purpose` is `run` for a normal guest or `prepare` for the one boot that prepares an image |
 | `vm.start`, `vm.stop` | Begin booting or shutting down, and answer at once |
 | `vm.destroy` | Deletes a guest that is not running, or an orphaned one |
 | `vm.status` | This session's guests and any orphaned ones |
 | `vm.event` | Notification of every guest state change, numbered from 1 |
 
-A guest gets 2 virtual CPUs, 1 GiB of memory, a copy-on-write clone of a golden disk, a read-only cloud-init seed disk, a one-way serial log of at most 16 MiB, and an entropy device. It has no network device. Because Ubuntu waits two minutes for a network before it offers a login, the seed adds a dummy interface that exists only inside the guest. The seed creates no account, so nobody can log in.
+A guest gets 2 virtual CPUs, 1 GiB of memory, a copy-on-write clone of a golden disk, a read-only cloud-init seed disk, a one-way serial log of at most 16 MiB, and an entropy device. With `screen` it also gets a graphics device, but never a keyboard or pointer (ADR 0014). It has no network device. Because Ubuntu waits two minutes for a network before it offers a login, the seed adds a dummy interface that exists only inside the guest. The seed creates no account, so nobody can log in.
 
 Each guest lives in `~/.aidi/runs/<name>/`, which `vm.destroy` deletes. The helper destroys every guest when its input closes or it receives SIGTERM, SIGINT, or SIGHUP. If it is killed outright, the folder it leaves is reported as `orphaned`, and any later session can destroy it.
 
@@ -47,7 +48,7 @@ Each milestone is a thin slice that works end to end before the next starts. Lin
 | M5 (partly done) | `vm_collect` and the panel's collections and captures. The listing, starting, logging, stopping, and panel parts are done. | M4 |
 | M6 | The QEMU backend and the Windows golden image. | The Windows decisions in `docs/research/windows-lab-guests.md` section 10 |
 | M7 | The network cable and appliance (ADR 0007). | M5 |
-| M8 | Warm starts. | The restore validation test |
+| M8 (partly done) | Warm starts. One guest booted ahead of time works (`/vms warm`, ADR 0014); restoring a saved one does not exist yet. | The restore validation test |
 
 Golden images are baked by the harness (`aidi vm image bake <recipe>`), so the helper needs neither network access nor an image parser (see `images/README.md`).
 

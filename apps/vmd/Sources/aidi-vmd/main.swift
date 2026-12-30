@@ -43,7 +43,7 @@ func handle(_ request: RPCRequest) -> Data {
 			return encodeError(request.id, RPCError(.invalidParams, "vm.status takes no params"))
 		}
 		return encodeSuccess(request.id, vmQueue.sync { guests.status() })
-	case "vm.create", "vm.start", "vm.stop", "vm.destroy":
+	case "vm.create", "vm.start", "vm.show", "vm.stop", "vm.destroy":
 		switch vmQueue.sync(execute: { guests.operate(request) }) {
 		case .success(let receipt): return encodeSuccess(request.id, receipt)
 		case .failure(let error): return encodeError(request.id, error)
@@ -82,22 +82,29 @@ let quitSignals = [SIGTERM, SIGINT, SIGHUP].map { number in
 	return source
 }
 
-let reader = LineReader(fd: STDIN_FILENO, limit: maxRequestBytes)
-while let next = reader.next() {
-	let reply: Data
-	switch next {
-	case .tooLong:
-		reply = encodeError(.null, RPCError(.invalidRequest, "request exceeds \(maxRequestBytes) bytes"))
-	case .line(let line):
-		if line.allSatisfy({ $0 == 0x20 || $0 == 0x09 || $0 == 0x0D }) { continue }
-		switch parseRequest(line) {
-		case .request(let request): reply = handle(request)
-		case .invalid(let failure): reply = encodeError(failure.id, failure.error)
-		case .notification(let method):
-			log("ignored notification \(method): aidi-vmd/1 answers only requests that carry an id")
-			continue
+/// Answers requests until standard input ends.
+func serve() -> Never {
+	let reader = LineReader(fd: STDIN_FILENO, limit: maxRequestBytes)
+	while let next = reader.next() {
+		let reply: Data
+		switch next {
+		case .tooLong:
+			reply = encodeError(.null, RPCError(.invalidRequest, "request exceeds \(maxRequestBytes) bytes"))
+		case .line(let line):
+			if line.allSatisfy({ $0 == 0x20 || $0 == 0x09 || $0 == 0x0D }) { continue }
+			switch parseRequest(line) {
+			case .request(let request): reply = handle(request)
+			case .invalid(let failure): reply = encodeError(failure.id, failure.error)
+			case .notification(let method):
+				log("ignored notification \(method): aidi-vmd/1 answers only requests that carry an id")
+				continue
+			}
 		}
+		if !writeMessage(reply) { break }
 	}
-	if !writeMessage(reply) { break }
+	quit()
 }
-quit()
+
+// Windows need the main thread, so requests are read on another one.
+Thread.detachNewThread { serve() }
+runWindows()

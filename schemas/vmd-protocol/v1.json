@@ -193,7 +193,7 @@
 				"params": {
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["operation", "vm", "image", "purpose"],
+					"required": ["operation", "vm", "image", "purpose", "screen"],
 					"properties": {
 						"operation": { "$ref": "#/$defs/name" },
 						"vm": { "$ref": "#/$defs/name" },
@@ -201,20 +201,24 @@
 						"purpose": {
 							"enum": ["run", "prepare"],
 							"description": "prepare: finish the first boot of a stock cloud image, print AIDI-PREPARED-1 on the console, and power off, so that its disk can become a golden image."
+						},
+						"screen": {
+							"type": "boolean",
+							"description": "true adds a graphics device, which vm.show needs. The guest gets no keyboard or pointer either way."
 						}
 					}
 				}
 			}
 		},
 		"vmOperationRequest": {
-			"description": "vm.start and vm.stop answer at once; vm.event reports the outcome. vm.stop asks the guest to shut down and forces it off after 20 seconds. vm.destroy removes the files of a guest that is not running, or of an orphaned one.",
+			"description": "vm.start and vm.stop answer at once; vm.event reports the outcome. vm.show opens a window on the user's screen that shows the guest's, or brings it to the front; it is refused for a guest created without a screen. vm.stop asks the guest to shut down and forces it off after 20 seconds. vm.destroy removes the files of a guest that is not running, or of an orphaned one.",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["jsonrpc", "id", "method", "params"],
 			"properties": {
 				"jsonrpc": { "const": "2.0" },
 				"id": { "$ref": "#/$defs/id" },
-				"method": { "enum": ["vm.start", "vm.stop", "vm.destroy"] },
+				"method": { "enum": ["vm.start", "vm.show", "vm.stop", "vm.destroy"] },
 				"params": {
 					"type": "object",
 					"additionalProperties": false,

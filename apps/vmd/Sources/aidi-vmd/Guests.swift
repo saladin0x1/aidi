@@ -1,8 +1,8 @@
 // Disposable Linux guests under Virtualization.framework (ADRs 0005 and 0006).
 //
 // A guest gets a copy-on-write clone of a golden disk, a small read-only seed
-// disk, a one-way serial log, and an entropy device. It gets no network, shared folder, clipboard, or
-// input device. Each guest starts once and is then destroyed.
+// disk, a one-way serial log, and an entropy device, and a screen if the request asks for one. It gets no
+// network, shared folder, clipboard, or input device. Each guest starts once and is then destroyed.
 //
 // Every guest and every table here belongs to `vmQueue`. Requests enter it
 // synchronously; the framework calls back on it.
@@ -17,6 +17,8 @@ private let guestMemoryBytes: UInt64 = 1 << 30
 private let serialLimitBytes = 16 << 20
 private let stopGraceSeconds = 20.0
 private let maxOperations = 4096
+let screenWidth = 1024
+let screenHeight = 768
 
 /// ADR 0006 decision 14. "running" means the virtual CPUs run, not that the
 /// guest finished booting; only its serial log can suggest that.
@@ -204,17 +206,19 @@ private final class Guest: NSObject, VZVirtualMachineDelegate {
 	let dir: URL
 	let lock: Int32
 	let serial: SerialLog
+	let screen: Bool
 	var state = GuestState.creating
 	var reason: String?
 	var machine: VZVirtualMachine?
 	unowned let manager: GuestManager
 
-	init(id: String, image: String, dir: URL, lock: Int32, serial: SerialLog, manager: GuestManager) {
+	init(id: String, image: String, dir: URL, lock: Int32, serial: SerialLog, screen: Bool, manager: GuestManager) {
 		self.id = id
 		self.image = image
 		self.dir = dir
 		self.lock = lock
 		self.serial = serial
+		self.screen = screen
 		self.manager = manager
 	}
 
@@ -253,7 +257,7 @@ final class GuestManager {
 	/// reusing its operation id for anything else is refused.
 	func operate(_ request: RPCRequest) -> Result<Receipt, RPCError> {
 		let creating = request.method == "vm.create"
-		let names: Set<String> = creating ? ["operation", "vm", "image", "purpose"] : ["operation", "vm"]
+		let names: Set<String> = creating ? ["operation", "vm", "image", "purpose", "screen"] : ["operation", "vm"]
 		guard Set(request.params.keys) == names,
 		      let operation = request.params["operation"] as? String, isName(operation),
 		      let id = request.params["vm"] as? String, isName(id)
@@ -268,8 +272,12 @@ final class GuestManager {
 		if creating, purpose == nil {
 			return .failure(RPCError(.invalidParams, "purpose must be run or prepare"))
 		}
+		let screen = (request.params["screen"] as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? $0.boolValue : nil }
+		if creating, screen == nil {
+			return .failure(RPCError(.invalidParams, "screen must be true or false"))
+		}
 
-		let text = [request.method, id, image ?? "", purpose?.rawValue ?? ""].joined(separator: "\n")
+		let text = [request.method, id, image ?? "", purpose?.rawValue ?? "", screen.map(String.init) ?? ""].joined(separator: "\n")
 		let digest = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
 		if let known = receipts[operation] {
 			return known.request == digest
@@ -281,8 +289,9 @@ final class GuestManager {
 		}
 		let outcome = Result { () throws -> Receipt in
 			switch request.method {
-			case "vm.create": return Receipt(operation: operation, guest: try create(id, image: image!, purpose!, operation))
+			case "vm.create": return Receipt(operation: operation, guest: try create(id, image: image!, purpose!, screen: screen!, operation))
 			case "vm.start": return Receipt(operation: operation, guest: try start(id, operation))
+			case "vm.show": return Receipt(operation: operation, guest: try show(id, operation))
 			case "vm.stop": return Receipt(operation: operation, guest: try stop(id, operation))
 			default: return Receipt(operation: operation, guest: try destroy(id, operation))
 			}
@@ -303,7 +312,7 @@ final class GuestManager {
 		return StatusReport(lastSeq: lastSeq, guests: own + orphans)
 	}
 
-	private func create(_ id: String, image: String, _ purpose: GuestPurpose, _ operation: String) throws -> GuestReport {
+	private func create(_ id: String, image: String, _ purpose: GuestPurpose, screen: Bool, _ operation: String) throws -> GuestReport {
 		let live = guests.values.filter { $0.state != .stopped && $0.state != .failed }.count
 		let limit = max(1, min(3, Int(ProcessInfo.processInfo.physicalMemory >> 30) / 5))
 		guard live < limit else { throw RPCError(.limitReached, "this Mac runs at most \(limit) guests at once") }
@@ -330,9 +339,9 @@ final class GuestManager {
 			guard clonefile(golden.path, disk.path, UInt32(CLONE_NOFOLLOW)) == 0 else { throw systemError("clone of the golden disk") }
 			guard chmod(disk.path, 0o600) == 0 else { throw systemError("clone permissions") }
 			let serial = try SerialLog(path: dir.appendingPathComponent("serial.log").path)
-			let guest = Guest(id: id, image: image, dir: dir, lock: lock, serial: serial, manager: self)
+			let guest = Guest(id: id, image: image, dir: dir, lock: lock, serial: serial, screen: screen, manager: self)
 			do {
-				let machine = VZVirtualMachine(configuration: try configuration(dir: dir, disk: disk, seed: try writeSeedDisk(in: dir, purpose), serial: serial), queue: vmQueue)
+				let machine = VZVirtualMachine(configuration: try configuration(dir: dir, disk: disk, seed: try writeSeedDisk(in: dir, purpose), serial: serial, screen: screen), queue: vmQueue)
 				machine.delegate = guest
 				guest.machine = machine
 			} catch {
@@ -349,7 +358,7 @@ final class GuestManager {
 		}
 	}
 
-	private func configuration(dir: URL, disk: URL, seed: URL, serial: SerialLog) throws -> VZVirtualMachineConfiguration {
+	private func configuration(dir: URL, disk: URL, seed: URL, serial: SerialLog, screen: Bool) throws -> VZVirtualMachineConfiguration {
 		let boot = VZEFIBootLoader()
 		boot.variableStore = try VZEFIVariableStore(creatingVariableStoreAt: dir.appendingPathComponent("efi-vars"))
 		let console = VZVirtioConsoleDeviceSerialPortConfiguration()
@@ -367,6 +376,12 @@ final class GuestManager {
 		configuration.storageDevices = [storage, seedStorage].map(VZVirtioBlockDeviceConfiguration.init(attachment:))
 		configuration.serialPorts = [console]
 		configuration.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
+		if screen {
+			// Output only. No keyboard or pointer is added, so nobody can type into the guest.
+			let graphics = VZVirtioGraphicsDeviceConfiguration()
+			graphics.scanouts = [VZVirtioGraphicsScanoutConfiguration(widthInPixels: screenWidth, heightInPixels: screenHeight)]
+			configuration.graphicsDevices = [graphics]
+		}
 		try configuration.validate()
 		return configuration
 	}
@@ -384,6 +399,18 @@ final class GuestManager {
 			case .failure(let error): self.ended(guest, .failed, error.localizedDescription)
 			}
 		}
+		return guest.report
+	}
+
+	/// Opens the guest's window on the user's screen, or brings it to the front.
+	private func show(_ id: String, _ operation: String) throws -> GuestReport {
+		let guest = try own(id)
+		guard guest.screen else { throw RPCError(.invalidState, "guest \(id) was created without a screen") }
+		guard [.booting, .running, .stopping].contains(guest.state), let machine = guest.machine else {
+			throw RPCError(.invalidState, "guest \(id) is \(guest.state.rawValue), so its screen is off")
+		}
+		try dispatched(guest.dir, "vm.show", operation)
+		showWindow(id, machine)
 		return guest.report
 	}
 
@@ -437,6 +464,7 @@ final class GuestManager {
 	fileprivate func ended(_ guest: Guest, _ state: GuestState, _ reason: String?) {
 		guard [.booting, .running, .stopping].contains(guest.state) else { return }
 		move(guest, state, reason)
+		if guest.screen { closeWindow(guest.id) }
 		guest.machine = nil
 		guest.serial.finish()
 	}
