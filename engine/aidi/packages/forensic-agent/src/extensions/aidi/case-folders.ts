@@ -65,7 +65,7 @@ export type ContentPlan =
 
 export type ReadPlan =
 	| Exclude<ContentPlan, { kind: "register" }>
-	| (Extract<ContentPlan, { kind: "register" }> & { readonly path: string });
+	| (Extract<ContentPlan, { kind: "register" }> & { readonly path: string; readonly caseDir: string });
 export type ShellPlan =
 	| Extract<ContentPlan, { kind: "refuse" }>
 	| (Extract<ContentPlan, { kind: "register" }> & { readonly place: XonshPlace });
@@ -145,7 +145,7 @@ export class CaseFolders {
 		}
 	}
 
-	/** Before `read` or `grep` opens `requested`. */
+	/** Before `read` or `grep` opens `requested`. A tool that takes a single file, as `read` does, asks as `read`. */
 	async planRead(ctx: CaseContext, tool: "read" | "grep", requested: string): Promise<ReadPlan> {
 		const cwd = ctx.cwd ?? process.cwd();
 		const state = await this.open(ctx);
@@ -173,6 +173,7 @@ export class CaseFolders {
 			return {
 				kind: "register",
 				path: frozen,
+				caseDir: evidence.caseDir,
 				commit: async (id) => {
 					this.note(id, ["The original is gone. This is the copy the case kept."]);
 					return undefined;
@@ -186,6 +187,7 @@ export class CaseFolders {
 		return {
 			kind: "register",
 			path: frozen,
+			caseDir: evidence.caseDir,
 			...this.question(survey),
 			commit: (id) =>
 				this.commit(ctx, evidence, name, id, async (done) => {

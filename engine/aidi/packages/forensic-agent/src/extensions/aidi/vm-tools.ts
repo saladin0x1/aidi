@@ -17,7 +17,7 @@ export const VM_TOOLS: ReadonlySet<string> = new Set(["vm_list", "vm_start", "vm
 const MAX_WAIT_SECONDS = 60;
 const BOOT_LIMIT_MS = 120_000;
 
-interface VmToolResult {
+export interface VmToolResult {
 	readonly content: { readonly type: "text"; readonly text: string }[];
 	readonly details: Readonly<Record<string, unknown>>;
 	readonly isError: boolean;

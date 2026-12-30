@@ -16,6 +16,8 @@
  * files are registered as evidence, and get the frozen copies (ADR 0009, see
  * `case-folders.ts`).
  *
+ * `score_file` (ADR 0013) gets the same frozen copies, and only those.
+ *
  * The `vm_*` tools (ADR 0006, decision 15) are registered here too. Starting
  * and destroying a guest asks; listing and reading are allowed by default.
  *
@@ -39,6 +41,7 @@ import {
 import { GuestSession, TaskSession } from "@aidi/tool-adapters";
 import type { BeforeAgentStartEvent, ToolResultEvent, ToolResultEventResult } from "../../core/extensions/types.ts";
 import { type CaseContext, CaseFolders } from "./case-folders.ts";
+import { FileScores, registerScoreTool, SCORE_TOOL } from "./file-score-tool.ts";
 import { TaskNotices } from "./task-notices.ts";
 import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
 import { VmPanelHost } from "./vm-panel.ts";
@@ -84,6 +87,8 @@ export interface PermissionGateOptions {
 	readonly tasks?: TaskSession;
 	/** Replaces the cases under Aïdi's home; used by tests. */
 	readonly cases?: CaseFolders;
+	/** Replaces the real file scorer; used by tests. */
+	readonly scores?: FileScores;
 }
 
 interface LoadedPolicy {
@@ -232,7 +237,9 @@ export default function permissionGate(
 	const guests = options.guests ?? new GuestSession();
 	const cases = options.cases ?? new CaseFolders();
 	const xonsh = options.xonsh ?? new XonshCalls(realXonshAdapter, tasks);
+	const scores = options.scores ?? new FileScores();
 	pi.registerTool(xonshToolDefinition(xonsh));
+	registerScoreTool(pi, scores);
 	pi.registerFlag("permission-gate", {
 		type: "boolean",
 		description: "Refuse to start unless the permission gate is present",
@@ -439,16 +446,21 @@ export default function permissionGate(
 		return undefined;
 	}
 
-	/** `read` and `grep` get the frozen copy of a file of the case folder. */
+	/** `read`, `grep`, and `score_file` get the frozen copy of a file of the case folder. */
 	async function gateContent(event: ToolCallEvent, ctx: GateContext, policy: PermissionPolicy): Promise<GateResult> {
 		const request = requestFrom(event);
 		const decision = evaluatePermission(policy, request);
 		if (decision.effect === "deny") return settle(ctx, request, decision);
-		const files = await cases.planRead(ctx, event.toolName as "read" | "grep", request.path ?? "");
+		const scoring = event.toolName === SCORE_TOOL;
+		const files = await cases.planRead(ctx, event.toolName === "grep" ? "grep" : "read", request.path ?? "");
 		if (files.kind === "refuse") {
 			return settle(ctx, request, { effect: "deny", reason: files.reason, via: "default" });
 		}
-		if (files.kind === "pass") return settle(ctx, request, decision);
+		if (files.kind === "pass") {
+			if (!scoring) return settle(ctx, request, decision);
+			const reason = "score_file needs a file of the case folder, and this path is not one";
+			return settle(ctx, request, { effect: "deny", reason, via: "default" });
+		}
 		const blocked = await settle(
 			ctx,
 			request,
@@ -459,6 +471,9 @@ export default function permissionGate(
 		const refusal = await files.commit(event.toolCallId);
 		if (refusal) return { block: true, reason: refusal };
 		event.input.path = files.path;
+		if (scoring && event.toolCallId) {
+			scores.approve(event.toolCallId, { caseDir: files.caseDir, path: files.path, name: request.path ?? "" });
+		}
 		return undefined;
 	}
 
@@ -492,7 +507,7 @@ export default function permissionGate(
 		lastPolicyError = loaded.error;
 
 		if (event.toolName === XONSH_TOOL) return gateXonsh(event, ctx, loaded.policy);
-		if (event.toolName === "read" || event.toolName === "grep") return gateContent(event, ctx, loaded.policy);
+		if (["read", "grep", SCORE_TOOL].includes(event.toolName)) return gateContent(event, ctx, loaded.policy);
 
 		const request = requestFrom(event);
 		const details =
