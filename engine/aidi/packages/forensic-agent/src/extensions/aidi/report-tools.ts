@@ -24,11 +24,13 @@ import {
 import {
 	addCitedFinding,
 	CaseError,
+	caseFileBytes,
 	discoverTypst,
 	drawPdf,
 	evidenceBytes,
 	evidenceNamed,
 	latestReport,
+	otherEvidence,
 	readCase,
 	readRunOutputs,
 	reportSlug,
@@ -204,6 +206,41 @@ const DRAFT = {
 		record({ id: text("MITRE ATT&CK identifier, such as T1059.001"), name: text("Its name") }, ["id", "name"]),
 		"Only techniques that a finding shows",
 	),
+	yara: record(
+		{
+			name: text("Letters, digits, and _, such as Linux_AllBark_Ransom"),
+			description: text("What the rule finds, in one sentence"),
+			variants: list(
+				record(
+					{
+						label: text('Which form of the file, such as "as it arrives" or "unpacked"'),
+						file: text("Where this form is: a file of the case, or working/<name> for one you unpacked there"),
+						need: {
+							type: "number",
+							description: "How many of the strings must be there, at least 2 (default: all)",
+						},
+						strings: list(
+							record(
+								{
+									name: text("One word"),
+									text: text("The text to look for, exactly as it is in the file. Give text or hex"),
+									hex: text("Or bytes, such as 68 31 ?? 6F, with ?? for bytes that change, such as addresses"),
+									wide: { type: "boolean", description: "True when the text has two bytes per character" },
+									why: text("Why this string gives the file away"),
+								},
+								["name", "why"],
+							),
+							"Two to six strings",
+						),
+					},
+					["label", "file", "strings"],
+				),
+				"One for each form of the file. A packed file needs one for the packed and one for the unpacked form",
+			),
+		},
+		["name", "description", "variants"],
+	),
+	noRule: text("Only when a rule makes no sense, such as for an ordinary harmless file: the reason, for the reader"),
 	limits: text("What you did not prove, did not run, could not read, or only suppose. Required, and honest"),
 	closing: text("Optional last line, short, in the voice of the report"),
 };
@@ -211,6 +248,8 @@ const DRAFT = {
 const REPORT_DESCRIPTION = `Write the report of an examination. Aïdi checks it, draws it as a PDF with one fixed design, and saves it in the case. The design, the picture of the file, its hashes, and the list of sources are made for you: you write only the words.
 
 Citations: end a sentence or a step with the answers that show it, such as [R5], [R2, R7], or a finding, [F1]. Every number and everything in \`backticks\` must appear in an answer that the same text cites, exactly as shown there. Aïdi compares them and refuses the report otherwise. A sentence without numbers or code may go without a citation, but then it must be your judgement and sound like it.
+
+YARA: suggest a rule that finds this file elsewhere, in \`yara\`. You choose the strings; Aïdi writes the rule and refuses a string that is not in the file. Choose what the author made and would have to change on purpose: a message, a server name, an odd constant, a few bytes of their own code. Never what a compiler, a library, or the system puts in every program. If the file is packed, unpack it with xonsh into the working folder and cover both forms. Clean files in the case folder show false alarms.
 
 Markup: \`code\` for names, addresses, and commands from the file; **bold** for the few words that matter most. Nothing else.
 
@@ -288,6 +327,8 @@ export class Reports {
 			sources: { runs: readRunOutputs(caseDir), findings: store.listFindings() },
 			evidence,
 			map: bytes ? byteMap(bytes, draft.marks) : undefined,
+			fileOf: (name) => caseFileBytes(caseDir, name),
+			others: otherEvidence(caseDir, evidence),
 			analyst: analystName(this.port.home),
 			model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined,
 			aidiVersion: VERSION,
@@ -297,6 +338,7 @@ export class Reports {
 		const details = { title: draft.title, evidence: evidence.id, typst: found.installation.version };
 		const folder = await saveReport(caseDir, details, async (building) => {
 			writeFileSync(join(building, "report.json"), `${JSON.stringify(data, null, "\t")}\n`);
+			if (data.yara) writeFileSync(join(building, `${slug}.yar`), data.yara.text);
 			copyFileSync(TEMPLATE_PATH, join(building, "report.typ"));
 			for (const [theme, output] of [
 				["dark", `${slug}.pdf`],
@@ -318,6 +360,7 @@ export class Reports {
 				"The report is written and every number in it was found in the answer it cites.",
 				`For the screen: ${join(folder, `${slug}.pdf`)}`,
 				`For paper: ${join(folder, `${slug}-print.pdf`)}`,
+				...(data.yara ? [`YARA rule: ${join(folder, `${slug}.yar`)}`] : []),
 				"Tell the user in a few lines what you found and what you did not prove, and that /report opens it.",
 			].join("\n"),
 			{ folder, title: draft.title },

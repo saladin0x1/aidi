@@ -41,7 +41,8 @@ function setup(options: { port?: Partial<ReportPort>; rules?: object[]; isCase?:
 	}
 	const folder = join(root, "intake");
 	mkdirSync(folder);
-	writeFileSync(join(folder, "sample.elf"), "x".repeat(4096));
+	writeFileSync(join(folder, "sample.elf"), `made-up beacon id-7 ${"x".repeat(4076)}`);
+	writeFileSync(join(folder, "clean.elf"), "nothing to see");
 	const home = new CaseHome(join(root, "home"));
 	const caseDir = options.isCase === false ? undefined : home.create(folder);
 	const port: ReportPort = {
@@ -97,6 +98,20 @@ const draft = {
 	worry: "Yes. It uses port 4444. [R1]",
 	action: "Cut the network.",
 	sections: [{ title: "The call", blocks: [{ kind: "text", text: "It calls `connect`. [R1]" }] }],
+	yara: {
+		name: "Made_Up_Beacon",
+		description: "A made-up program",
+		variants: [
+			{
+				label: "as it arrives",
+				file: "sample.elf",
+				strings: [
+					{ name: "beacon", text: "made-up beacon", why: "The author's own word" },
+					{ name: "id", text: " id-7 xxx", why: "Its mark" },
+				],
+			},
+		],
+	},
 	limits: "It was never run.",
 };
 
@@ -113,11 +128,14 @@ test("from the first look at a file to a report, without a question to the user"
 	expect(readdirSync(folder).sort()).toEqual([
 		"phones-home-print.pdf",
 		"phones-home.pdf",
+		"phones-home.yar",
 		"report.json",
 		"report.typ",
 	]);
 	const data = JSON.parse(readFileSync(join(folder, "report.json"), "utf8"));
 	expect(data).toMatchObject({ title: "Phones Home", model: "zai/glm-5.4", analyst: null, written: "2026-12-30" });
+	expect(readFileSync(join(folder, "phones-home.yar"), "utf8")).toBe(data.yara.text);
+	expect(data.yara.text).toMatch(/^rule Made_Up_Beacon\n\{/);
 	expect(data.file).toMatchObject({ name: "sample.elf", size: "4,096" });
 	expect(readCase(caseDir).listFindings()).toMatchObject([{ state: "recorded" }]);
 
@@ -192,4 +210,22 @@ test.skipIf(!discoverTypst().ok)("draws real PDFs with the shipped template and 
 		const pdf = join(caseDir, "reports", "1", name);
 		expect(existsSync(pdf) && readFileSync(pdf).subarray(0, 5).toString()).toBe("%PDF-");
 	}
+});
+
+test("a report needs a rule that matches its file, or the reason why there is none", async () => {
+	const { caseDir, call } = setup();
+	await call("read", { path: "sample.elf" }, ANSWER);
+	await call("read", { path: "clean.elf" }, "nothing to see");
+	await call("finding_add", finding);
+	expect(textOf(await call("report_write", { ...draft, yara: undefined }))).toMatch(/yara: suggest a rule/);
+	const wrong = structuredClone(draft);
+	wrong.yara.variants[0]!.strings[0]!.text = "made-up bacon";
+	expect(textOf(await call("report_write", wrong))).toMatch(/strings\[0\] is not in sample.elf/);
+	expect(readdirSync(join(caseDir, "reports"))).toEqual([]);
+
+	expect((await call("report_write", { ...draft, yara: undefined, noRule: "It is ordinary." })).isError).toBe(false);
+	expect(existsSync(join(caseDir, "reports", "1", "phones-home.yar"))).toBe(false);
+	expect((await call("report_write", draft)).isError).toBe(false);
+	const data = JSON.parse(readFileSync(join(caseDir, "reports", "2", "report.json"), "utf8"));
+	expect(data.yara).toMatchObject({ files: ["sample.elf"], others: 1, hits: [] });
 });
