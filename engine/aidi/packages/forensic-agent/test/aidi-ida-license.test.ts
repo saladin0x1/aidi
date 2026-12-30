@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import {
 	completeLicensePath,
 	findIdaLicenses,
-	idaLicensePath,
+	idaSettings,
 	saveIdaLicense,
 	typedPath,
 } from "../src/extensions/aidi/ida-license.ts";
@@ -36,12 +36,17 @@ test("finds license files in Downloads, newest first, and nothing else", () => {
 
 test("remembers the path only, readable by the user alone", () => {
 	const path = put("idapro.hexlic", LICENSE);
-	expect(idaLicensePath(home)).toBeUndefined();
+	expect(idaSettings(home).licensePath).toBeUndefined();
 	expect(saveIdaLicense(path, home)).toBe(path);
-	expect(idaLicensePath(home)).toBe(path);
+	expect(idaSettings(home).licensePath).toBe(path);
 	const saved = join(home, ".aidi", "ida.json");
 	expect(JSON.parse(readFileSync(saved, "utf8"))).toEqual({ schemaVersion: 1, licensePath: path });
 	expect(statSync(saved).mode & 0o777).toBe(0o600);
+
+	// Another choice in the same file survives.
+	writeFileSync(saved, JSON.stringify({ schemaVersion: 1, serverDir: "/opt/ida-mcp" }));
+	saveIdaLicense(path, home);
+	expect(idaSettings(home)).toEqual({ licensePath: path, serverDir: "/opt/ida-mcp" });
 });
 
 test("refuses other files without showing what is in them", () => {
@@ -65,7 +70,7 @@ test("refuses other files without showing what is in them", () => {
 		expect(reason, path).not.toBe("");
 		expect(reason).not.toContain(secret);
 	}
-	expect(idaLicensePath(home)).toBeUndefined();
+	expect(idaSettings(home).licensePath).toBeUndefined();
 });
 
 test("understands a path that is typed or dropped into the terminal", () => {

@@ -42,6 +42,7 @@ import { GuestSession, TaskSession } from "@aidi/tool-adapters";
 import type { BeforeAgentStartEvent, ToolResultEvent, ToolResultEventResult } from "../../core/extensions/types.ts";
 import { type CaseContext, CaseFolders } from "./case-folders.ts";
 import { FileScores, registerScoreTool, SCORE_TOOL } from "./file-score-tool.ts";
+import { IDA_TOOLS, IdaSession, idaOpenDetails, registerIdaTools } from "./ida-tools.ts";
 import { TaskNotices } from "./task-notices.ts";
 import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
 import { VmPanelHost } from "./vm-panel.ts";
@@ -89,6 +90,8 @@ export interface PermissionGateOptions {
 	readonly cases?: CaseFolders;
 	/** Replaces the real file scorer; used by tests. */
 	readonly scores?: FileScores;
+	/** Replaces the real IDA; used by tests. */
+	readonly ida?: IdaSession;
 }
 
 interface LoadedPolicy {
@@ -148,7 +151,17 @@ function requestFrom(event: ToolCallEvent): PermissionRequest {
 	if (TASK_TOOLS.has(event.toolName)) {
 		return { tool: event.toolName, ...(typeof input.task === "string" ? { resource: input.task } : {}) };
 	}
-	return { tool: event.toolName, command, path };
+	if (IDA_TOOLS.has(event.toolName) && event.toolName !== "ida_open") {
+		const text = event.toolName === "ida_python" ? input.code : input.query;
+		return { tool: event.toolName, ...(typeof text === "string" ? { resource: text } : {}) };
+	}
+	return {
+		tool: event.toolName,
+		command,
+		path,
+		// A yes without the internet is not a yes with it.
+		...(event.toolName === "ida_open" && input.decompiler === true ? { resource: "decompiler" } : {}),
+	};
 }
 
 /** Exact-request identity without retaining command text or paths. */
@@ -243,6 +256,8 @@ export default function permissionGate(
 	const scores = options.scores ?? new FileScores();
 	pi.registerTool(xonshToolDefinition(xonsh));
 	registerScoreTool(pi, scores);
+	const ida = options.ida ?? new IdaSession();
+	registerIdaTools(pi, ida);
 	pi.registerFlag("permission-gate", {
 		type: "boolean",
 		description: "Refuse to start unless the permission gate is present",
@@ -454,7 +469,7 @@ export default function permissionGate(
 		ctx: GateContext,
 		policy: PermissionPolicy,
 		request: PermissionRequest,
-	): Promise<{ readonly decision: PermissionDecision; readonly details: readonly string[] }> {
+	): Promise<{ readonly decision: PermissionDecision; readonly details: string[] }> {
 		const decision = evaluatePermission(policy, request);
 		if (decision.effect === "deny" || !LOOKING.has(request.tool)) return { decision, details: [] };
 		const reach = await cases.reach(ctx, request.tool, request.path ?? "");
@@ -476,28 +491,28 @@ export default function permissionGate(
 		const request = requestFrom(event);
 		const { decision, details } = await lookingDecision(ctx, policy, request);
 		if (decision.effect === "deny") return settle(ctx, request, decision);
-		const scoring = event.toolName === SCORE_TOOL;
+		const scoring = event.toolName === SCORE_TOOL || event.toolName === "ida_open";
+		if (event.toolName === "ida_open") details.push(...idaOpenDetails(event.input));
 		const files = await cases.planRead(ctx, event.toolName === "grep" ? "grep" : "read", request.path ?? "");
 		if (files.kind === "refuse") {
 			return settle(ctx, request, { effect: "deny", reason: files.reason, via: "default" });
 		}
 		if (files.kind === "pass") {
 			if (!scoring) return settle(ctx, request, decision, details);
-			const reason = "score_file needs a file of the case folder, and this path is not one";
+			const reason = `${event.toolName} needs a file of the case folder, and this path is not one`;
 			return settle(ctx, request, { effect: "deny", reason, via: "default" });
 		}
-		const blocked = await settle(
-			ctx,
-			request,
-			files.question && decision.effect === "allow" ? ASK : decision,
-			files.question ? [files.question] : [],
-		);
+		const blocked = await settle(ctx, request, files.question && decision.effect === "allow" ? ASK : decision, [
+			...(files.question ? [files.question] : []),
+			...details,
+		]);
 		if (blocked) return blocked;
 		const refusal = await files.commit(event.toolCallId);
 		if (refusal) return { block: true, reason: refusal };
 		event.input.path = files.path;
 		if (scoring && event.toolCallId) {
-			scores.approve(event.toolCallId, { caseDir: files.caseDir, path: files.path, name: request.path ?? "" });
+			const file = { caseDir: files.caseDir, path: files.path, name: request.path ?? "" };
+			(event.toolName === "ida_open" ? ida : scores).approve(event.toolCallId, file);
 		}
 		return undefined;
 	}
@@ -532,7 +547,8 @@ export default function permissionGate(
 		lastPolicyError = loaded.error;
 
 		if (event.toolName === XONSH_TOOL) return gateXonsh(event, ctx, loaded.policy);
-		if (["read", "grep", SCORE_TOOL].includes(event.toolName)) return gateContent(event, ctx, loaded.policy);
+		if (["read", "grep", SCORE_TOOL, "ida_open"].includes(event.toolName))
+			return gateContent(event, ctx, loaded.policy);
 
 		const request = requestFrom(event);
 		if (LOOKING.has(event.toolName)) {

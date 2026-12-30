@@ -1,7 +1,8 @@
 /**
  * Which IDA license file Aïdi may use, chosen by the user in `/login`.
  *
- * Only the path is stored, in `~/.aidi/ida.json`. The license holds the owner's
+ * Only the path is stored, in `~/.aidi/ida.json`. That file may also name a
+ * `serverDir`, to use another copy of the IDA MCP server than the linked one. The license holds the owner's
  * name and email, so it is never copied, shown, logged, or given to the model.
  */
 import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -80,24 +81,29 @@ export function saveIdaLicense(path: string, home: string = homedir()): string {
 		throw new Error(`${basename(file)} is not an IDA license`);
 	}
 
+	const { serverDir } = idaSettings(home);
 	const folder = join(home, ".aidi");
 	mkdirSync(folder, { recursive: true, mode: 0o700 });
 	const temp = join(folder, `${SETTINGS}.${process.pid}.tmp`);
-	writeFileSync(temp, `${JSON.stringify({ schemaVersion: 1, licensePath: file }, null, "\t")}\n`, { mode: 0o600 });
+	writeFileSync(temp, `${JSON.stringify({ schemaVersion: 1, licensePath: file, serverDir }, null, "\t")}\n`, {
+		mode: 0o600,
+	});
 	chmodSync(temp, 0o600);
 	renameSync(temp, join(folder, SETTINGS));
 	return file;
 }
 
-/** The chosen license file, or undefined when none was chosen. */
-export function idaLicensePath(home: string = homedir()): string | undefined {
+/** What the user chose for IDA. Missing or damaged settings count as no choice. */
+export function idaSettings(home: string = homedir()): {
+	readonly licensePath?: string | undefined;
+	readonly serverDir?: string | undefined;
+} {
 	try {
-		const { schemaVersion, licensePath } = JSON.parse(readFileSync(join(home, ".aidi", SETTINGS), "utf8")) as Record<
-			string,
-			unknown
-		>;
-		return schemaVersion === 1 && typeof licensePath === "string" ? licensePath : undefined;
+		const settings = JSON.parse(readFileSync(join(home, ".aidi", SETTINGS), "utf8")) as Record<string, unknown>;
+		if (settings.schemaVersion !== 1) return {};
+		const path = (value: unknown) => (typeof value === "string" && isAbsolute(value) ? value : undefined);
+		return { licensePath: path(settings.licensePath), serverDir: path(settings.serverDir) };
 	} catch {
-		return undefined;
+		return {};
 	}
 }

@@ -6093,7 +6093,7 @@ export class InteractiveMode {
 	private useIdaLicense(file: string): void {
 		try {
 			saveIdaLicense(file);
-			this.showStatus("IDA license selected. Aïdi remembers only where it is. The IDA tools are not connected yet.");
+			this.showStatus("IDA license selected. Aïdi remembers only where it is.");
 		} catch (error) {
 			this.showError(error instanceof Error ? error.message : String(error));
 		}

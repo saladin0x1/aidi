@@ -61,6 +61,8 @@ const DEFAULT_ALLOWED: ReadonlySet<string> = new Set([
 	"task_output",
 	"task_stop",
 	"score_file",
+	"ida_reference",
+	"ida_close",
 ]);
 
 /**
