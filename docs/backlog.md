@@ -38,13 +38,13 @@ Last updated 2026-12-29.
   on this Mac, counting failures, blue screens, and restore time.
 - **Blocks:** M8.
 
-### B6. Record xonsh, task, and VM runs as case tool runs
+### B6. Record VM and background-task actions as case tool runs
 
-- **Why:** `AGENTS.md` requires every material tool run in the case audit;
-  xonsh and `vm_*` runs reach the permission audit but are not recorded as
-  case tool runs. A destroyed guest also takes its console log with it.
-  Background tasks have a `task.json` in the case, but it is not a tool run
-  either, and it still says `running` if Aïdi was killed.
+- **Why:** `AGENTS.md` requires every material tool run in the case audit. The
+  answers of the tools that look at the case are recorded since ADR 0018. Still
+  missing: `vm_start`, `vm_stop`, `ida_open`'s answer, and what a background
+  task did when nobody read its output. A destroyed guest also takes its console
+  log with it, and `task.json` still says `running` if Aïdi was killed.
 - **Source:** ADR 0004 follow-up, ADR 0012 decision 3.
 
 ### B7. Finish the Pi identity sweep (steps 3 to 6)
@@ -274,8 +274,22 @@ home folder or reach the network, a VM still boots, and a test proves both.
 
 `!command` has the same question for what the user types: B19.
 
+### B29. Reports: what the first version leaves out
+
+- **A live model.** The whole path was tested with real tools and with the agent
+  played by hand. How often each model is refused, and whether its text keeps
+  the voice, is not measured.
+- **Numbers written as words** ("sixteen") are not checked.
+- **Other languages.** The fixed parts of the page are in English.
+- **Review inside a session.** Confirming a finding needs `aidi case finding
+  review` with its long ID.
+- **`aidi case report`** still writes the old Markdown summary.
+- **Source:** ADR 0018.
+
 ## Done
 
+- **Reports:** the agent saves findings, writes a PDF report whose numbers are
+  checked against saved tool answers, and reports back (ADR 0018), 2026-12-30.
 - **B2, the folder is the case:** `aidi` asks once per folder, files are hashed
   and frozen before a tool reads them, and records live in `~/.aidi/cases/`
   (ADR 0009), 2026-12-29.

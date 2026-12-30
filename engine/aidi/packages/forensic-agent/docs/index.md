@@ -10,6 +10,7 @@ Aïdi is a macOS harness for LLM-assisted forensics that works by controlling di
 | Tools the agent has, and how to change them | [Tools](tools.md) |
 | Virtual machines and the `/vms` panel | [Virtual machines](virtual-machines.md) |
 | The sandboxed xonsh shell | [xonsh](xonsh.md) |
+| Findings, the PDF report, and `/report` | [Reports](reports.md) |
 | Long commands, their notes, and the `/tasks` panel | [Background tasks](background-tasks.md) |
 | Files, settings, and environment variables | [Configuration](configuration.md) |
 | Saved conversations, slash commands, and sharing | [Sessions](sessions.md) |

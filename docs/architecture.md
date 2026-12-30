@@ -37,11 +37,11 @@ Each adapter is responsible for capability detection, safe argument construction
 
 ### `packages/reporting`
 
-Transforms structured case data into deterministic reports. It does not run forensic tools, mutate evidence, or ask a model to invent missing support.
+Turns a draft written by the agent and the records of a case into the data of a report (ADR 0018). It refuses a number or a piece of code that no cited answer shows. It is pure: it runs no program, reads no case, and asks no model. It also holds the one page template and its fonts. `packages/tool-adapters` draws the page with Typst, in a sandbox.
 
 ### `engine/aidi/packages/forensic-agent/src/extensions/aidi`
 
-Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the case of the session's folder (ADR 0009), the xonsh, task, and VM tools, the notes that report finished work to the agent (ADR 0012), and the panel behind `/vms` and `/tasks`. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
+Aïdi's own engine features, compiled into the engine and always loaded (ADR 0010): the permission gate, the case of the session's folder (ADR 0009), the xonsh, task, and VM tools, the saved answers, findings, and reports (ADR 0018), the notes that report finished work to the agent (ADR 0012), and the panel behind `/vms` and `/tasks`. They render questions and state; decisions come from `packages/core`, and execution from `packages/tool-adapters`.
 
 ### `apps/cli`
 
@@ -64,7 +64,8 @@ Runtime case data must live outside the repository and outside the folder being 
 | `derived/` | Extracted and transformed artifacts |
 | `audit/` | Append-only material action records |
 | `indexes/` | Search and timeline indexes |
-| `reports/` | Deterministically rendered reports |
+| `runs/` | What each tool answered, with its hash in `case.json` (ADR 0018) |
+| `reports/` | Reports, numbered: the PDFs, their data, and the template |
 | `working/` | Bounded, disposable analysis workspace |
 | `tasks/` | One folder per background task: its output and `task.json` (ADR 0012) |
 
@@ -77,6 +78,7 @@ flowchart TD
     CLI[apps/cli] --> Engine[engine/aidi]
     CLI --> Adapters[packages/tool-adapters]
     CLI --> Reporting[packages/reporting]
+    Engine --> Reporting
     CLI --> Core[packages/core]
     Engine --> Adapters
     Engine --> Core

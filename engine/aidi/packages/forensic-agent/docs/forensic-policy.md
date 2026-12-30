@@ -8,7 +8,7 @@
 - A tool that returns nothing does not prove that nothing was there.
 - Failures, truncation, and skipped items are reported.
 
-`aidi case` creates and updates case records; run `aidi case` without a command for its usage. The permission log below is not a case audit log, and xonsh, task, and VM runs are not yet recorded as case tool runs.
+`aidi case` creates and updates case records; run `aidi case` without a command for its usage. The answer of every tool that looks at the case is saved there as a tool run; see [Reports](reports.md). The permission log below is not a case audit log, and starting or stopping a VM is not yet recorded as a case tool run.
 
 ## Permission gate
 
@@ -16,7 +16,7 @@ The gate is part of the engine. No flag, setting, or extension turns it off. It 
 
 Without saved rules:
 
-- **Allowed:** `read`, `grep`, `find`, and `ls` in the current folder; `score_file`, `ida_reference`, `ida_close`, `task_list`, `task_output`, `task_stop`, `vm_list`, `vm_log`, `vm_panel`.
+- **Allowed:** `read`, `grep`, `find`, and `ls` in the current folder; `score_file`, `ida_reference`, `ida_close`, `finding_add`, `report_write`, `task_list`, `task_output`, `task_stop`, `vm_list`, `vm_log`, `vm_panel`.
 - **Asks:** everything else, including `vm_start` and `vm_stop`. `xonsh` is decided from its parsed command; see [xonsh](xonsh.md).
 - **Refuses:** `read`, `grep`, and `xonsh` on the files of a folder that is not a case. `read`, `grep`, `find`, and `ls` anywhere outside the current folder, whatever a rule says. A call that would register a lot of evidence asks, even when a rule allows the tool.
 

@@ -62,3 +62,12 @@ Scores a Linux program with a trained XGBoost model (ADR 0013). How it was train
 - `<case>/tasks/<id>/output.log` keeps the first 64 MiB and the last 64 KiB. `task.json` (`schemaVersion` 1) holds the command, times, state, exit code, and the SHA-256 of the output file.
 - `onEnded` reports each end once. A failing listener can neither undo a start nor hide an end.
 - If the harness is killed, `task.json` keeps saying `running` with `endedAt: null`. Readers must treat that as "end not recorded".
+
+## Saved answers, findings, and reports (`src/case-runs.ts`, `src/case-reports.ts`, `src/typst.ts`)
+
+What ADR 0018 records. What a finding or a report may claim is decided in `packages/reporting`.
+
+- `saveRunOutput()` saves what a tool answered as `<case>/runs/R<n>.txt`, read-only, with its SHA-256 in the case records. `readRunOutputs()` refuses an answer that is missing or has changed.
+- `addCitedFinding()` records a conclusion with the file and the answers it rests on. It is `recorded`; only a person can confirm it.
+- `saveReport()` makes the next numbered folder in `reports/`. A report that fails leaves nothing behind.
+- `drawPdf()` runs Typst in a sandbox: no network, no other program, nothing to read but the report and its fonts. `discoverTypst()` finds it; Aïdi never installs it.

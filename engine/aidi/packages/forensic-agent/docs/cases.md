@@ -44,6 +44,8 @@ Each case has a folder `~/.aidi/cases/<name>-<id>/`:
 | `evidence/` | The frozen copies, named by SHA-256 |
 | `files/` | The same copies under their original names |
 | `working/` | The only place `xonsh` can write |
+| `runs/` | What each tool answered, `R1.txt`, `R2.txt`, and so on |
+| `reports/` | [Reports](reports.md), numbered |
 | `tasks/` | Output of [background tasks](background-tasks.md) |
 | `audit/`, `reports/` | The audit log and generated reports |
 

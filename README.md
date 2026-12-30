@@ -30,6 +30,7 @@ forensic authority.
 | **Folders as cases** | Each file is hashed and frozen before the model reads it ([ADR 0009](docs/decisions/0009-folder-is-the-case.md)) |
 | **Sandboxed shell** | `xonsh` without a network. It writes only in the case's working folder ([ADR 0004](docs/decisions/0004-sandboxed-xonsh-shell.md)) |
 | **Malware triage** | XGBoost scores Linux programs and says what moved the score ([ADR 0013](docs/decisions/0013-file-scoring-with-xgboost.md)) |
+| **Reports** | When it is done, the agent writes a PDF and tells you. A number that no tool answer shows is refused ([ADR 0018](docs/decisions/0018-reports-the-agent-writes-and-aidi-checks.md)) |
 | **IDA Pro** | Your own copy, driven by the agent in a sandbox. The internet only after a separate yes ([ADR 0015](docs/decisions/0015-ida-through-the-official-mcp-server.md)) |
 | **Disposable VMs** | A fresh Ubuntu without a network, kept warm if you like, with a window to watch and a shell for you ([ADR 0014](docs/decisions/0014-sandbox-base-warm-vms-and-window.md), [ADR 0017](docs/decisions/0017-a-shell-for-the-user-in-a-vm.md)) |
 | **Background tasks** | Long commands keep running while you talk ([ADR 0012](docs/decisions/0012-background-tasks.md)) |
@@ -52,6 +53,7 @@ flowchart LR
     Folder[(Your files)] -->|hash and freeze| Case[(Case records)]
     Case --> Read & Shell & Score
     Score -->|saved| Case
+    Case --> Report[PDF report]
 ```
 
 - **The Mac is the controller.** It runs the agent, the case store, and the audit
@@ -78,7 +80,8 @@ the criteria, and the limits.
 
 **You need** macOS 13 or later, Node.js 22.19 or later, and the Xcode Command Line
 Tools (`xcode-select --install`). The shell and the malware score also need
-[xonsh](https://xon.sh).
+[xonsh](https://xon.sh), and reports need [Typst](https://typst.app)
+(`brew install typst`).
 
 ```sh
 git clone https://github.com/saladin0x1/aidi.git && cd aidi
@@ -162,6 +165,7 @@ MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 - [x] Agent, permission gate, cases, and reports
 - [x] Sandboxed shell and background tasks
 - [x] XGBoost score for Linux programs
+- [x] PDF reports written by the agent, with every number checked against its source
 - [x] Your own IDA Pro in a sandbox, through Hex-Rays' official MCP server (setup is still manual)
 - [x] Disposable Ubuntu VMs, one kept warm, with a watch-only window and a shell
 - [ ] Anything inside a running VM: commands, delivering a sample, collecting files
@@ -188,7 +192,7 @@ of record.
 | `engine/aidi/` | Controlled Pi-derived runtime fork |
 | `packages/core/` | Cases, evidence, provenance, policy, and findings |
 | `packages/tool-adapters/` | Safe wrappers around external forensic tools |
-| `packages/reporting/` | Deterministic report generation |
+| `packages/reporting/` | The report: the check of its numbers, its template, and its fonts |
 | `system-prompts/` | Replaceable forensic system prompts |
 | `toolsets/` and `profiles/` | Named runtime capabilities and policy selection |
 | `skills/` and `prompts/` | Analyst workflows and reusable prompts |
