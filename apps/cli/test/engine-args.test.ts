@@ -14,7 +14,7 @@ const HARDENED = [
 describe("engineArgs: hardened harness composition", () => {
 	test("a plain session gets the gate, the default loadout, and every isolation flag", () => {
 		expect(launch([])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
-		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel");
+		expect(DEFAULT_TOOLS).toBe("read,grep,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,finding_add,report_write,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel");
 	});
 
 	test("hardening is prepended, so user arguments, `--`, and dangling flags cannot swallow it", () => {
@@ -40,17 +40,17 @@ describe("engineArgs: hardened harness composition", () => {
 
 	test("+name / -name tool entries adjust Aïdi's default loadout, not the engine's", () => {
 		// Unresolved, the engine would apply these to read,bash,edit,write.
-		expect(launch(["--tools", "-xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel"]);
-		expect(launch(["-t", "-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel"]);
+		expect(launch(["--tools", "-xonsh"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,score_file,ida_open,ida_python,ida_reference,ida_close,finding_add,report_write,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel"]);
+		expect(launch(["-t", "-grep"])).toEqual([...HARDENED, "-t", "read,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,finding_add,report_write,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel"]);
 		expect(launch(["--tools", "+xonsh"])).toEqual([...HARDENED, "--tools", DEFAULT_TOOLS]);
-		expect(launch(["--tools", "+bash"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel,bash"]);
-		expect(launch(["--tools", "-read,-grep,-find,-ls,-xonsh,-score_file,-ida_open,-ida_python,-ida_reference,-ida_close,-task_list,-task_output,-task_stop,-vm_list,-vm_start,-vm_log,-vm_stop,-vm_panel"])).toEqual([...HARDENED, "--tools", ""]);
+		expect(launch(["--tools", "+bash"])).toEqual([...HARDENED, "--tools", "read,grep,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,finding_add,report_write,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel,bash"]);
+		expect(launch(["--tools", "-read,-grep,-find,-ls,-xonsh,-score_file,-ida_open,-ida_python,-ida_reference,-ida_close,-finding_add,-report_write,-task_list,-task_output,-task_stop,-vm_list,-vm_start,-vm_log,-vm_stop,-vm_panel"])).toEqual([...HARDENED, "--tools", ""]);
 		expect(launch(["--tools", "-xonsh", "--tools", "-ls"])).toEqual([
 			...HARDENED,
 			"--tools",
-			"read,grep,find,ls,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
+			"read,grep,find,ls,score_file,ida_open,ida_python,ida_reference,ida_close,finding_add,report_write,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
 			"--tools",
-			"read,grep,find,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
+			"read,grep,find,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,finding_add,report_write,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel",
 		]);
 	});
 
