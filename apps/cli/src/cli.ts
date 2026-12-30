@@ -27,6 +27,7 @@ import { runReport } from "./commands/report.ts";
 import { runVmCapabilities } from "./commands/vm.ts";
 import { runVmBootCheck } from "./commands/vm-boot-check.ts";
 import { runVmImage } from "./commands/vm-image.ts";
+import { runVmWindow } from "./commands/vm-window.ts";
 import { CliError } from "./cli-error.ts";
 import { DEFAULT_TOOLS, engineArgs } from "./engine-args.ts";
 import { resolveCaseDir } from "./layout.ts";
@@ -227,6 +228,7 @@ Usage:
   aidi vm image list              golden images in ~/.aidi/images
   aidi vm boot-check <recipe>     boot a disposable guest, wait for its login prompt, destroy it
        --count <n>                repeat 1 to 20 times
+  aidi vm window <recipe>         boot a disposable guest and show its screen in a watch-only window
   aidi vm help
 
 The helper is built and ad-hoc signed on this Mac by scripts/build-vmd.zsh.
@@ -252,6 +254,10 @@ async function runVmCommand(rest: readonly string[]): Promise<void> {
 		}
 		case "boot-check": {
 			await runVmBootCheck(rest.slice(1), VMD_HELPER_PATH, console.log);
+			return;
+		}
+		case "window": {
+			await runVmWindow(rest.slice(1), VMD_HELPER_PATH, console.log);
 			return;
 		}
 		default:
