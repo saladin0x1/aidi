@@ -163,6 +163,7 @@ MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 - [x] Disposable Ubuntu VMs, one kept warm, with a watch-only window
 - [ ] Anything inside a running VM: commands, delivering a sample, collecting files
 - [ ] Score for Windows programs
+- [ ] IDA through Hex-Rays' official MCP server (linked in `third_party/`, not connected yet)
 - [ ] Windows VMs
 - [ ] Isolated network for VMs
 - [ ] Evidence adapters and question packs
