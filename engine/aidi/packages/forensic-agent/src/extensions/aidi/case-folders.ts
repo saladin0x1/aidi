@@ -134,6 +134,13 @@ export class CaseFolders {
 		return state;
 	}
 
+	/** Where the records of the session's case are, or undefined when the folder is no case. */
+	async caseDir(ctx: CaseContext): Promise<string | undefined> {
+		const state = await this.open(ctx);
+		if (state.kind === "case") return state.evidence.caseDir;
+		return state.kind === "own" ? state.caseDir : undefined;
+	}
+
 	/** What the model must know about the folder, for the system prompt. */
 	async describe(ctx: CaseContext): Promise<string> {
 		const state = await this.open(ctx);
@@ -270,10 +277,10 @@ export class CaseFolders {
 	}
 
 	/** Takes what a call's result must mention. */
-	takeNotes(toolCallId: string): string | undefined {
-		const notes = this.notes.get(toolCallId);
+	takeNotes(toolCallId: string): readonly string[] {
+		const notes = this.notes.get(toolCallId) ?? [];
 		this.notes.delete(toolCallId);
-		return notes && notes.length > 0 ? `[Aïdi: ${notes.join(" ")}]` : undefined;
+		return notes;
 	}
 
 	// -------------------------------------------------------------- the folder

@@ -96,17 +96,19 @@ export class FileScores {
 		try {
 			const model = this.port.model();
 			const result = await this.port.score(this.installation, file.path, signal ? { signal } : {});
-			await this.port.record(file.caseDir, file.name, result, model, startedAt);
+			const toolRun = await this.port.record(file.caseDir, file.name, result, model, startedAt);
 			const text = describeScore(file.name, result, model);
-			return result.status === "scored" || result.status === "unsupported" ? ok(text, { ...result }) : failed(text);
+			return result.status === "scored" || result.status === "unsupported"
+				? ok(text, { ...result, toolRun })
+				: failed(text, { toolRun });
 		} catch (error) {
 			return failed(`Not scored: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
 }
 
-function failed(text: string): VmToolResult {
-	return { ...ok(text, {}), isError: true };
+function failed(text: string, details: VmToolResult["details"] = {}): VmToolResult {
+	return { ...ok(text, details), isError: true };
 }
 
 export function registerScoreTool(pi: Pick<VmExtensionApi, "registerTool">, scores: FileScores): void {

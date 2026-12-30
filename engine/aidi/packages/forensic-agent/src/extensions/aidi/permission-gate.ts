@@ -43,6 +43,7 @@ import type { BeforeAgentStartEvent, ToolResultEvent, ToolResultEventResult } fr
 import { type CaseContext, CaseFolders } from "./case-folders.ts";
 import { FileScores, registerScoreTool, SCORE_TOOL } from "./file-score-tool.ts";
 import { IDA_TOOLS, IdaSession, idaOpenDetails, registerIdaTools } from "./ida-tools.ts";
+import { RunRecords } from "./run-records.ts";
 import { TaskNotices } from "./task-notices.ts";
 import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
 import { VmPanelHost } from "./vm-panel.ts";
@@ -72,7 +73,10 @@ type GateResult = { block?: boolean; reason?: string } | undefined;
 
 interface GateExtensionApi {
 	on(event: "tool_call", handler: (event: ToolCallEvent, ctx: GateContext) => Promise<GateResult>): void;
-	on(event: "tool_result", handler: (event: ToolResultEvent) => ToolResultEventResult | undefined): void;
+	on(
+		event: "tool_result",
+		handler: (event: ToolResultEvent, ctx: GateContext) => Promise<ToolResultEventResult | undefined>,
+	): void;
 	on(event: "session_start", handler: (event: unknown, ctx: GateContext) => Promise<void>): void;
 	on(event: "before_agent_start", handler: (event: BeforeAgentStartEvent, ctx: GateContext) => Promise<void>): void;
 	registerTool(tool: ReturnType<typeof xonshToolDefinition>): void;
@@ -92,6 +96,8 @@ export interface PermissionGateOptions {
 	readonly scores?: FileScores;
 	/** Replaces the real IDA; used by tests. */
 	readonly ida?: IdaSession;
+	/** Replaces the saving of answers in the case; used by tests. */
+	readonly runs?: RunRecords;
 }
 
 interface LoadedPolicy {
@@ -254,6 +260,7 @@ export default function permissionGate(
 	const cases = options.cases ?? new CaseFolders();
 	const xonsh = options.xonsh ?? new XonshCalls(realXonshAdapter, tasks);
 	const scores = options.scores ?? new FileScores();
+	const runs = options.runs ?? new RunRecords();
 	pi.registerTool(xonshToolDefinition(xonsh));
 	registerScoreTool(pi, scores);
 	const ida = options.ida ?? new IdaSession();
@@ -502,17 +509,27 @@ export default function permissionGate(
 	pi.on("before_agent_start", async (event, ctx) => {
 		event.systemPromptOptions.sections.case_folder = await cases.describe(ctx);
 	});
-	pi.on("tool_result", (event) => {
-		const note = cases.takeNotes(event.toolCallId);
-		if (!note) return undefined;
+	pi.on("tool_result", async (event, ctx) => {
+		const notes = [...cases.takeNotes(event.toolCallId)];
+		const saved = await runs.finish(event, await cases.caseDir(ctx));
+		if (saved) notes.push(saved);
+		if (notes.length === 0) return undefined;
 		return {
-			content: [...event.content, { type: "text", text: note }],
+			content: [...event.content, { type: "text", text: `[Aïdi: ${notes.join(" ")}]` }],
 			// Replacing the content alone would drop it.
 			...(event.structuredContent === undefined ? {} : { structuredContent: event.structuredContent }),
 		};
 	});
 
 	pi.on("tool_call", async (event, ctx) => {
+		// Copied first: the gate puts the path of the frozen copy into the input.
+		const asked = { ...event.input };
+		const result = await decide(event, ctx);
+		if (!result?.block) runs.begin(event.toolCallId, event.toolName, asked);
+		return result;
+	});
+
+	async function decide(event: ToolCallEvent, ctx: GateContext): Promise<GateResult> {
 		// Reload for every call so a newly added deny or revoked allow applies to
 		// the next request rather than waiting for the process to restart.
 		const loaded = loadPolicy(rulesPath);
@@ -544,5 +561,5 @@ export default function permissionGate(
 					? ["shuts the VM down and deletes its disk and console log"]
 					: [];
 		return settle(ctx, request, evaluatePermission(loaded.policy, request), details);
-	});
+	}
 }

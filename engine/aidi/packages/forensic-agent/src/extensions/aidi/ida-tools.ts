@@ -142,8 +142,9 @@ export class IdaSession {
 			output = error instanceof Error ? error.message : String(error);
 			isError = true;
 		}
+		let toolRun: string | undefined;
 		if (python) {
-			await recordIdaRun(file.caseDir, {
+			toolRun = await recordIdaRun(file.caseDir, {
 				action,
 				args: { file: file.name, sha256: file.sha256, internet: file.online, code: text.slice(0, 10_000) },
 				app: file.setup.app,
@@ -153,7 +154,10 @@ export class IdaSession {
 			});
 		}
 		const shown = output.length > MAX_OUTPUT ? `${output.slice(0, MAX_OUTPUT)}\n[cut after 50 KiB]` : output;
-		return { ...ok(`--- untrusted output from IDA ---\n${shown}\n--- end ---`, { file: file.name }), isError };
+		return {
+			...ok(`--- untrusted output from IDA ---\n${shown}\n--- end ---`, { file: file.name, toolRun }),
+			isError,
+		};
 	}
 
 	/** Closes the file and ends IDA. Its database stays in the case. */

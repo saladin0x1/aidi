@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ToolRunId } from "@aidi/core";
 import { CaseHome, type FileScore, loadScoreModel } from "@aidi/tool-adapters";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { CaseFolders } from "../src/extensions/aidi/case-folders.ts";
@@ -47,7 +48,7 @@ function setup(result: FileScore = SCORED, policy?: object) {
 		discover: () => ({ ok: true as const, installation: { python: "/py", version: "1", toolRoots: [] } }),
 		model: loadScoreModel,
 		score: vi.fn(async () => result),
-		record: vi.fn(async () => {}),
+		record: vi.fn(async () => "tool-run_1" as ToolRunId),
 	} satisfies ScorePort;
 	const fake = fakeExtensionApi();
 	permissionGate(fake.api, { cases: new CaseFolders({ home }), scores: new FileScores(port) });
