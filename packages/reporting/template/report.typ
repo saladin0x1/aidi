@@ -174,6 +174,16 @@
 #panel(breaks: true, grid(columns: (30mm, 1fr), row-gutter: 9pt, ..(own + others).map(((k, v)) => fact(k, v)).flatten()))
 #if d.techniques.len() > 0 { cap[In ATT&CK terms: #d.techniques.map(t => [#t.id #t.name]).join(", ").] }
 
+#head("What was not proved")
+// One block, so that the last line never stands alone on a page.
+#block(breakable: false, {
+  block(stroke: (left: 2pt + c.red), inset: (left: 12pt, y: 3pt), say(d.limits))
+  if d.closing != none { v(3mm); text(15pt, weight: 500, say(d.closing, cites: false)) }
+})
+
+// ---- for looking up
+
+#pagebreak()
 #head("The YARA rule")
 #if d.yara == none {
   [None suggested. ]
@@ -189,13 +199,8 @@
   cap[Also saved as a `.yar` file beside this PDF.]
 }
 
-#head("What was not proved")
-#block(stroke: (left: 2pt + c.red), inset: (left: 12pt, y: 3pt), say(d.limits))
-#if d.closing != none { v(3mm); text(15pt, weight: 500, say(d.closing, cites: false)) }
-
 // ---- receipts
 
-#pagebreak()
 #head("Receipts")
 Every small #text(font: mono, 8.5pt, fill: c.soft)[R] or #text(font: mono, 8.5pt, fill: c.soft)[F] in this report points here. Aïdi compared every number and every piece of code in the text with the saved answers below. That shows where a value came from. It does not show that a sentence is right.
 #if d.uncited > 0 { parbreak(); cap[#d.uncited of #d.statements statements cite nothing. They hold no number and no code.] }
