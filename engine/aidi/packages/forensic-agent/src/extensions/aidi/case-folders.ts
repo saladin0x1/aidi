@@ -20,7 +20,7 @@ import {
 	type EvidenceSurvey,
 	type RegisterOptions,
 } from "@aidi/tool-adapters";
-import { getPackageDir, VERSION } from "../../config.ts";
+import { getAgentDir, getDocsPath, getExamplesPath, getPackageDir, getReadmePath, VERSION } from "../../config.ts";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveReadPath, resolveToCwd } from "../../core/tools/path-utils.ts";
 import { sanitizeGuestLine } from "./vm-panel.ts";
@@ -69,6 +69,12 @@ export type ReadPlan =
 export type ShellPlan =
 	| Extract<ContentPlan, { kind: "refuse" }>
 	| (Extract<ContentPlan, { kind: "register" }> & { readonly place: XonshPlace });
+
+/** Where a built-in tool wants to look: freely, after a question about the real path, or not at all. */
+export type Reach =
+	| { readonly kind: "open" }
+	| { readonly kind: "never" }
+	| { readonly kind: "ask"; readonly path: string };
 
 const PASS = { kind: "pass" } as const;
 const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}${sep}`);
@@ -137,12 +143,33 @@ export class CaseFolders {
 		const state = await this.open(ctx);
 		switch (state.kind) {
 			case "case":
-				return `The current folder is a case. Its files are evidence: Aïdi hashes each one and keeps a frozen copy before you read it, and nothing can change the originals. \`read\` and \`grep\` open the frozen copies, and \`xonsh\` starts among them, so use paths relative to the current folder in all three. \`xonsh\` can write only in ${state.evidence.workDir}; put results there and read them by that full path.`;
+				return `The current folder is a case. Its files are evidence: Aïdi hashes each one and keeps a frozen copy before you read it, and nothing can change the originals. \`read\` and \`grep\` open the frozen copies, and \`xonsh\` starts among them, so use paths relative to the current folder in all three. \`xonsh\` can write only in ${state.evidence.workDir}; put results there and read them by that full path. Everything outside the current folder belongs to the user and asks them first: look there only when they ask you to.`;
 			case "own":
 				return `The current folder holds its own case records. \`xonsh\` can write only in ${join(state.caseDir, "working")}.`;
 			case "closed":
 				return `The current folder is not a case, so \`read\`, \`grep\`, and \`xonsh\` cannot open its files. \`ls\` and \`find\` can still list names. Reason: ${clean(state.reason)}`;
 		}
+	}
+
+	/**
+	 * Whether a built-in tool may look at `requested` without a question. These
+	 * tools run with all of the user's rights and are not sandboxed, so only the
+	 * folder, its case, and Aïdi's documentation are open. Everything else on the
+	 * Mac is the user's, and what the agent reads goes to a model provider.
+	 */
+	async reach(ctx: CaseContext, tool: string, requested: string): Promise<Reach> {
+		const cwd = ctx.cwd ?? process.cwd();
+		const real = realOf(tool === "read" ? resolveReadPath(requested, cwd) : resolveToCwd(requested || ".", cwd));
+		// Aïdi's API keys. A search of any folder above them would show them too.
+		const keys = realOf(join(getAgentDir(), "auth.json"));
+		if (real === keys || (tool === "grep" && inside(keys, real))) return { kind: "never" };
+		const state = await this.open(ctx);
+		const own =
+			state.kind === "case"
+				? [state.evidence.folder, state.evidence.caseDir]
+				: [state.kind === "own" ? state.caseDir : state.folder];
+		const open = [...own, getDocsPath(), getExamplesPath(), getReadmePath()];
+		return open.some((path) => inside(real, realOf(path))) ? { kind: "open" } : { kind: "ask", path: real };
 	}
 
 	/** Before `read` or `grep` opens `requested`. A tool that takes a single file, as `read` does, asks as `read`. */

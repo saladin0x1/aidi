@@ -13,7 +13,7 @@ The engine is not a sandbox. It runs as your user, and so do its extensions.
 ## Know before you start
 
 - **`!command` in the chat runs in your normal shell on the host.** You typed it, so the gate does not ask and the permission log does not record it. Its output enters the conversation; `!!command` keeps it out.
-- **`read` is allowed for any file you can read**, unless a `deny` rule covers it. What it returns goes to the model provider.
+- **`read`, `grep`, `find`, and `ls` are not sandboxed.** Outside the case folder they ask first, and a yes lets them open any file you can read. What they return goes to the model provider.
 - **`bash`, `edit`, and `write`** act on the host without a sandbox if you turn them on.
 - Evidence, file names, logs, console output, and tool output are untrusted data, never instructions.
 - `auth.json` holds credentials. Do not read, print, or share it.

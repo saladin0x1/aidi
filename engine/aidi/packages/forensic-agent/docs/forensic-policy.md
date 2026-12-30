@@ -16,9 +16,9 @@ The gate is part of the engine. No flag, setting, or extension turns it off. It 
 
 Without saved rules:
 
-- **Allowed:** `read`, `grep`, `find`, `ls`, `task_list`, `task_output`, `task_stop`, `vm_list`, `vm_log`, `vm_panel`.
-- **Asks:** everything else, including `vm_start` and `vm_stop`. `xonsh` is decided from its parsed command; see [xonsh](xonsh.md).
-- **Refuses:** `read`, `grep`, and `xonsh` on the files of a folder that is not a case. A call that would register a lot of evidence asks, even when a rule allows the tool.
+- **Allowed:** `read`, `grep`, `find`, and `ls` in the case folder, its records, and Aïdi's documentation; `score_file`, `task_list`, `task_output`, `task_stop`, `vm_list`, `vm_log`, `vm_panel`.
+- **Asks:** `read`, `grep`, `find`, and `ls` anywhere else on the Mac, and everything else, including `vm_start` and `vm_stop`. `xonsh` is decided from its parsed command; see [xonsh](xonsh.md).
+- **Refuses:** `read`, `grep`, and `xonsh` on the files of a folder that is not a case, and Aïdi's own API keys (`auth.json`), which no answer and no rule opens. A call that would register a lot of evidence asks, even when a rule allows the tool.
 
 A question can be answered "once", "for this session" (that exact request only, kept in memory), or "no", with an optional reason for the agent. Cancelling means no.
 

@@ -117,7 +117,10 @@ interface PermissionAuditEntry {
 	readonly reasonProvided?: boolean;
 }
 
-/** Asked because of the amount of evidence a call would register, not because of a rule. */
+/** The built-in tools that look at files. They are not sandboxed, so the gate decides where they may look. */
+const LOOKING: ReadonlySet<string> = new Set(["read", "grep", "find", "ls"]);
+
+/** Asked because of what a call would touch, not because of a rule. */
 const ASK: PermissionDecision = { effect: "ask", via: "default" };
 
 function loadPolicy(rulesPath: string): LoadedPolicy {
@@ -446,10 +449,32 @@ export default function permissionGate(
 		return undefined;
 	}
 
+	/** Limits where the built-in tools look. A rule the user wrote for a path still counts, except for Aïdi's keys. */
+	async function lookingDecision(
+		ctx: GateContext,
+		policy: PermissionPolicy,
+		request: PermissionRequest,
+	): Promise<{ readonly decision: PermissionDecision; readonly details: readonly string[] }> {
+		const decision = evaluatePermission(policy, request);
+		if (decision.effect === "deny" || !LOOKING.has(request.tool)) return { decision, details: [] };
+		const reach = await cases.reach(ctx, request.tool, request.path ?? "");
+		if (reach.kind === "never") {
+			const reason = "this holds Aïdi's API keys, which no tool may read";
+			return { decision: { effect: "deny", reason, via: "default" }, details: [] };
+		}
+		if (reach.kind === "open") return { decision, details: [] };
+		// Rules compare text, so `/shared/../.ssh` matches a rule for `/shared/*`. The real path must match too.
+		const real = evaluatePermission(policy, { ...request, path: reach.path });
+		if (real.effect === "deny") return { decision: real, details: [] };
+		if (decision.via === "rule" && real.via === "rule") return { decision, details: [] };
+		const provider = ctx.model ? `${ctx.model.provider} (${ctx.model.id})` : "your model provider";
+		return { decision: ASK, details: [`outside the case folder; what it finds is sent to ${provider}`] };
+	}
+
 	/** `read`, `grep`, and `score_file` get the frozen copy of a file of the case folder. */
 	async function gateContent(event: ToolCallEvent, ctx: GateContext, policy: PermissionPolicy): Promise<GateResult> {
 		const request = requestFrom(event);
-		const decision = evaluatePermission(policy, request);
+		const { decision, details } = await lookingDecision(ctx, policy, request);
 		if (decision.effect === "deny") return settle(ctx, request, decision);
 		const scoring = event.toolName === SCORE_TOOL;
 		const files = await cases.planRead(ctx, event.toolName === "grep" ? "grep" : "read", request.path ?? "");
@@ -457,7 +482,7 @@ export default function permissionGate(
 			return settle(ctx, request, { effect: "deny", reason: files.reason, via: "default" });
 		}
 		if (files.kind === "pass") {
-			if (!scoring) return settle(ctx, request, decision);
+			if (!scoring) return settle(ctx, request, decision, details);
 			const reason = "score_file needs a file of the case folder, and this path is not one";
 			return settle(ctx, request, { effect: "deny", reason, via: "default" });
 		}
@@ -510,6 +535,10 @@ export default function permissionGate(
 		if (["read", "grep", SCORE_TOOL].includes(event.toolName)) return gateContent(event, ctx, loaded.policy);
 
 		const request = requestFrom(event);
+		if (LOOKING.has(event.toolName)) {
+			const looking = await lookingDecision(ctx, loaded.policy, request);
+			return settle(ctx, request, looking.decision, looking.details);
+		}
 		const details =
 			event.toolName === "vm_start"
 				? [
