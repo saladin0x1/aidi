@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 774" width="860" height="774" font-family="'Chalkboard SE','Comic Sans MS','Comic Neue','Segoe Print',sans-serif" role="img"><title>A coin miner and LockBit walk through tree 2. Four questions get the same answer. At the question for a text with /proc/ the miner has 11 and goes right to +0.106 points, LockBit has none and goes left to −0.102 points.</title>
+<rect width="860" height="774" rx="10" fill="#ffffff"/>
+<text x="30" y="36" font-size="22" fill="#1f2328" text-anchor="start" font-weight="700">Where the coin miner and LockBit part</text>
+<text x="30" y="62" font-size="15" fill="#59636e" text-anchor="start" font-weight="400">Tree 2. Both files get the same answers until question 5.</text>
+<path d="M460.3 146.3 C459.9 149.6, 459.8 151.8, 459.7 162.1" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M459.9 162 C478.6 162.2, 496.4 161.4, 550.2 161.5" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M549.4 161.5 C549.6 166.6, 549.2 171.1, 550.7 186.5" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M550 191l-4 -7.6h8z" fill="#1a7f37" opacity="0.6"/>
+<text x="505" y="157" font-size="12" fill="#59636e" text-anchor="middle" font-weight="400">yes</text>
+<path d="M400.5 146.7 C400.3 148.7, 399.9 152.1, 399.6 161.8" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400.1 162.4 C393.7 162.8, 389.3 161.7, 372 162.9" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M371.6 161.9 C372 166.8, 371.4 170.6, 372.6 184.2" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M372 191l-5.5 -10.45h11z" fill="#cf222e"/>
+<text x="361" y="179" font-size="14" fill="#1f2328" text-anchor="end" font-weight="700">no</text>
+<rect x="504" y="192" width="92" height="24" fill="#ffffff"/>
+<path d="M503.1 191.4 C523.2 192.1, 540.8 192, 595.3 191.4 M595.5 191.9 C595.2 200.1, 596.6 208.5, 595.9 215.3 M595.4 215.9 C566.2 216.2, 536.9 216.2, 504.8 216.9 M504.1 216.4 C503.7 209.3, 504.8 202.8, 504.8 192.4" stroke="#c4ccd4" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550" y="208.5" font-size="11.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">24 leaves</text>
+<path d="M550.0 216.0L536.1 220.3M550.0 216.0L567.4 220.3M536.1 220.3L528.1 224.5M536.1 220.3L547.5 224.5M567.4 220.3L562.5 224.5M567.4 220.3L575.8 224.5M528.1 224.5L522.5 228.8M528.1 224.5L537.3 228.8M547.5 224.5L545.3 228.8M547.5 224.5L553.3 228.8M562.5 224.5L561.3 228.8M562.5 224.5L567.3 228.8M575.8 224.5L571.3 228.8M575.8 224.5L583.8 228.8M545.3 228.8L545.0 233.0M545.3 228.8L549.0 233.0M553.3 228.8L553.0 233.0M553.3 228.8L557.0 233.0M522.5 228.8L515.5 233.0M522.5 228.8L533.0 233.0M537.3 228.8L537.0 233.0M537.3 228.8L541.0 233.0M561.3 228.8L561.0 233.0M561.3 228.8L565.0 233.0M583.8 228.8L582.0 233.0M583.8 228.8L589.0 233.0M515.5 233.0L509.8 237.3M515.5 233.0L524.8 237.3M509.8 237.3L506.5 241.5M509.8 237.3L516.5 241.5M524.8 237.3L522.5 241.5M524.8 237.3L530.5 241.5M522.5 241.5L522.3 245.8M522.5 241.5L526.3 245.8M530.5 241.5L530.3 245.8M530.5 241.5L534.3 245.8M582.0 233.0L580.8 237.3M582.0 233.0L586.8 237.3M506.5 241.5L504.3 245.8M506.5 241.5L512.3 245.8M580.8 237.3L580.5 241.5M580.8 237.3L584.5 241.5M504.3 245.8L504.0 250.0M504.3 245.8L508.0 250.0M512.3 245.8L512.0 250.0M512.3 245.8L516.0 250.0" stroke="#c4ccd4" stroke-width="1" fill="none" stroke-linecap="round"/>
+<rect x="312" y="100" width="236" height="46" fill="#ffffff"/>
+<path d="M312.3 100.6 C359 99.6, 407 99.9, 547.9 100.4 M547.8 99.2 C548.4 116.6, 547.7 135, 548.3 145.1 M547.4 146 C467.3 146.2, 387.6 146.6, 312.4 145.6 M311.4 146.5 C312.9 130.1, 311.2 113.4, 312.2 99.8" stroke="#1f2328" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="430" y="118.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">"/" in texts >= 0.97%</text>
+<text x="430" y="136.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">miner 0.09%   LockBit 0.45%</text>
+<text x="592" y="128" font-size="14.5" fill="#1f2328" text-anchor="start"><tspan x="592" dy="0"><tspan font-weight="700">1</tspan>  few slashes in both</tspan></text>
+<path d="M584.9 123.3 C578.9 122.3, 571.3 123.2, 552.4 122.8" stroke="#1f2328" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M552 123l8 -3.4v6.8z" fill="#1f2328"/>
+<path d="M341.5 237.9 C341.6 241.8, 342.2 244.7, 341.3 254.7" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M342.6 253.4 C324.2 254.4, 306.8 254.5, 251.7 254.1" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M252.1 254.7 C251.1 258.8, 251.6 264.2, 252.2 277.4" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M252 283l-4 -7.6h8z" fill="#cf222e" opacity="0.6"/>
+<text x="297" y="249" font-size="12" fill="#59636e" text-anchor="middle" font-weight="400">no</text>
+<path d="M401.7 238.2 C401.9 240.9, 402.2 244.9, 402.6 254.4" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M401.1 253.8 C408.3 253.2, 412.4 254.8, 429.5 253.8" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M430.4 253.3 C429.6 259.1, 429.8 261.9, 430 276.8" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M430 283l-5.5 -10.45h11z" fill="#1a7f37"/>
+<text x="441" y="271" font-size="14" fill="#1f2328" text-anchor="start" font-weight="700">yes</text>
+<rect x="206" y="284" width="92" height="24" fill="#ffffff"/>
+<path d="M205.9 284.6 C224.8 284.2, 243.3 283.2, 298.6 284.1 M298.6 283.3 C298 292.2, 298.3 301.2, 297.7 307.1 M297.4 307.1 C272 308.8, 245.9 308, 206.1 308 M205.8 308.2 C206.8 300.3, 205.3 293.4, 205.6 284.6" stroke="#c4ccd4" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="252" y="300.5" font-size="11.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">7 leaves</text>
+<path d="M252.0 308.0L236.3 319.3M252.0 308.0L270.0 319.3M236.3 319.3L228.4 330.7M236.3 319.3L246.4 330.7M270.0 319.3L264.4 330.7M270.0 319.3L277.9 330.7M228.4 330.7L225.0 342.0M228.4 330.7L234.0 342.0M246.4 330.7L243.0 342.0M246.4 330.7L252.0 342.0M264.4 330.7L261.0 342.0M264.4 330.7L270.0 342.0" stroke="#c4ccd4" stroke-width="1" fill="none" stroke-linecap="round"/>
+<rect x="254" y="192" width="236" height="46" fill="#ffffff"/>
+<path d="M253.5 192.1 C300.7 192.1, 347.9 191.6, 489.4 191.5 M490.9 192.4 C489.5 208.5, 489.5 225.5, 490.1 238.7 M489.3 237.3 C419.3 238.3, 349 238, 253.9 238.5 M253.2 238.4 C254.1 220.8, 253.6 205, 254.8 192" stroke="#1f2328" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="372" y="210.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">"n" in texts >= 1.48%</text>
+<text x="372" y="228.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">miner 2.78%   LockBit 3.21%</text>
+<text x="206" y="220" font-size="14.5" fill="#1f2328" text-anchor="end"><tspan x="206" dy="0"><tspan font-weight="700">2</tspan>  many "n" in both</tspan></text>
+<path d="M213.6 214.7 C220.5 214.5, 227.8 214.5, 249.9 215.5" stroke="#1f2328" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M250 215l-8 -3.4v6.8z" fill="#1f2328"/>
+<path d="M460.1 329.4 C460.7 332.5, 460.5 336.1, 460.3 345.8" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M459.6 346.6 C477.8 346.7, 495.5 345.8, 549.2 346.8" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M549.1 346.1 C550.6 351, 550.1 355.5, 549.7 370.1" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M550 375l-4 -7.6h8z" fill="#1a7f37" opacity="0.6"/>
+<text x="505" y="341" font-size="12" fill="#59636e" text-anchor="middle" font-weight="400">yes</text>
+<path d="M400.3 329.7 C399.6 333.1, 400.6 336.4, 400.2 345.5" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M399.9 345.2 C394.7 345.5, 388.4 346.1, 372.8 346.5" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M371.4 346.5 C371.2 351.3, 372.2 355, 371.5 367.7" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M372 375l-5.5 -10.45h11z" fill="#cf222e"/>
+<text x="361" y="363" font-size="14" fill="#1f2328" text-anchor="end" font-weight="700">no</text>
+<rect x="504" y="376" width="92" height="24" fill="#ffffff"/>
+<path d="M504.6 376 C522.4 376.6, 541.7 376.5, 596.1 376.8 M595.8 376.6 C596.9 384.3, 596.2 392.1, 595.5 400.7 M595.3 400.1 C573.9 399.4, 552.6 399.5, 503.4 399.2 M503.5 400 C504 393, 503.7 385.7, 504.2 376.7" stroke="#c4ccd4" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550" y="392.5" font-size="11.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">2 leaves</text>
+<path d="M550.0 400.0L545.5 434.0M550.0 400.0L554.5 434.0" stroke="#c4ccd4" stroke-width="1" fill="none" stroke-linecap="round"/>
+<rect x="312" y="284" width="236" height="46" fill="#ffffff"/>
+<path d="M312.1 283.6 C359.9 284, 406.2 284.3, 548.5 284.1 M548.1 283.9 C548.3 300.5, 547.3 316.1, 547.9 330.5 M548.7 330.2 C487.3 331, 427.8 330, 311.3 329.8 M312.7 330.2 C311.4 313.2, 312 294.9, 311.6 284.1" stroke="#1f2328" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="430" y="302.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">"G" in texts >= 2.51%</text>
+<text x="430" y="320.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">miner 0.18%   LockBit 0.32%</text>
+<text x="592" y="312" font-size="14.5" fill="#1f2328" text-anchor="start"><tspan x="592" dy="0"><tspan font-weight="700">3</tspan>  few "G" in both</tspan></text>
+<path d="M584.6 306.1 C578.1 306.7, 572.2 307.6, 551.4 306.4" stroke="#1f2328" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M552 307l8 -3.4v6.8z" fill="#1f2328"/>
+<path d="M341.3 422.4 C342.4 424.7, 341.4 429, 341.9 438.4" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M342.4 438 C323.4 438.8, 305.9 438.8, 252.4 437.7" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M251.9 437.5 C252.2 443.2, 252.5 446.7, 251.2 462.8" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M252 467l-4 -7.6h8z" fill="#cf222e" opacity="0.6"/>
+<text x="297" y="433" font-size="12" fill="#59636e" text-anchor="middle" font-weight="400">no</text>
+<path d="M401.5 422.7 C401.3 425.2, 401.5 427.8, 401.8 438.1" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M402.6 438.4 C407.5 437.7, 413.2 437.4, 430.3 437.3" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M430.1 437.9 C430.7 441.7, 430.7 446.3, 430.8 460.4" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M430 467l-5.5 -10.45h11z" fill="#1a7f37"/>
+<text x="441" y="455" font-size="14" fill="#1f2328" text-anchor="start" font-weight="700">yes</text>
+<rect x="206" y="468" width="92" height="24" fill="#ffffff"/>
+<path d="M205.6 467.4 C224 468.7, 242.4 467.6, 297.6 467.7 M298.9 468 C297.9 476.4, 297.9 483, 297.3 492.5 M297.2 491.3 C261.4 492, 224.8 491.3, 206.6 492.2 M205.2 491.8 C205.3 484, 206 476.3, 206.8 468.9" stroke="#c4ccd4" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="252" y="484.5" font-size="11.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">26 leaves</text>
+<path d="M252.0 492.0L247.2 494.6M252.0 492.0L262.6 494.6M247.2 494.6L240.3 497.2M247.2 494.6L260.1 497.2M240.3 497.2L230.9 499.8M240.3 497.2L255.7 499.8M260.1 497.2L261.2 499.8M260.1 497.2L264.9 499.8M230.9 499.8L220.0 502.5M230.9 499.8L247.6 502.5M255.7 499.8L256.8 502.5M255.7 499.8L260.4 502.5M220.0 502.5L211.5 505.1M220.0 502.5L234.4 505.1M247.6 502.5L246.8 505.1M247.6 502.5L254.2 505.1M246.8 505.1L247.9 507.7M246.8 505.1L251.6 507.7M254.2 505.1L255.3 507.7M254.2 505.1L259.0 507.7M211.5 505.1L207.3 507.7M211.5 505.1L221.7 507.7M234.4 505.1L232.3 507.7M234.4 505.1L242.4 507.7M232.3 507.7L232.5 510.3M232.3 507.7L238.0 510.3M242.4 507.7L243.5 510.3M242.4 507.7L247.2 510.3M207.3 507.7L206.3 510.3M207.3 507.7L214.1 510.3M221.7 507.7L220.5 510.3M221.7 507.7L228.8 510.3M220.5 510.3L220.7 512.9M220.5 510.3L226.2 512.9M206.3 510.3L205.2 512.9M206.3 510.3L213.3 512.9M205.2 512.9L203.6 515.5M205.2 512.9L212.6 515.5M238.0 510.3L239.1 512.9M238.0 510.3L242.8 512.9M203.6 515.5L201.3 518.2M203.6 515.5L211.9 518.2M201.3 518.2L200.1 520.8M201.3 518.2L208.4 520.8M226.2 512.9L227.3 515.5M226.2 512.9L231.0 515.5M208.4 520.8L208.6 523.4M208.4 520.8L214.1 523.4M208.6 523.4L209.7 526.0M208.6 523.4L213.4 526.0" stroke="#c4ccd4" stroke-width="1" fill="none" stroke-linecap="round"/>
+<rect x="254" y="376" width="236" height="46" fill="#ffffff"/>
+<path d="M253.2 376.7 C301.5 376.5, 348.6 376, 490.1 376.7 M489.4 375.3 C489.4 392.4, 489.1 408.4, 489.7 422.3 M490.7 421.5 C439.2 421.6, 389.2 421.5, 254.3 422.6 M254.4 422 C254.5 403.8, 254.3 386.6, 254.2 376.3" stroke="#1f2328" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="372" y="394.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">byte 0xb6 >= 0.31%</text>
+<text x="372" y="412.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">miner 0.37%   LockBit 0.36%</text>
+<text x="206" y="395.5" font-size="14.5" fill="#1f2328" text-anchor="end"><tspan x="206" dy="0"><tspan font-weight="700">4</tspan>  both just above</tspan><tspan x="206" dy="17">the limit</tspan></text>
+<path d="M213.4 399.3 C219.7 398.9, 228.6 398.9, 250.6 399.1" stroke="#1f2328" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M250 399l-8 -3.4v6.8z" fill="#1f2328"/>
+<path d="M379.9 513.9 C380 516.9, 379.7 520.4, 379.5 529.5" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M379.4 529.4 C348.4 529.3, 315.5 530.3, 217.9 530.4" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M218.6 530.7 C217.8 535, 217.2 539, 218.5 551.7" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M218 559l-5.5 -10.45h11z" fill="#cf222e"/>
+<text x="207" y="547" font-size="14" fill="#1f2328" text-anchor="end" font-weight="700">LockBit: no</text>
+<path d="M480.1 514.2 C480.4 517.4, 479.8 520.7, 479.4 530.6" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M479.6 529.8 C511.9 529.8, 545.3 530.4, 641.8 530" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M641.1 529.3 C642.3 533.9, 641.3 539.4, 642.3 551.3" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M642 559l-5.5 -10.45h11z" fill="#1a7f37"/>
+<text x="653" y="547" font-size="14" fill="#1f2328" text-anchor="start" font-weight="700">miner: yes</text>
+<rect x="312" y="468" width="236" height="46" fill="#ffffff"/>
+<path d="M312.3 468.5 C358.6 467.1, 406.5 468.4, 548.7 468.3 M548.1 467.4 C548.8 483.5, 547.8 497.7, 547.1 514.3 M547.3 514.3 C464.5 514.3, 381.9 514.5, 311.9 513.5 M312.7 513.7 C312.4 497.4, 312.4 481.9, 311.5 467.2" stroke="#1f2328" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="430" y="486.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="700" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">texts "/proc/" >= 1</text>
+<text x="430" y="504.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">miner 11   LockBit 0</text>
+<text x="592" y="487.5" font-size="14.5" fill="#1f2328" text-anchor="start"><tspan x="592" dy="0"><tspan font-weight="700">5</tspan>  only the miner</tspan><tspan x="592" dy="17">names /proc/</tspan></text>
+<path d="M584.9 491.2 C578.4 491.5, 572.4 491.8, 551.6 490.7" stroke="#1f2328" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M552 491l8 -3.4v6.8z" fill="#1f2328"/>
+<path d="M187.5 605.8 C188.6 609.3, 187.6 611.7, 188.1 622.6" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M188.6 621.3 C172.9 621.8, 158.5 621.3, 114.7 622" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M114.1 622.6 C114.5 626.2, 114.8 631, 113.4 645.3" stroke="#cf222e" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M114 651l-4 -7.6h8z" fill="#cf222e" opacity="0.6"/>
+<text x="151" y="617" font-size="12" fill="#59636e" text-anchor="middle" font-weight="400">no</text>
+<path d="M247.7 606.1 C247.5 609.9, 247.7 612, 248 622.3" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M247.4 621.8 C250.9 622.3, 253.8 621.8, 262.4 621.8" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M262.4 621.2 C261.1 626.5, 262.9 630.6, 261.2 644.7" stroke="#1a7f37" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M262 651l-5.5 -10.45h11z" fill="#1a7f37"/>
+<text x="273" y="639" font-size="14" fill="#1f2328" text-anchor="start" font-weight="700">yes</text>
+<rect x="90" y="560" width="256" height="46" fill="#ffffff"/>
+<path d="M89.9 560.4 C141.1 559.7, 192.3 559.8, 345.8 560 M346.8 559.5 C346.4 572.8, 346.4 587, 346.4 606.4 M345.4 605.6 C271.1 605.4, 195.9 606, 89.6 605.9 M89.3 605.3 C90.3 592.9, 90.5 578.9, 90.7 560" stroke="#1f2328" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="218" y="578.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">0x60-0x6f, random 2.5-3 > 0</text>
+<text x="218" y="596.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">LockBit 0.23%</text>
+<rect x="72" y="652" width="84" height="24" fill="#ffffff"/>
+<path d="M71.4 652.1 C89.4 651.4, 106 652.1, 156.3 651.3 M155.3 652.7 C155.8 658.8, 155.5 666.6, 156.7 676.1 M156.9 675.6 C129.6 677, 103.5 676.4, 71.2 676.4 M72.4 675.5 C71.6 667.7, 72.7 659.3, 72.1 651.4" stroke="#c4ccd4" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="114" y="668.5" font-size="11.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">2 leaves</text>
+<path d="M114.0 676.0L109.5 702.0M114.0 676.0L118.5 702.0" stroke="#c4ccd4" stroke-width="1" fill="none" stroke-linecap="round"/>
+<rect x="178" y="652" width="168" height="46" fill="#ffffff"/>
+<path d="M178.6 651.6 C211.2 652.6, 244.5 652, 346.9 652.4 M345.7 652 C345.4 666.5, 346.5 683.4, 345.3 697.9 M346.7 697.7 C290.2 698.6, 235.4 698.5, 178.8 698.9 M177.8 697.7 C178.7 688, 177.1 676.8, 177.6 652.6" stroke="#1f2328" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="262" y="670.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="700" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">leaf: −0.102</text>
+<text x="262" y="688.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">towards harmless</text>
+<path d="M672.1 605.3 C672.3 609.5, 671.9 612.6, 671.7 621.7" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M671.6 622.5 C686.1 622.1, 702.2 622.5, 746.2 622.7" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M745.1 622 C746.1 626.4, 745.4 632.1, 746.7 646" stroke="#1a7f37" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M746 651l-4 -7.6h8z" fill="#1a7f37" opacity="0.6"/>
+<text x="709" y="617" font-size="12" fill="#59636e" text-anchor="middle" font-weight="400">yes</text>
+<path d="M612.3 605.6 C612.7 608.6, 612 612.9, 611.6 621.4" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M611.9 622.6 C609 622.5, 606.9 622.5, 598 622.2" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M597.4 622.4 C598.5 626.7, 597.5 631.7, 598.5 643.6" stroke="#cf222e" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M598 651l-5.5 -10.45h11z" fill="#cf222e"/>
+<text x="587" y="639" font-size="14" fill="#1f2328" text-anchor="end" font-weight="700">no</text>
+<rect x="514" y="560" width="256" height="46" fill="#ffffff"/>
+<path d="M514.5 559.9 C564.8 560.2, 616.7 559.6, 769.4 560.6 M770.1 560.8 C769.4 572.8, 770.1 585.5, 770.2 606.2 M769.3 606.4 C705.9 606.1, 642.4 606, 514.5 606.7 M514.8 605.1 C513.6 591.5, 514.8 578.6, 513.5 560.1" stroke="#1f2328" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="642" y="578.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">texts "install" >= 4</text>
+<text x="642" y="596.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">miner 2</text>
+<rect x="704" y="652" width="84" height="24" fill="#ffffff"/>
+<path d="M704.1 651.5 C721 651.5, 738.5 651.3, 787.8 652 M788.4 652.1 C788.7 658.9, 787.3 667.3, 788.5 675.9 M788.8 676.6 C765.1 675.6, 743.6 676, 704.4 675.5 M704.1 675.3 C704.7 666.6, 703.3 657.8, 704.7 651.5" stroke="#c4ccd4" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="746" y="668.5" font-size="11.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">1 leaf</text>
+<rect x="514" y="652" width="168" height="46" fill="#ffffff"/>
+<path d="M513.6 652.8 C546.8 651.3, 581 651.5, 682.4 651.2 M682.7 651.5 C682.3 666.4, 682.4 681.9, 681.1 697.7 M682.6 698.7 C633.3 697, 586.6 697.9, 514.1 698 M513.5 697.5 C514 686.6, 513.5 676.5, 514.2 652.8" stroke="#1f2328" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="598" y="670.5" font-size="12.5" fill="#1f2328" text-anchor="middle" font-weight="700" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">leaf: +0.106</text>
+<text x="598" y="688.5" font-size="12.5" fill="#59636e" text-anchor="middle" font-weight="400" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace" xml:space="preserve">towards malware</text>
+<text x="30" y="760" font-size="14" fill="#59636e" text-anchor="start" font-weight="400">Fig. 2   Green: yes. Red: no. Grey boxes: ways not taken, and how many leaves lie behind them.</text>
+</svg>
