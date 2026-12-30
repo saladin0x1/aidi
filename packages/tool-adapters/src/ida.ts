@@ -26,7 +26,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { systemTimestamp, type ToolRunStatus } from "@aidi/core";
+import { systemTimestamp, type ToolRunId, type ToolRunStatus } from "@aidi/core";
 import { updateCase } from "./case-workspace.ts";
 import { RunWatcher } from "./run-watcher.ts";
 import { prepareSandbox, seatbeltArguments } from "./xonsh.ts";
@@ -206,15 +206,17 @@ export async function copyForIda(caseDir: string, frozen: string, name: string):
 export async function recordIdaRun(
 	caseDir: string,
 	run: { readonly action: string; readonly args: Readonly<Record<string, unknown>>; readonly app: string; readonly startedAt: number; readonly status: ToolRunStatus; readonly error?: string },
-): Promise<void> {
-	await updateCase(caseDir, (store) => {
-		store.recordToolRun({
-			tool: { name: run.action, version: basename(run.app, ".app"), adapter: "ida-mcp" },
-			args: run.args,
-			status: run.status,
-			startedAt: systemTimestamp(run.startedAt),
-			endedAt: systemTimestamp(Date.now()),
-			...(run.error ? { error: run.error.slice(0, 500) } : {}),
-		});
-	});
+): Promise<ToolRunId> {
+	return updateCase(
+		caseDir,
+		(store) =>
+			store.recordToolRun({
+				tool: { name: run.action, version: basename(run.app, ".app"), adapter: "ida-mcp" },
+				args: run.args,
+				status: run.status,
+				startedAt: systemTimestamp(run.startedAt),
+				endedAt: systemTimestamp(Date.now()),
+				...(run.error ? { error: run.error.slice(0, 500) } : {}),
+			}).id,
+	);
 }

@@ -61,3 +61,5 @@ export type { FileScore, ScoreModel, ScoreOptions, ScoreReason } from "./file-sc
 export { loadScoreModel, recordFileScore, scoreFile, scoreProfile } from "./file-score.ts";
 export type { IdaChoices, IdaDiscovery, IdaOutput, IdaProcess, IdaSetup } from "./ida.ts";
 export { copyForIda, discoverIda, IDA_SERVER_DIR, recordIdaRun, startIda } from "./ida.ts";
+export type { ExaminedCall, SavedRun } from "./case-runs.ts";
+export { readRunOutputs, saveRunOutput } from "./case-runs.ts";

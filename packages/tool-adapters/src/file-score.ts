@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { systemTimestamp } from "@aidi/core";
+import { systemTimestamp, type ToolRunId } from "@aidi/core";
 import { appendCaseAudit, CaseError, updateCase } from "./case-workspace.ts";
 import type { XonshInstallation } from "./xonsh.ts";
 
@@ -195,8 +195,8 @@ export async function recordFileScore(
 	result: FileScore,
 	model: ScoreModel,
 	startedAt: number,
-): Promise<void> {
-	const { caseId, evidenceId } = await updateCase(caseDir, (store) => {
+): Promise<ToolRunId> {
+	const { caseId, evidenceId, runId } = await updateCase(caseDir, (store) => {
 		const sha256 = "sha256" in result ? result.sha256 : undefined;
 		const item = sha256 ? store.listEvidence().find(({ hashes }) => hashes.sha256 === sha256) : undefined;
 		if (sha256 && !item) throw new CaseError(`the bytes that were scored (${sha256}) are not evidence of this case`);
@@ -217,7 +217,7 @@ export async function recordFileScore(
 				attributes: { score, alarmLevel: model.alarmLevel, suspicious, source, reasons },
 			});
 		}
-		return { caseId: store.caseRecord.id, evidenceId: item?.id };
+		return { caseId: store.caseRecord.id, evidenceId: item?.id, runId: run.id };
 	});
 	appendCaseAudit(caseDir, {
 		timestamp: new Date().toISOString(),
@@ -227,4 +227,5 @@ export async function recordFileScore(
 		...(evidenceId ? { subject: evidenceId } : {}),
 		details: { status: result.status, ...(result.status === "scored" ? { score: result.score } : {}) },
 	});
+	return runId;
 }
