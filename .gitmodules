@@ -1,3 +1,6 @@
 [submodule "third_party/ida-mcp"]
 	path = third_party/ida-mcp
 	url = https://github.com/HexRaysSA/ida-mcp.git
+[submodule "third_party/ember2024"]
+	path = third_party/ember2024
+	url = https://github.com/FutureComputing4AI/EMBER2024.git
