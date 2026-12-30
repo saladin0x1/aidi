@@ -213,12 +213,11 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";
 		promptSections.tools = `${tools}\n\nAdditional tools may be available.`;
 		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
-		promptSections.docs = `Aïdi runs on Pi's agent architecture. Read the local documentation when the user asks about the harness, forensic policy, tools, sessions, providers, extensions, MCP, or security:
+		promptSections.docs = `Aïdi runs on Pi's agent architecture. Its local documentation covers the harness, forensic policy, tools, sessions, providers, extensions, MCP, and security:
 - Main documentation: ${getReadmePath()}
-- Additional docs: ${getDocsPath()}
-- Start with docs/index.md, then read the topic document it links to.
-- Local documentation and the active runtime configuration are authoritative when they differ from general knowledge of Pi.
-- Before changing the harness, read the relevant local documents in full and follow their cross-references.`;
+- Additional docs: ${getDocsPath()} (docs/index.md is the start)
+- It is for the user. Your file tools see only the current folder and cannot open it, so name the document to read instead.
+- Local documentation and the active runtime configuration are authoritative when they differ from general knowledge of Pi.`;
 	}
 
 	if (appendSystemPrompt) promptSections.addendum = appendSystemPrompt;

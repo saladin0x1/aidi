@@ -1212,7 +1212,7 @@ export class InteractiveMode {
 			const onboarding = () =>
 				theme.fg(
 					"dim",
-					"Aïdi can explain the active tools and look up its local docs. Ask it how to use or extend it.",
+					"Aïdi's file tools see only this folder. Ask it to explain the tools it has.",
 				);
 			const header = new BuiltInHeader(
 				() => `${withLogo(compactInstructions())}\n${compactOnboarding()}\n\n${onboarding()}`,

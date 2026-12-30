@@ -115,12 +115,9 @@ describe("buildSystemPrompt", () => {
 				cwd: process.cwd(),
 			});
 
-			expect(prompt).toContain("- Start with docs/index.md, then read the topic document it links to.");
+			expect(prompt).toContain("Your file tools see only the current folder and cannot open it");
 			expect(prompt).toContain(
 				"- Local documentation and the active runtime configuration are authoritative when they differ from general knowledge of Pi.",
-			);
-			expect(prompt).toContain(
-				"- Before changing the harness, read the relevant local documents in full and follow their cross-references.",
 			);
 		});
 
