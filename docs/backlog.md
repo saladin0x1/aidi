@@ -254,6 +254,12 @@ license is. Still open:
    small proxy in Aïdi.
 4. Leave the IDA tools out of the default list on a Mac without IDA.
 
+### B27. Protect the VMs
+
+ADR 0016 lists what is missing before a sample may run in a VM. First the sandbox
+around `aidi-vmd` (ADR 0006, decision 13). Done means: the helper cannot read the
+home folder or reach the network, a VM still boots, and a test proves both.
+
 ## Done
 
 - **B2, the folder is the case:** `aidi` asks once per folder, files are hashed
