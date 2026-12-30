@@ -63,3 +63,5 @@ export type { IdaChoices, IdaDiscovery, IdaOutput, IdaProcess, IdaSetup } from "
 export { copyForIda, discoverIda, IDA_SERVER_DIR, recordIdaRun, startIda } from "./ida.ts";
 export type { ExaminedCall, SavedRun } from "./case-runs.ts";
 export { readRunOutputs, saveRunOutput } from "./case-runs.ts";
+export type { TypstDiscovery, TypstInstallation, TypstJob } from "./typst.ts";
+export { discoverTypst, drawPdf, typstProfile } from "./typst.ts";
