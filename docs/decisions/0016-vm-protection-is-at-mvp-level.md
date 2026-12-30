@@ -24,7 +24,7 @@ today, so that nobody trusts a VM with more than it can take.
 - The helper has one entitlement, for virtualization, and refuses requests it
   does not know. It stops its VMs when Aïdi goes away.
 - Starting and stopping a VM asks the user. No tool runs a command in one or
-  moves a file in or out.
+  moves a file in or out. Only the user has a shell in it (ADR 0017).
 
 ### Missing
 

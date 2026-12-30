@@ -65,7 +65,8 @@ Proposed, each behind its own test or decision:
 - **A QEMU window.** QEMU comes with the Windows guests (milestone M6). A second
   engine only for a window is not worth it.
 - **A window with a keyboard.** Rejected for now: it opens a path from the host
-  into a hostile guest, and no account exists to log in to.
+  into a hostile guest, and no account exists to log in to. ADR 0017 later
+  added a shell over SSH; the window still takes no input.
 - **Always keeping a VM warm.** Rejected: it takes memory from users who never
   asked for a VM.
 
