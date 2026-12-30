@@ -7,7 +7,7 @@ export { buildReport, describeRun } from "./build.ts";
 export type { DraftCheck, Sources } from "./check.ts";
 export { checkDraft, findingAt, runsBehind } from "./check.ts";
 export type { Bar, Block, CodePart, Indicator, ReportDraft } from "./draft.ts";
-export { DraftError, INDICATOR_KINDS, parseDraft } from "./draft.ts";
+export { COVER_ANSWER, COVER_LEDE, DraftError, INDICATOR_KINDS, parseDraft } from "./draft.ts";
 export type { InlineRun, InlineText } from "./inline.ts";
 export { parseInline, visible } from "./inline.ts";
 export { Outputs, unsupported } from "./support.ts";

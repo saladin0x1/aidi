@@ -87,6 +87,9 @@ export class DraftError extends Error {
 }
 
 const MAX_TEXT = 2000;
+/** The cover is one page. More than this under the title, or in one of its three answers, runs over it. */
+export const COVER_LEDE = 240;
+export const COVER_ANSWER = 260;
 const MAX_ITEMS = 40;
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -110,6 +113,13 @@ class Reader {
 		const max = options.max ?? MAX_TEXT;
 		if (value.length > max) this.problems.push(`${at} is longer than ${max} characters`);
 		return value.trim();
+	}
+
+	/** A text for the reader. A model that means a list sometimes writes one into it, brackets and quotes included. */
+	prose(value: unknown, at: string, options: { readonly optional?: boolean; readonly max?: number } = {}): string {
+		const text = this.text(value, at, options);
+		if (/^\[\s*"[^]*"\s*\]$/.test(text)) this.problems.push(`${at} is a list in brackets; write plain sentences`);
+		return text;
 	}
 
 	list<T>(value: unknown, at: string, read: (item: unknown, at: string) => T, required = false): T[] {
@@ -141,9 +151,9 @@ function readBlock(reader: Reader, value: unknown, at: string): Block {
 	const block = reader.object(value, at);
 	switch (block.kind) {
 		case "text":
-			return { kind: "text", text: reader.text(block.text, `${at}.text`) };
+			return { kind: "text", text: reader.prose(block.text, `${at}.text`) };
 		case "steps":
-			return { kind: "steps", steps: reader.list(block.steps, `${at}.steps`, (step, where) => reader.text(step, where), true) };
+			return { kind: "steps", steps: reader.list(block.steps, `${at}.steps`, (step, where) => reader.prose(step, where), true) };
 		case "code":
 			return {
 				kind: "code",
@@ -252,7 +262,7 @@ export function parseDraft(value: unknown): ReportDraft {
 	const draft = reader.object(value, "the draft");
 	const parsed: ReportDraft = {
 		title: reader.text(draft.title, "title", { max: 80 }),
-		lede: reader.text(draft.lede, "lede", { max: 400 }),
+		lede: reader.prose(draft.lede, "lede", { max: COVER_LEDE }),
 		file: reader.text(draft.file, "file", { max: 1000 }),
 		marks: reader.list(draft.marks, "marks", (value, at) => {
 			const mark = reader.object(value, at);
@@ -265,9 +275,9 @@ export function parseDraft(value: unknown): ReportDraft {
 				source: reader.source(mark.source, `${at}.source`),
 			};
 		}),
-		what: reader.text(draft.what, "what", { max: 500 }),
-		worry: reader.text(draft.worry, "worry", { max: 500 }),
-		action: reader.text(draft.action, "action", { max: 500 }),
+		what: reader.prose(draft.what, "what", { max: COVER_ANSWER }),
+		worry: reader.prose(draft.worry, "worry", { max: COVER_ANSWER }),
+		action: reader.prose(draft.action, "action", { max: COVER_ANSWER }),
 		sections: reader.list(
 			draft.sections,
 			"sections",
@@ -280,7 +290,7 @@ export function parseDraft(value: unknown): ReportDraft {
 			},
 			true,
 		),
-		actions: reader.list(draft.actions, "actions", (action, at) => reader.text(action, at, { max: 500 })),
+		actions: reader.list(draft.actions, "actions", (action, at) => reader.prose(action, at, { max: 500 })),
 		indicators: reader.list(draft.indicators, "indicators", (value, at) => {
 			const indicator = reader.object(value, at);
 			const kind = INDICATOR_KINDS.find((known) => known === indicator.kind);
@@ -298,9 +308,9 @@ export function parseDraft(value: unknown): ReportDraft {
 			return { id, name: reader.text(technique.name, `${at}.name`, { max: 80 }) };
 		}),
 		yara: draft.yara === undefined || draft.yara === null ? undefined : readRule(reader, draft.yara),
-		noRule: reader.text(draft.noRule, "noRule", { optional: true, max: 400 }),
-		limits: reader.text(draft.limits, "limits"),
-		closing: reader.text(draft.closing, "closing", { optional: true, max: 200 }),
+		noRule: reader.prose(draft.noRule, "noRule", { optional: true, max: 400 }),
+		limits: reader.prose(draft.limits, "limits"),
+		closing: reader.prose(draft.closing, "closing", { optional: true, max: 200 }),
 	};
 	if (!parsed.yara && !parsed.noRule) {
 		reader.problems.push("yara: suggest a rule that finds this file elsewhere, or say in noRule why there is none");

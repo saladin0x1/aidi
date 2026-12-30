@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildReport, byteMap, checkDraft, describeRun, DraftError, parseDraft } from "../src/index.ts";
+import { buildReport, byteMap, checkDraft, COVER_ANSWER, COVER_LEDE, describeRun, DraftError, parseDraft } from "../src/index.ts";
 import { fileOf, goodDraft, madeUpCase, SAMPLE } from "./fixture.ts";
 
 const problems = (change: (draft: any) => void): readonly string[] => {
@@ -78,8 +78,22 @@ describe("the shape", () => {
 		expect(problems((d) => (d.sections = []))).toEqual(["sections must be a non-empty list"]);
 		expect(problems((d) => (d.sections[0].blocks[0].kind = "html")).join()).toMatch(/kind must be text, steps/);
 		expect(problems((d) => (d.sections[0].blocks[3].rows[0] = ["one"])).join()).toMatch(/must have 2 cells/);
-		expect(problems((d) => (d.lede = "x".repeat(401))).join()).toMatch(/longer than 400/);
+		expect(problems((d) => (d.lede = "x".repeat(COVER_LEDE + 1))).join()).toMatch(/longer than 240/);
 		expect(problems((d) => (d.techniques[0].id = "powershell")).join()).toMatch(/must look like T1059/);
+	});
+});
+
+describe("what a live model did wrong on 2026-12-30", () => {
+	test("a list written into a text is refused, brackets in a sentence are not", () => {
+		const found = problems((d) => (d.action = '["Cut the network.", "Call someone. [F1]"]'));
+		expect(found).toEqual(["action is a list in brackets; write plain sentences"]);
+		expect(problems((d) => (d.action = 'Look for "sample.elf" and cut the network. [F1]'))).toEqual([]);
+	});
+
+	test("the three answers have to fit on the cover", () => {
+		for (const name of ["what", "worry", "action"]) {
+			expect(problems((d) => (d[name] = "x".repeat(COVER_ANSWER + 1)))).toEqual([`${name} is longer than 260 characters`]);
+		}
 	});
 });
 

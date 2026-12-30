@@ -12,6 +12,8 @@ import { join } from "node:path";
 import {
 	buildReport,
 	byteMap,
+	COVER_ANSWER,
+	COVER_LEDE,
 	DraftError,
 	FONTS_DIR,
 	INDICATOR_KINDS,
@@ -119,11 +121,16 @@ const record = (properties: Readonly<Record<string, object>>, required: readonly
 });
 const SOURCE = text("Label of the saved answer that shows this, for example R5");
 
+/** These three stand side by side on the cover, which is one page. */
+const COVER = `Plain sentences, two or three, at most ${COVER_ANSWER} characters`;
+
 const DRAFT = {
 	title: text(
 		'Two to four words that could be the title of a story about this file, such as "Dead on Arrival" for a program that crashes while its backdoor works. Never "Malware Analysis Report"',
 	),
-	lede: text("One or two sentences under the title: what the file is and what is remarkable about it"),
+	lede: text(
+		`One or two sentences under the title, at most ${COVER_LEDE} characters: what the file is and what is remarkable about it`,
+	),
 	file: text("The examined file, relative to the current folder"),
 	marks: list(
 		record(
@@ -137,9 +144,9 @@ const DRAFT = {
 		),
 		"Parts of the file to paint red in the picture on the cover: the harmful code, the hidden payload. Offsets in the file, not addresses in memory",
 	),
-	what: text("Answer to: What is it? Two or three sentences for someone who is not a specialist"),
-	worry: text("Answer to: Should I worry? Start with yes, no, or it depends, then why"),
-	action: text("Answer to: What do I do?"),
+	what: text(`Answer to: What is it? For someone who is not a specialist. ${COVER}`),
+	worry: text(`Answer to: Should I worry? Start with yes, no, or it depends, then why. ${COVER}`),
+	action: text(`Answer to: What do I do? The one thing that matters most; a list goes in actions. ${COVER}`),
 	sections: list(
 		record(
 			{
