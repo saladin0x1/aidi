@@ -22,10 +22,9 @@ Before any tree votes, the file becomes 696 numbers. This animation follows a
 small, harmless `Hello` program of 15,960 bytes from its raw bytes to a score,
 and ends by putting it next to Mirai on the same 201 trees.
 
-[![A frame from the walkthrough: Hello ends at 66.4 percent, not flagged, next to Mirai at 99.8 percent after the same 201 trees.](images/scan-poster.png)](images/scan.mp4)
+https://github.com/user-attachments/assets/11a9611c-90e7-490c-afe7-81afd14a8191
 
-The full walkthrough is [`scan.mp4`](images/scan.mp4). GitHub does not play a
-repository video inline, so the frame above links to it.
+> Not reading this on github.com? The same clip is [`scan.mp4`](images/scan.mp4).
 
 The 696 numbers come in four groups:
 
