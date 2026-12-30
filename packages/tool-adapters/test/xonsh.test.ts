@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
@@ -83,6 +83,10 @@ const discovery = discoverXonsh();
 if (!discovery.ok) console.warn(`[xonsh] skipping sandbox integration tests: ${discovery.reason}`);
 const integration = discovery.ok ? describe : describe.skip;
 
+const hasElfReader =
+	discovery.ok && spawnSync(discovery.installation.python, ["-I", "-B", "-c", "import elftools"]).status === 0;
+if (discovery.ok && !hasElfReader) console.warn("[xonsh] skipping the ELF test: pyelftools is not installed in xonsh's Python");
+
 const SHARED_MEMORY = {
 	create: "import ctypes\nprint(ctypes.CDLL(None).shmget(0, ctypes.c_size_t(4096), 0o1600))",
 	attach: (id: string) =>
@@ -146,6 +150,25 @@ integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
 		expect(await run(sandbox, "echo hello && ls")).toMatchObject({ status: "exited", exitCode: 0, output: "hello\ncase.json\nworking\n" });
 		const evidence = await run(sandbox, `cat ${join(root, "evidence", "sample.txt")}`);
 		expect(evidence).toMatchObject({ status: "exited", exitCode: 0, output: "evidence-bytes\n" });
+	});
+
+	// The agent is told to read ELF files with pyelftools, so it has to work in the sandbox.
+	test.skipIf(!hasElfReader)("pyelftools reads an ELF file of the case, and a broken one is an error", async () => {
+		const { caseDir, sandbox } = lab();
+		// The smallest valid file: an ELF64 header for x86-64 with nothing after it.
+		const header = Buffer.alloc(64);
+		header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1]);
+		header.writeUInt16LE(2, 16); // e_type: executable
+		header.writeUInt16LE(62, 18); // e_machine: x86-64
+		header.writeUInt32LE(1, 20); // e_version
+		header.writeBigUInt64LE(0x401000n, 24); // e_entry
+		header.writeUInt16LE(64, 52); // e_ehsize
+		writeFileSync(join(caseDir, "good.elf"), header);
+		writeFileSync(join(caseDir, "cut.elf"), header.subarray(0, 20));
+		const read = (name: string) =>
+			`from elftools.elf.elffile import ELFFile\ne = ELFFile(open("${name}", "rb"))\nprint(e["e_machine"], e["e_type"], hex(e["e_entry"]))`;
+		expect(await run(sandbox, read("good.elf"))).toMatchObject({ exitCode: 0, output: "EM_X86_64 ET_EXEC 0x401000\n" });
+		expect(await run(sandbox, read("cut.elf"))).toMatchObject({ status: "exited", exitCode: 1 });
 	});
 
 	test("cannot read files outside the case and its registered evidence", async () => {
