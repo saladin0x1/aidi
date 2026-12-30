@@ -225,6 +225,22 @@ Last updated 2026-12-29.
 - **Done when:** the second fix is ported with its upstream commit recorded,
   and the other commits have been read rather than searched.
 
+### B24. Score Windows files
+
+`score_file` knows only Linux programs (ADR 0013). EMBER2024 has Windows files
+too: 1.2 GB for .NET, 7 GB for 64-bit, and 15 GB for 32-bit programs. They need
+the other 1,872 numbers of its features, and so a parser for Windows programs
+and their signatures. Decide whether that parser runs in the scorer's sandbox or
+in an analysis VM.
+
+### B25. A classifier that checks tool calls
+
+A second look at a call that a rule allowed, inside the permission gate. It may
+ask the user, never approve (ADR 0003). Start with the model provider the user
+already has, in a mode that only watches, and count false alarms. XGBoost can
+follow once there are enough of the user's own answers to learn from. A hosted
+service such as Jev would see every command, so it needs the user's consent.
+
 ## Done
 
 - **B2, the folder is the case:** `aidi` asks once per folder, files are hashed
