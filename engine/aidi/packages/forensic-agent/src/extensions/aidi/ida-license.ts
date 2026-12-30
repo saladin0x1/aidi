@@ -31,12 +31,32 @@ export function findIdaLicenses(home: string = homedir()): string[] {
 	return found.sort((a, b) => b.at - a.at).map(({ path }) => path);
 }
 
-/** A path as people type it or drop it into a terminal: quoted, escaped, or with `~`. */
+/** A path as people type it, complete it, or drop it into a terminal: quoted, escaped, with `@` or `~`. */
 export function typedPath(text: string, home: string = homedir()): string {
-	const trimmed = text.trim();
+	const trimmed = text.trim().replace(/^@/, "");
 	const quoted = /^(['"])(.*)\1$/.exec(trimmed);
 	const plain = quoted ? quoted[2]! : trimmed.replace(/\\(.)/g, "$1");
 	return plain === "~" || plain.startsWith("~/") ? join(home, plain.slice(1)) : plain;
+}
+
+/** Folders and license files that continue a typed path, for the suggestions of `/login ida `. */
+export function completeLicensePath(typed: string, home: string = homedir()): string[] {
+	const slash = typed.lastIndexOf("/");
+	const [folder, start] =
+		slash === -1 ? ["~/", typed.replace(/^~$/, "")] : [typed.slice(0, slash + 1), typed.slice(slash + 1)];
+	const real = typedPath(folder, home);
+	if (!isAbsolute(real)) return [];
+	try {
+		return readdirSync(real, { withFileTypes: true })
+			.filter((entry) => entry.name.toLowerCase().startsWith(start.toLowerCase()))
+			.filter((entry) => start.startsWith(".") || !entry.name.startsWith("."))
+			.filter((entry) => entry.isDirectory() || entry.name.endsWith(".hexlic"))
+			.sort((a, b) => Number(a.isDirectory()) - Number(b.isDirectory()) || a.name.localeCompare(b.name))
+			.map((entry) => `${folder}${entry.name}${entry.isDirectory() ? "/" : ""}`)
+			.slice(0, 50);
+	} catch {
+		return [];
+	}
 }
 
 /** Checks that `path` is a license file and remembers it. Throws with a reason that shows none of its content. */

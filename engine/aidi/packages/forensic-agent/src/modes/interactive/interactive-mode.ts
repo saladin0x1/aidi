@@ -123,7 +123,7 @@ import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
 import type { TruncationResult } from "../../core/tools/truncate.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core/trust-manager.ts";
 import { getUsageCostBreakdown } from "../../core/usage-totals.ts";
-import { findIdaLicenses, saveIdaLicense, typedPath } from "../../extensions/aidi/ida-license.ts";
+import { completeLicensePath, findIdaLicenses, saveIdaLicense, typedPath } from "../../extensions/aidi/ida-license.ts";
 import { sanitizeGuestLine } from "../../extensions/aidi/vm-panel.ts";
 import { getChangelogPath, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../../utils/changelog.ts";
 import { copyToClipboard, readClipboardFilePaths, readClipboardText } from "../../utils/clipboard.ts";
@@ -896,6 +896,15 @@ export class InteractiveMode {
 		const loginCommand = slashCommands.find((command) => command.name === "login");
 		if (loginCommand) {
 			loginCommand.getArgumentCompletions = (prefix: string): AutocompleteItem[] | null => {
+				// `@` is completed by the editor itself, as in a prompt.
+				const path = /^ida\s+(.*)$/.exec(prefix)?.[1];
+				if (path !== undefined) {
+					const items = completeLicensePath(path).map((value) => ({
+						value: `ida ${value}`,
+						label: sanitizeGuestLine(value, 200),
+					}));
+					return items.length > 0 ? items : null;
+				}
 				const providers = getLoginProviderCompletionOptions(this.getLoginProviderOptions());
 				return createFuzzyAutocompleteItems(providers, prefix, getLoginProviderSearchText, (provider) => ({
 					value: provider.id,
@@ -6037,8 +6046,10 @@ export class InteractiveMode {
 			this.showLoginAuthTypeSelector();
 			return;
 		}
-		if (providerRef.toLowerCase() === "ida") {
-			await this.chooseIdaLicense();
+		const ida = /^ida(?:\s+(.*))?$/i.exec(providerRef);
+		if (ida) {
+			if (ida[1]) this.useIdaLicense(typedPath(ida[1]));
+			else await this.chooseIdaLicense();
 			return;
 		}
 
@@ -6061,7 +6072,7 @@ export class InteractiveMode {
 
 	/** Lets the user pick the IDA license file. Aïdi keeps its path, never its content. */
 	private async chooseIdaLicense(): Promise<void> {
-		const typeIt = "Type or drop another path";
+		const typeIt = "Another path (complete it with @ or ~)";
 		const files = findIdaLicenses();
 		const labels = new Map(files.map((file) => [sanitizeGuestLine(file.replace(os.homedir(), "~"), 200), file]));
 		const choice =
@@ -6069,12 +6080,17 @@ export class InteractiveMode {
 				? await this.showExtensionSelector("Select your IDA license file (.hexlic):", [...labels.keys(), typeIt])
 				: typeIt;
 		if (choice === undefined) return;
-		const typed =
-			choice === typeIt
-				? await this.showExtensionInput("Path of your IDA license file (.hexlic):", "~/Downloads/idapro.hexlic")
-				: undefined;
-		const file = labels.get(choice) ?? (typed?.trim() ? typedPath(typed) : undefined);
-		if (file === undefined) return;
+		const file = labels.get(choice);
+		if (file !== undefined) {
+			this.useIdaLicense(file);
+			return;
+		}
+		// The prompt already completes paths, so the path is typed there.
+		this.editor.setText("/login ida @~/");
+		this.showStatus("Type the path of your license file, then press enter. @ and ~ suggest files, as in a prompt.");
+	}
+
+	private useIdaLicense(file: string): void {
 		try {
 			saveIdaLicense(file);
 			this.showStatus("IDA license selected. Aïdi remembers only where it is. The IDA tools are not connected yet.");

@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { findIdaLicenses, idaLicensePath, saveIdaLicense, typedPath } from "../src/extensions/aidi/ida-license.ts";
+import {
+	completeLicensePath,
+	findIdaLicenses,
+	idaLicensePath,
+	saveIdaLicense,
+	typedPath,
+} from "../src/extensions/aidi/ida-license.ts";
 
 let home: string;
 beforeEach(() => {
@@ -66,4 +72,19 @@ test("understands a path that is typed or dropped into the terminal", () => {
 	expect(typedPath(" ~/Downloads/a.hexlic ", "/h")).toBe("/h/Downloads/a.hexlic");
 	expect(typedPath("/a/my\\ file.hexlic", "/h")).toBe("/a/my file.hexlic");
 	expect(typedPath("'/a/my file.hexlic'", "/h")).toBe("/a/my file.hexlic");
+	expect(typedPath("@~/Downloads/a.hexlic", "/h")).toBe("/h/Downloads/a.hexlic");
+	expect(typedPath('@"~/my file.hexlic"', "/h")).toBe("/h/my file.hexlic");
+});
+
+test("suggests folders and license files for a path that is being typed", () => {
+	put("idapro.hexlic", LICENSE);
+	put("holiday.png", "x");
+	mkdirSync(join(home, "Downloads", "ida old"));
+	mkdirSync(join(home, ".secret"));
+	expect(completeLicensePath("~", home)).toEqual(["~/Downloads/"]);
+	expect(completeLicensePath("~/down", home)).toEqual(["~/Downloads/"]);
+	expect(completeLicensePath("~/Downloads/i", home)).toEqual(["~/Downloads/idapro.hexlic", "~/Downloads/ida old/"]);
+	expect(completeLicensePath(`${home}/Downloads/idap`, home)).toEqual([`${home}/Downloads/idapro.hexlic`]);
+	expect(completeLicensePath("~/nowhere/x", home)).toEqual([]);
+	expect(completeLicensePath("relative/x", home)).toEqual([]);
 });
