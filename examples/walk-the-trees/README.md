@@ -22,12 +22,10 @@ Before any tree votes, the file becomes 696 numbers. This animation follows a
 small, harmless `Hello` program of 15,960 bytes from its raw bytes to a score,
 and ends by putting it next to Mirai on the same 201 trees.
 
-<video src="https://github.com/saladin0x1/aidi/raw/main/examples/walk-the-trees/images/scan.mp4" width="680" controls muted autoplay loop playsinline poster="images/scan-poster.png">
-  <img src="images/scan-poster.png" width="680" alt="A small Hello program is scanned into 696 numbers, then scored by the 201 trees. It ends at 66.4 percent, below the 93.2 percent alarm, not flagged, next to Mirai at 99.8 percent.">
-</video>
+[![A frame from the walkthrough: Hello ends at 66.4 percent, not flagged, next to Mirai at 99.8 percent after the same 201 trees.](images/scan-poster.png)](images/scan.mp4)
 
-> If the video does not play in your viewer, open
-> [`images/scan.mp4`](images/scan.mp4) directly.
+The full walkthrough is [`scan.mp4`](images/scan.mp4). GitHub does not play a
+repository video inline, so the frame above links to it.
 
 The 696 numbers come in four groups:
 
