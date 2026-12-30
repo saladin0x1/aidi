@@ -260,6 +260,20 @@ ADR 0016 lists what is missing before a sample may run in a VM. First the sandbo
 around `aidi-vmd` (ADR 0006, decision 13). Done means: the helper cannot read the
 home folder or reach the network, a VM still boots, and a test proves both.
 
+### B28. Put `grep` and `find` in a sandbox
+
+- **Why:** `read`, `grep`, `find`, and `ls` see only the current folder (ADR 0009,
+  amendment of 2026-12-30), but that is a check in the gate, not a sandbox. `grep`
+  and `find` start `rg` and `fd`, which read hostile files with all of the user's
+  rights. `read` and `ls` run inside Aïdi itself.
+- **First:** run `rg` and `fd` under a Seatbelt profile like the scorer's: no
+  network, no writing, no other program, and reading only the folder to search.
+- **Then:** decide whether `read` and `ls` should run in a process of their own.
+- **Done when:** a test shows that `rg` and `fd`, started as the tools start them,
+  cannot open a file outside the folder or reach the network.
+
+`!command` has the same question for what the user types: B19.
+
 ## Done
 
 - **B2, the folder is the case:** `aidi` asks once per folder, files are hashed
