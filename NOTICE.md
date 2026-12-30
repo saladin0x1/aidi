@@ -17,3 +17,7 @@ The Linux file classifier in `packages/tool-adapters/models/elf-malware/` was tr
 ## IDA MCP
 
 `third_party/ida-mcp` is a link (a git submodule) to the official IDA MCP server of Hex-Rays SA, copyright © 2026 Hex-Rays SA, under the MIT License. None of its code is in this repository. IDA itself is a separate, commercial program: Aïdi contains neither IDA nor a licence for it. <https://github.com/HexRaysSA/ida-mcp>
+
+## Fonts
+
+Reports use Space Grotesk, copyright © 2020 The Space Grotesk Project Authors, and Space Mono, copyright © 2016 The Space Mono Project Authors, both under the SIL Open Font License 1.1 in `packages/reporting/fonts/OFL.txt`. The files hold the Latin characters only, converted from WOFF2 to TrueType. <https://github.com/floriankarsten/space-grotesk> <https://github.com/googlefonts/spacemono>
