@@ -128,6 +128,7 @@ describe("defaults (fail closed)", () => {
 			effect: "allow",
 			via: "default",
 		});
+		expect(evaluatePermission(EMPTY_POLICY, { tool: "score_file", path: "x" })).toMatchObject({ effect: "allow" });
 		expect(evaluatePermission(EMPTY_POLICY, bash("ls"))).toMatchObject({ effect: "ask", via: "default" });
 		expect(evaluatePermission(EMPTY_POLICY, edit("/tmp/x"))).toMatchObject({ effect: "ask", via: "default" });
 		expect(evaluatePermission(EMPTY_POLICY, { tool: "mcp__x__y" })).toMatchObject({
