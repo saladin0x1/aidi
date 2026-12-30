@@ -40,6 +40,8 @@ export type {
 export { ensureGoldenImage, GoldenImageError, listGoldenImages, parseImageRecipe } from "./golden-image.ts";
 export type { AvailableImage, GuestLog, GuestRecord, GuestSessionOptions } from "./guest-session.ts";
 export { GuestSession, GuestSessionError, IMAGE_RECIPES_DIR, plainText, VMD_HELPER_PATH } from "./guest-session.ts";
+export type { GuestShell } from "./guest-shell.ts";
+export { listGuestShells, SSH_PATH, shellArguments, waitForShell } from "./guest-shell.ts";
 export { ensurePreparedImage, type PrepareOptions } from "./prepare-image.ts";
 export type { TaskOutput, TaskRecord, TaskSessionOptions, TaskStart, TaskState } from "./task-session.ts";
 export { hasEnded, hasFailed, TaskSession, TaskSessionError } from "./task-session.ts";
