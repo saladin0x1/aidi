@@ -12,6 +12,8 @@ const record = (vm: string, state: GuestRecord["guest"]["state"]): GuestRecord =
 	guest: { vm, state, image: "c".repeat(64), reason: null, serialLog: "/x", serialBytes: 0, serialTruncated: false },
 	recipe: "ubuntu-24.04",
 	startedAt: Date.now() - 42_000,
+	screen: false,
+	spare: false,
 	events: [{ at: 0, state: "creating", reason: null }],
 });
 

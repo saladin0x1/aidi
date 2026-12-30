@@ -512,7 +512,10 @@ export default function permissionGate(
 		const request = requestFrom(event);
 		const details =
 			event.toolName === "vm_start"
-				? ["starts a disposable Linux VM: 2 CPUs, 1 GiB of memory, no network, no shared folders"]
+				? [
+						"starts a disposable Linux VM: 2 CPUs, 1 GiB of memory, no network, no shared folders",
+						...(event.input?.window === true ? ["shows its screen in a watch-only window"] : []),
+					]
 				: event.toolName === "vm_stop"
 					? ["shuts the VM down and deletes its disk and console log"]
 					: [];

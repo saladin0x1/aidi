@@ -536,6 +536,11 @@ export class VmPanelHost {
 		this.authorize = authorize;
 	}
 
+	/** Records what the user asked for with a command, as for a key in the panel. Returns why it is refused, if it is. */
+	refusal(tool: string, resource: string, ui: ExtensionContext["ui"]): string | undefined {
+		return this.authorize(tool, resource, ui);
+	}
+
 	/** Hides the panel; guests and tasks keep running. Returns false when none was open. */
 	hide(): boolean {
 		const close = this.closePanel;

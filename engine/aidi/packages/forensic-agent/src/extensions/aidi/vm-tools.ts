@@ -140,10 +140,42 @@ export function registerVmTools(
 			});
 		}
 	});
+	/** `/vms warm [recipe]` and `/vms window <vm>`. The user typed them, so only a deny rule stops them. */
+	const userVmAction = async (action: "warm" | "window", name: string | undefined, ctx: VmToolContext) => {
+		if (action === "window") {
+			const vm = name ?? guests.list().find(({ screen }) => screen)?.guest.vm;
+			if (!vm) throw new GuestSessionError("no VM has a screen; ask for one with a window, or use /vms warm");
+			const refusal = panel.refusal("vm_start", vm, ctx.ui);
+			if (refusal) throw new GuestSessionError(refusal);
+			return guests.show(vm);
+		}
+		const recipe = name ?? (await guests.images()).find(({ status }) => status === "ready")?.recipe;
+		if (!recipe) throw new GuestSessionError("no image is baked yet; run: aidi vm image bake <recipe>");
+		const refusal = panel.refusal("vm_start", recipe, ctx.ui);
+		if (refusal) throw new GuestSessionError(refusal);
+		const started = Date.now();
+		const { vm } = await guests.warm(recipe);
+		ctx.ui.notify(`${vm} is warming up. The next VM of ${recipe} will be this one.`, "info");
+		void guests.waitForLogin(vm, BOOT_LIMIT_MS).then(
+			(result) => {
+				if (result === "login prompt")
+					ctx.ui.notify(`${vm} is warm after ${Math.round((Date.now() - started) / 1000)} s`, "info");
+			},
+			() => {},
+		);
+	};
 	pi.registerCommand("vms", {
-		description: "Images this Mac can boot and this session's virtual machines (/vms close hides the panel)",
+		description:
+			"Images and virtual machines (/vms warm boots one ahead, /vms window <vm> shows its screen, /vms close hides the panel)",
 		handler: async (args, ctx) => {
-			if (args.trim() === "close") {
+			const [action = "", name] = args.trim().split(/\s+/);
+			if (action === "warm" || action === "window") {
+				try {
+					await userVmAction(action, name, ctx);
+				} catch (error) {
+					ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+				}
+			} else if (action === "close") {
 				if (!panel.hide()) ctx.ui.notify("The VM panel is not open", "info");
 			} else if (ctx.mode === "tui") panel.show(ctx, { focus: true, scope: "vms" });
 			else ctx.ui.notify("/vms needs an interactive session", "warning");
@@ -168,8 +200,8 @@ export function registerVmTools(
 					"VMs:",
 					...(running.length > 0
 						? running.map(
-								({ guest, recipe }) =>
-									`- ${guest.vm}: ${guest.state}, ${recipe ?? "left by an earlier session"}`,
+								({ guest, recipe, spare }) =>
+									`- ${guest.vm}: ${guest.state}, ${recipe ?? "left by an earlier session"}${spare ? ", warm: the next vm_start of this image gets it" : ""}`,
 							)
 						: ["- none"]),
 				];
@@ -211,13 +243,22 @@ export function registerVmTools(
 		tool(
 			"vm_start",
 			"Start a fresh, disposable Linux VM from a golden image (no network)",
-			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; a note tells you when it shows a login prompt, usually within about 10 seconds, so do not poll vm_log.
+			`Start a new disposable Linux VM from a golden image, for example "ubuntu-24.04" (vm_list shows what is available). Returns at once with the guest's name while it boots; a note tells you when it shows a login prompt, usually within about 10 seconds, so do not poll vm_log. If the user kept one warm, you get that one and it is up at once.
+
+Set window to true when the user wants to see the VM's screen. A window opens on their Mac. They can only watch: nobody can type into the VM.
 
 Every VM is a fresh copy, starts once, and has no network and no shared folders. You can watch it boot, but you cannot yet log in, run commands in it, or move files in or out. Do not use it for malware. Stop each VM with vm_stop when you are done; all of them are destroyed when the session ends.`,
-			{ recipe: { type: "string", description: "Golden image recipe, for example ubuntu-24.04" } },
+			{
+				recipe: { type: "string", description: "Golden image recipe, for example ubuntu-24.04" },
+				window: {
+					type: "boolean",
+					description: "Also show the VM's screen to the user in a window (default false)",
+				},
+			},
 			["recipe"],
 			async (params) => {
-				const guest = await guests.start(stringParam(params, "recipe"));
+				const window = (params as { window?: unknown } | null)?.window === true;
+				const guest = await guests.start(stringParam(params, "recipe"), { window });
 				void watch(guest.vm);
 				return ok(`${guest.vm} is ${guest.state} from golden image sha256 ${guest.image}.`, {
 					vm: guest.vm,
