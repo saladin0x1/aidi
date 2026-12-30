@@ -96,7 +96,7 @@ The Pi-derived engine is not a sandbox. Engine extensions run with the host proc
 ## Engine integration rules
 
 - Prefer public exports from the local `@aidi/*` engine packages; do not couple root forensic packages to engine internals.
-- Keep engine-specific types in `engine/aidi/` and `apps/cli/`. The engine may import `packages/core` and `packages/tool-adapters`; they must never import it (ADR 0010).
+- Keep engine-specific types in `engine/aidi/` and `apps/cli/`. The engine may import `packages/core`, `packages/tool-adapters`, and `packages/reporting`; they must never import it (ADRs 0010 and 0018).
 - The Aïdi launcher must always provide dedicated `agentDir` and `sessionDir` values. It must never fall back to Pi's global defaults.
 - Do not auto-import credentials, settings, providers, models, packages, MCP servers, extensions, themes, or sessions from an existing Pi installation.
 - Aïdi must use its own provider attribution and OAuth clients. Do not reuse credentials or client identities reserved for Pi.
@@ -120,7 +120,7 @@ Allowed dependencies:
 | Package | May depend on |
 | --- | --- |
 | `apps/cli` | `engine/aidi`, `packages/tool-adapters`, `packages/reporting`, `packages/core` |
-| `engine/aidi` | `packages/tool-adapters`, `packages/core` |
+| `engine/aidi` | `packages/tool-adapters`, `packages/reporting`, `packages/core` |
 | `packages/tool-adapters` | `packages/core` |
 | `packages/reporting` | `packages/core` |
 | `packages/core` | Standard library and domain-neutral utilities only |
