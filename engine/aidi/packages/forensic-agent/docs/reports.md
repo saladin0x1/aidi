@@ -25,8 +25,14 @@ aidi case finding review <finding id> --state confirmed
 
 Then ask for the report again.
 
+## The YARA rule
+
+Each report suggests a [YARA](https://virustotal.github.io/yara/) rule for finding the file elsewhere, or says why there is none. The agent chooses the strings. Aïdi writes the rule and checks that every string is in the file, so the rule always matches it. A packed file gets strings for the packed and the unpacked form.
+
+Aïdi also tries the rule on the other files of the case. To look for false alarms, put clean files of the same kind in the folder and ask for the report again. You do not need YARA for any of this.
+
 ## In the case
 
-`reports/1/`, `reports/2/`, and so on: the two PDFs, `report.json` with everything they show, and the template. They are read-only, and a new report never replaces an earlier one. With the fonts in `packages/reporting/fonts/`, `typst compile` draws the same PDF again.
+`reports/1/`, `reports/2/`, and so on: the two PDFs, the rule as a `.yar` file, `report.json` with everything they show, and the template. They are read-only, and a new report never replaces an earlier one. With the fonts in `packages/reporting/fonts/`, `typst compile` draws the same PDF again.
 
 A web address from the case is written as `hxxp://`, so that no PDF reader turns it into a link.

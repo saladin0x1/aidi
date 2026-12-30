@@ -9,6 +9,7 @@ report (ADR 0018). Pure: it starts no program, reads no case, and asks no model.
 | `src/inline.ts` | The markup of a sentence: `` `code` ``, `**bold**`, and citations such as `[R5]` |
 | `src/support.ts` | Whether a number or a piece of code is in an output |
 | `src/check.ts` | Holds every part of a draft against the answers it cites |
+| `src/yara.ts` | Writes the suggested YARA rule and checks that it matches its file |
 | `src/byte-map.ts` | The picture of the examined file on the cover |
 | `src/build.ts` | The data for the page |
 | `template/report.typ` | The page, in Typst's language. It holds no facts |

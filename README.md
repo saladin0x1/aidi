@@ -30,7 +30,7 @@ forensic authority.
 | **Folders as cases** | Each file is hashed and frozen before the model reads it ([ADR 0009](docs/decisions/0009-folder-is-the-case.md)) |
 | **Sandboxed shell** | `xonsh` without a network. It writes only in the case's working folder ([ADR 0004](docs/decisions/0004-sandboxed-xonsh-shell.md)) |
 | **Malware triage** | XGBoost scores Linux programs and says what moved the score ([ADR 0013](docs/decisions/0013-file-scoring-with-xgboost.md)) |
-| **Reports** | When it is done, the agent writes a PDF and tells you. A number that no tool answer shows is refused ([ADR 0018](docs/decisions/0018-reports-the-agent-writes-and-aidi-checks.md)) |
+| **Reports** | When it is done, the agent writes a PDF and tells you. A number that no tool answer shows is refused. It suggests a YARA rule that was checked against the file ([ADR 0018](docs/decisions/0018-reports-the-agent-writes-and-aidi-checks.md)) |
 | **IDA Pro** | Your own copy, driven by the agent in a sandbox. The internet only after a separate yes ([ADR 0015](docs/decisions/0015-ida-through-the-official-mcp-server.md)) |
 | **Disposable VMs** | A fresh Ubuntu without a network, kept warm if you like, with a window to watch and a shell for you ([ADR 0014](docs/decisions/0014-sandbox-base-warm-vms-and-window.md), [ADR 0017](docs/decisions/0017-a-shell-for-the-user-in-a-vm.md)) |
 | **Background tasks** | Long commands keep running while you talk ([ADR 0012](docs/decisions/0012-background-tasks.md)) |

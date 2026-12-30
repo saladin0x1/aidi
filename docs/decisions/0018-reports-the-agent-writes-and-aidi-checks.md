@@ -28,19 +28,24 @@ an invented number does the most harm, because nobody checks it again.
 4. **What needs no words comes from the case:** file names, sizes, hashes, the
    picture of the file, the list of runs, and who wrote the report.
 5. **A report must say what was not proved.** A draft without it is refused.
-6. **One template,** in `packages/reporting/template/`. No logo. The cover is a
+6. **A report suggests a YARA rule,** or says why there is none. The agent
+   chooses the strings and gives the reason for each. Aïdi writes the rule, so
+   its grammar cannot be wrong, and refuses a string that is not in the file. A
+   packed file gets one set of strings for each form. The rule is tried on the
+   other files of the case, and the report says what it matched.
+7. **One template,** in `packages/reporting/template/`. No logo. The cover is a
    picture of the examined file, one square per piece, so no two covers are
    alike. Black for the screen and white for paper, from the same data.
-7. **Typst draws the PDF.** It is one program, it needs no network, and the same
+8. **Typst draws the PDF.** It is one program, it needs no network, and the same
    input gives the same bytes. It must be installed (`brew install typst`), and
    it runs in a sandbox that can read only the report and its fonts. Text from a
    case reaches it as JSON data and is never interpreted as markup.
-8. **The agent reports back by itself.** When it has finished examining a file it
+9. **The agent reports back by itself.** When it has finished examining a file it
    saves its findings, writes the report, and tells the user in a few lines what
    it found and that `/report` opens it.
-9. **Both tools are allowed without a question.** They write only in the case. A
+10. **Both tools are allowed without a question.** They write only in the case. A
    deny rule still wins.
-10. **`packages/reporting` stays pure:** data in, data out. It starts no program
+11. **`packages/reporting` stays pure:** data in, data out. It starts no program
     and reads no case. The engine may import it, which changes the dependency
     table in `AGENTS.md`.
 
@@ -58,6 +63,9 @@ It proves that a number was in an output, not that the sentence around it is
 true. "The file has 190 sections" passes if the output says 190 about something
 else. It does not check numbers written as words. A person must still read the
 report, and its cover says whether one has.
+
+The YARA rule matches its own file. Whether it also matches harmless ones is
+known only for the files in the case. The report calls it a suggestion.
 
 ## Alternatives considered
 
