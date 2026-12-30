@@ -30,6 +30,7 @@ forensic authority.
 | **Folders as cases** | Each file is hashed and frozen before the model reads it ([ADR 0009](docs/decisions/0009-folder-is-the-case.md)) |
 | **Sandboxed shell** | `xonsh` without a network. It writes only in the case's working folder ([ADR 0004](docs/decisions/0004-sandboxed-xonsh-shell.md)) |
 | **Malware triage** | XGBoost scores Linux programs and says what moved the score ([ADR 0013](docs/decisions/0013-file-scoring-with-xgboost.md)) |
+| **IDA Pro** | Your own copy, driven by the agent in a sandbox. The internet only after a separate yes ([ADR 0015](docs/decisions/0015-ida-through-the-official-mcp-server.md)) |
 | **Disposable VMs** | A fresh Ubuntu without a network, kept warm if you like, with a watch-only window ([ADR 0014](docs/decisions/0014-sandbox-base-warm-vms-and-window.md)) |
 | **Background tasks** | Long commands keep running while you talk ([ADR 0012](docs/decisions/0012-background-tasks.md)) |
 
@@ -160,10 +161,10 @@ MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 - [x] Agent, permission gate, cases, and reports
 - [x] Sandboxed shell and background tasks
 - [x] XGBoost score for Linux programs
+- [x] Your own IDA Pro in a sandbox, through Hex-Rays' official MCP server (setup is still manual)
 - [x] Disposable Ubuntu VMs, one kept warm, with a watch-only window
 - [ ] Anything inside a running VM: commands, delivering a sample, collecting files
 - [ ] Score for Windows programs
-- [ ] IDA through Hex-Rays' official MCP server (linked in `third_party/`, not connected yet)
 - [ ] Windows VMs
 - [ ] Isolated network for VMs
 - [ ] Evidence adapters and question packs

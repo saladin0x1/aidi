@@ -28,7 +28,7 @@ Aïdi does its forensic work by controlling disposable guests, so the agent on t
 | Flag | Why |
 | --- | --- |
 | `--permission-gate` | The gate is part of the engine and always on (ADR 0010). An engine build without it does not know this flag and exits. |
-| `--tools read,grep,find,ls,xonsh,score_file,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel` | Read-only built-ins, the sandboxed xonsh shell and its background tasks, `score_file` for Linux programs (ADR 0013), and the disposable-VM tools. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools -xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
+| `--tools read,grep,find,ls,xonsh,score_file,ida_open,ida_python,ida_reference,ida_close,task_list,task_output,task_stop,vm_list,vm_start,vm_log,vm_stop,vm_panel` | Read-only built-ins, the sandboxed xonsh shell and its background tasks, `score_file` for Linux programs (ADR 0013), and the disposable-VM tools. Passing your own `--tools` list (or `--no-tools`) replaces this list; `+name` / `-name` entries adjust it (`--tools -xonsh`) rather than the engine's default, which includes `bash`. The gate still applies. |
 | `--no-context-files` | The inherited engine would inject `AGENTS.md` / `CLAUDE.md` from the launch folder and every ancestor as trusted instructions, and that folder may be hostile evidence. |
 | `--no-extensions`, `--no-mcp` | Only what the composition root names is loaded. Your own `-e <path>` still loads alongside the gate. |
 | `--offline` | No catalog refresh, update check, package update, or helper-binary download at startup. Model calls are unaffected. |
