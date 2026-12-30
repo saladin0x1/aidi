@@ -38,9 +38,9 @@ import type {
 } from "./ids.ts";
 import { randomIdFactory } from "./ids.ts";
 import { systemTimestamp } from "./timestamp.ts";
-import type { RecordToolRunInput, ToolRun } from "./tool-run.ts";
+import type { RecordToolRunInput, ToolRun, ToolRunOutput } from "./tool-run.ts";
 import type { ToolRunId } from "./ids.ts";
-import { validateToolRunInput } from "./tool-run.ts";
+import { validateToolRunInput, validateToolRunOutput } from "./tool-run.ts";
 import {
 	canTransitionFindingState,
 	resolveFindingState,
@@ -60,6 +60,7 @@ export interface CaseStore {
 	registerEvidence(input: RegisterEvidenceInput): EvidenceItem;
 	recordToolRun(input: RecordToolRunInput): ToolRun;
 	finishToolRun(id: ToolRunId, update: { status: ToolRun["status"]; error?: string }): ToolRun;
+	attachOutput(id: ToolRunId, output: { readonly sha256: string; readonly bytes: number }): ToolRunOutput;
 	addEvent(input: AddEventInput): ForensicEvent;
 	addEvents(inputs: readonly AddEventInput[]): ForensicEvent[];
 	addEntity(input: AddEntityInput): Entity;
@@ -148,6 +149,18 @@ export class InMemoryCaseStore implements CaseStore {
 		};
 		this.toolRuns.set(id, finished);
 		return finished;
+	}
+
+	/** Attaches the saved answer of a run and gives it the next free label. A run keeps the answer it has. */
+	attachOutput(id: ToolRunId, output: { readonly sha256: string; readonly bytes: number }): ToolRunOutput {
+		const run = this.toolRuns.get(id);
+		if (!run) throw new Error(`Unknown tool run: ${id}`);
+		if (run.output) throw new Error(`Tool run ${id} already has an output`);
+		const used = [...this.toolRuns.values()].map((other) => Number(other.output?.label.slice(1) ?? 0));
+		const saved: ToolRunOutput = { label: `R${Math.max(0, ...used) + 1}`, ...output };
+		validateToolRunOutput(saved);
+		this.toolRuns.set(id, { ...run, output: saved });
+		return saved;
 	}
 
 	addEvent(input: AddEventInput): ForensicEvent {

@@ -26,6 +26,14 @@ export interface ToolIdentity {
 	readonly adapter?: string;
 }
 
+/** The saved answer of a run, so that a finding or a report can cite the bytes behind it (ADR 0018). */
+export interface ToolRunOutput {
+	/** Short name the agent and the reader use: `R1`, `R2`, and so on, in the order they were saved. */
+	readonly label: string;
+	readonly sha256: string;
+	readonly bytes: number;
+}
+
 export interface ToolRun {
 	readonly id: ToolRunId;
 	readonly tool: ToolIdentity;
@@ -34,6 +42,8 @@ export interface ToolRun {
 	readonly startedAt: ForensicTimestamp;
 	readonly endedAt?: ForensicTimestamp;
 	readonly error?: string;
+	/** Absent when nothing was saved, as in cases made before outputs were kept. */
+	readonly output?: ToolRunOutput;
 }
 
 export interface RecordToolRunInput {
@@ -54,5 +64,18 @@ export function validateToolRunInput(input: RecordToolRunInput): void {
 	}
 	if (input.tool.version.trim().length === 0) {
 		throw new TypeError("ToolRun tool version must not be empty");
+	}
+}
+
+/** Checks a saved output's record. The label becomes a file name, so its form is fixed. */
+export function validateToolRunOutput(output: ToolRunOutput): void {
+	if (typeof output.label !== "string" || !/^R[1-9]\d{0,6}$/.test(output.label)) {
+		throw new TypeError(`Invalid output label: ${JSON.stringify(output.label)}`);
+	}
+	if (typeof output.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(output.sha256)) {
+		throw new TypeError("Output sha256 must be 64 lowercase hex characters");
+	}
+	if (!Number.isInteger(output.bytes) || output.bytes < 0) {
+		throw new TypeError("Output bytes must be a non-negative integer");
 	}
 }

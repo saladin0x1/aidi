@@ -15,6 +15,7 @@ import { validateDataType } from "./event.ts";
 import type { Finding, FindingState } from "./finding.ts";
 import type { ForensicCase } from "./case.ts";
 import type { ToolRun } from "./tool-run.ts";
+import { validateToolRunOutput } from "./tool-run.ts";
 import type { CaseStore, CaseStoreOptions } from "./store.ts";
 import { InMemoryCaseStore } from "./store.ts";
 
@@ -125,7 +126,18 @@ export function restoreCaseStore(snapshot: CaseSnapshot, options: CaseStoreOptio
 		if (run.tool.name.trim().length === 0 || run.tool.version.trim().length === 0) {
 			fail(`tool run ${run.id}: tool identity is incomplete`);
 		}
+		if (run.output === undefined) continue;
+		try {
+			validateToolRunOutput(run.output);
+		} catch (error) {
+			fail(`tool run ${run.id}: ${(error as Error).message}`);
+		}
 	}
+	// Two answers under one label would let a report cite the wrong one.
+	requireUnique(
+		snapshot.toolRuns.flatMap((run) => (run.output ? [run.output.label] : [])),
+		"output label",
+	);
 
 	const evidenceIds = new Set(snapshot.evidence.map((item) => item.id));
 	const toolRunIds = new Set(snapshot.toolRuns.map((run) => run.id));

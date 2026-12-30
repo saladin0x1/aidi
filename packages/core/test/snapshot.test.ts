@@ -149,3 +149,41 @@ describe("snapshotCaseStore / restoreCaseStore", () => {
 		expect(restored.listFindings()[0]?.state).toBe("confirmed");
 	});
 });
+
+describe("saved outputs", () => {
+	const saved = { sha256: "b".repeat(64), bytes: 12 };
+	const withOutputs = () => {
+		const store = new InMemoryCaseStore(createCase({ name: "outputs" }));
+		const runs = ["read", "xonsh", "grep"].map((name) => store.recordToolRun({ tool: { name, version: "1" } }));
+		return { store, runs };
+	};
+
+	test("get labels in the order they are saved, which survive a restore", () => {
+		const { store, runs } = withOutputs();
+		expect(store.attachOutput(runs[1]!.id, saved).label).toBe("R1");
+		expect(store.attachOutput(runs[0]!.id, saved).label).toBe("R2");
+		const restored = roundTrip(store);
+		expect(restored.getToolRun(runs[1]!.id)?.output).toEqual({ label: "R1", ...saved });
+		expect(restored.attachOutput(runs[2]!.id, saved).label).toBe("R3");
+	});
+
+	test("are never replaced, and need a known run and a real hash", () => {
+		const { store, runs } = withOutputs();
+		store.attachOutput(runs[0]!.id, saved);
+		expect(() => store.attachOutput(runs[0]!.id, saved)).toThrow(/already has an output/);
+		expect(() => store.attachOutput("tool-run_none" as never, saved)).toThrow(/Unknown tool run/);
+		expect(() => store.attachOutput(runs[1]!.id, { ...saved, sha256: "nope" })).toThrow(/sha256/);
+	});
+
+	test("a snapshot with a bad or repeated label fails closed", () => {
+		for (const [first, second] of [["../../x", "R2"], ["R0", "R2"], ["R1", "R1"]]) {
+			const { store, runs } = withOutputs();
+			store.attachOutput(runs[0]!.id, saved);
+			store.attachOutput(runs[1]!.id, saved);
+			const snapshot = JSON.parse(JSON.stringify(snapshotCaseStore(store)));
+			snapshot.toolRuns[0].output.label = first;
+			snapshot.toolRuns[1].output.label = second;
+			expect(() => restoreCaseStore(snapshot), `${first} ${second}`).toThrow(/Invalid case snapshot/);
+		}
+	});
+});

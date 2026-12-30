@@ -51,9 +51,10 @@ export type {
 	RecordToolRunInput,
 	ToolIdentity,
 	ToolRun,
+	ToolRunOutput,
 	ToolRunStatus,
 } from "./tool-run.ts";
-export { validateToolRunInput } from "./tool-run.ts";
+export { validateToolRunInput, validateToolRunOutput } from "./tool-run.ts";
 export type {
 	CreateCaseInput,
 	ForensicCase,
