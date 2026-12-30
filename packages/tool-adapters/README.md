@@ -44,9 +44,9 @@ The sandbox denies network access, reads outside system roots, the xonsh environ
 
 `execute()` accepts `onOutput` for callers that need every byte rather than the last 50 KiB. The runner holds a pipe to its parent (descriptor 4) and kills its process group when that pipe closes, so a run cannot outlive a killed harness.
 
-Python packages in xonsh's environment work inside the sandbox too. The agent is told about one, pyelftools, for reading ELF files. It is optional, and Aïdi never installs it.
+Python packages in xonsh's environment work inside the sandbox too. The agent is told about two: pyelftools for Linux programs and pefile for Windows programs. They are optional, and Aïdi never installs them.
 
-Integration tests use the real `sandbox-exec` and skip when xonsh is not installed. The pyelftools test also skips when that package is missing.
+Integration tests use the real `sandbox-exec` and skip when xonsh is not installed. The tests of pyelftools and pefile also skip when the package is missing.
 
 ## File scores (`src/file-score.ts`, `runtime/score_elf.py`)
 

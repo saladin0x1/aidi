@@ -83,9 +83,13 @@ const discovery = discoverXonsh();
 if (!discovery.ok) console.warn(`[xonsh] skipping sandbox integration tests: ${discovery.reason}`);
 const integration = discovery.ok ? describe : describe.skip;
 
-const hasElfReader =
-	discovery.ok && spawnSync(discovery.installation.python, ["-I", "-B", "-c", "import elftools"]).status === 0;
-if (discovery.ok && !hasElfReader) console.warn("[xonsh] skipping the ELF test: pyelftools is not installed in xonsh's Python");
+/** Whether xonsh's Python has a package. Aïdi installs none, so its test may have to be skipped. */
+const hasPackage = (name: string): boolean => {
+	if (!discovery.ok) return false;
+	const found = spawnSync(discovery.installation.python, ["-I", "-B", "-c", `import ${name}`]).status === 0;
+	if (!found) console.warn(`[xonsh] skipping a test: ${name} is not installed in xonsh's Python`);
+	return found;
+};
 
 const SHARED_MEMORY = {
 	create: "import ctypes\nprint(ctypes.CDLL(None).shmget(0, ctypes.c_size_t(4096), 0o1600))",
@@ -153,7 +157,7 @@ integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
 	});
 
 	// The agent is told to read ELF files with pyelftools, so it has to work in the sandbox.
-	test.skipIf(!hasElfReader)("pyelftools reads an ELF file of the case, and a broken one is an error", async () => {
+	test.skipIf(!hasPackage("elftools"))("pyelftools reads an ELF file of the case, and a broken one is an error", async () => {
 		const { caseDir, sandbox } = lab();
 		// The smallest valid file: an ELF64 header for x86-64 with nothing after it.
 		const header = Buffer.alloc(64);
@@ -169,6 +173,29 @@ integration("sandboxed runner (real xonsh, real Seatbelt)", () => {
 			`from elftools.elf.elffile import ELFFile\ne = ELFFile(open("${name}", "rb"))\nprint(e["e_machine"], e["e_type"], hex(e["e_entry"]))`;
 		expect(await run(sandbox, read("good.elf"))).toMatchObject({ exitCode: 0, output: "EM_X86_64 ET_EXEC 0x401000\n" });
 		expect(await run(sandbox, read("cut.elf"))).toMatchObject({ status: "exited", exitCode: 1 });
+	});
+
+	test.skipIf(!hasPackage("pefile"))("pefile reads a Windows program of the case, and a broken one is an error", async () => {
+		const { caseDir, sandbox } = lab();
+		// Only headers: DOS, the PE signature, the file header, and an optional header for 64 bits.
+		const file = Buffer.alloc(512);
+		file.write("MZ", 0, "latin1");
+		file.writeUInt32LE(64, 60); // where the PE signature is
+		file.write("PE\0\0", 64, "latin1");
+		file.writeUInt16LE(0x8664, 68); // Machine: x86-64
+		file.writeUInt16LE(240, 84); // SizeOfOptionalHeader
+		file.writeUInt16LE(0x22, 86); // Characteristics: executable, large addresses
+		file.writeUInt16LE(0x20b, 88); // Magic: PE32+
+		file.writeUInt32LE(0x1000, 104); // AddressOfEntryPoint
+		file.writeUInt32LE(16, 196); // NumberOfRvaAndSizes
+		writeFileSync(join(caseDir, "good.exe"), file);
+		writeFileSync(join(caseDir, "cut.exe"), file.subarray(0, 66));
+		const read = (name: string) =>
+			`import pefile\np = pefile.PE("${name}")\nprint(hex(p.FILE_HEADER.Machine), hex(p.OPTIONAL_HEADER.Magic), hex(p.OPTIONAL_HEADER.AddressOfEntryPoint))`;
+		expect(await run(sandbox, read("good.exe"))).toMatchObject({ exitCode: 0, output: "0x8664 0x20b 0x1000\n" });
+		const cut = await run(sandbox, read("cut.exe"));
+		expect(cut).toMatchObject({ status: "exited", exitCode: 1 });
+		expect(cut.output).toContain("PEFormatError");
 	});
 
 	test("cannot read files outside the case and its registered evidence", async () => {
