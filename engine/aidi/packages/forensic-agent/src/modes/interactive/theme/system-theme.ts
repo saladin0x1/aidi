@@ -270,6 +270,9 @@ const PANELS: ThemeBg[] = [
 	"toolPendingBg",
 	"toolSuccessBg",
 	"toolErrorBg",
+	// Solved as a panel so the generated system theme gives it a real background: left out, the generator emits ""
+	// (terminal default) for it, never the toolPendingBg fallback, so the approval-prompt code strips would be invisible.
+	"codeStripBg",
 	"selectedBg",
 	"searchMatchBg",
 	"customMessageBg",

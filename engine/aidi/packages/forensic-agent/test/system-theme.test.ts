@@ -45,6 +45,18 @@ afterEach(() => {
 });
 
 describe("generateSystemThemeColors", () => {
+	it("gives the approval-prompt code strip a visible background (regression: empty fallback)", () => {
+		for (const [name, input] of Object.entries(TERMINALS)) {
+			const value = generateSystemThemeColors(input).colors.codeStripBg;
+			// "" renders as the terminal default background, so the strip would be invisible. A terminal that
+			// reports no foreground (backgroundOnly) degrades every panel to "", so it is exempt here.
+			if (input.foreground === undefined) continue;
+			expect(value, name).not.toBe("");
+			// Solved as a subtle panel: close to the background, like the other tool panels.
+			expect(wcagContrast(resolved(input, "codeStripBg"), input.background!), name).toBeLessThan(3);
+		}
+	});
+
 	it("keeps body text readable (WCAG 4.5:1) on the background and its panels", () => {
 		for (const [name, input] of Object.entries(TERMINALS)) {
 			const text = resolved(input, "text");
