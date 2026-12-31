@@ -99,7 +99,11 @@ describe("the ask menu", () => {
 		const ctx = ctxWith("Yes, once");
 		const result = await handler(bash("npm test"), ctx);
 		expect(result).toBeUndefined();
-		expect(ctx.ui.select).toHaveBeenCalledWith("Aïdi permission: bash · $ npm test", expect.anything());
+		expect(ctx.ui.select).toHaveBeenCalledWith(
+			"Aïdi permission: bash",
+			expect.anything(),
+			expect.objectContaining({ description: "$ npm test" }),
+		);
 	});
 
 	test("No with a reason blocks and returns the user's intent to the model", async () => {
@@ -205,7 +209,11 @@ describe("tool routing", () => {
 		const ctx = ctxWith(undefined);
 		const result = await handler({ toolName: "edit", input: { path: "/tmp/report.md" } }, ctx);
 		expect(result).toEqual({ block: true, reason: "declined by user" });
-		expect(ctx.ui.select).toHaveBeenCalledWith("Aïdi permission: edit · /tmp/report.md", expect.anything());
+		expect(ctx.ui.select).toHaveBeenCalledWith(
+			"Aïdi permission: edit",
+			expect.anything(),
+			expect.objectContaining({ description: "/tmp/report.md" }),
+		);
 	});
 });
 

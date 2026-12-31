@@ -2920,7 +2920,16 @@ export class InteractiveMode {
 				options,
 				(option) => finish(option),
 				() => finish(undefined),
-				{ tui: this.ui, timeout: opts?.timeout, onToggleToolsExpanded: () => this.toggleToolOutputExpansion() },
+				{
+					tui: this.ui,
+					timeout: opts?.timeout,
+					onToggleToolsExpanded: () => this.toggleToolOutputExpansion(),
+					description: opts?.description,
+					expandedDescription: opts?.expandedDescription,
+					code: opts?.code,
+					expandedCode: opts?.expandedCode,
+					codeLanguage: opts?.codeLanguage,
+				},
 			);
 			this.pushExtensionDialog(selector, dialogBlockedStatus(opts?.blockedKind ?? "question", title));
 		});

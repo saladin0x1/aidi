@@ -64,7 +64,17 @@ interface ToolCallEvent {
 
 /** The UI surface the engine hands handlers; see ctx.ui in the extension docs. */
 interface GateUi {
-	select(title: string, options: readonly string[]): Promise<string | undefined>;
+	select(
+		title: string,
+		options: readonly string[],
+		opts?: {
+			description?: string;
+			expandedDescription?: string;
+			code?: string;
+			expandedCode?: string;
+			codeLanguage?: string;
+		},
+	): Promise<string | undefined>;
 	input(title: string, placeholder?: string): Promise<string | undefined>;
 	notify(message: string, level: "info" | "warning" | "error"): void;
 }
@@ -75,6 +85,16 @@ interface GateContext extends Omit<CaseContext, "ui"> {
 }
 
 type GateResult = { block?: boolean; reason?: string } | undefined;
+
+/** What the approval prompt shows: the collapsed body lines, and a fuller body revealed on expand (ctrl+o). */
+interface GateDisplay {
+	readonly summary?: readonly string[];
+	readonly detail?: readonly string[];
+	/** Code to syntax-highlight above the summary: a preview collapsed, the whole thing expanded. */
+	readonly code?: string;
+	readonly expandedCode?: string;
+	readonly language?: string;
+}
 
 interface GateExtensionApi {
 	on(event: "tool_call", handler: (event: ToolCallEvent, ctx: GateContext) => Promise<GateResult>): void;
@@ -234,8 +254,8 @@ function duration(seconds: number): string {
 
 /**
  * Display lines for a parsed shell command, for the approval prompt: one line
- * per program and per Python statement. The prompt title already shows the
- * raw command with its operators (&&, ||, |), so they are not re-rendered here.
+ * per program and per Python statement. Shown in the prompt's expanded body;
+ * the collapsed body carries only a one-line summary (see summarizeAnalysis).
  */
 function describeAnalysis(analysis: ShellAnalysis): string[] {
 	if (!analysis.ok) return [`does not parse: ${analysis.error}`];
@@ -251,6 +271,27 @@ function describeAnalysis(analysis: ShellAnalysis): string[] {
 							.join(" ")}`,
 				),
 	);
+}
+
+/**
+ * One line condensing a parsed command for the collapsed prompt: how many
+ * statements, how many are Python, and which programs it runs.
+ */
+function summarizeAnalysis(analysis: ShellAnalysis): string {
+	if (!analysis.ok) return `does not parse: ${analysis.error}`;
+	const pythonCount = analysis.statements.filter((statement) => statement.kind === "python").length;
+	const programs = analysis.statements.flatMap((statement) => (statement.kind === "python" ? [] : statement.commands));
+	const names = [
+		...new Set(
+			programs.map((command) => {
+				const head = command.argv[0];
+				return head?.kind === "literal" ? head.value : "?";
+			}),
+		),
+	].slice(0, 3);
+	const subprocess = `${programs.length} subprocess${programs.length > 0 && names.length > 0 ? ` (${names.join(", ")})` : ""}`;
+	const total = analysis.statements.length;
+	return `${total} statement${total === 1 ? "" : "s"} · ${pythonCount} Python · ${subprocess} · ${pythonCount > 0 ? "Python always asks" : "asks"}`;
 }
 
 export default function permissionGate(
@@ -316,7 +357,7 @@ export default function permissionGate(
 		ctx: GateContext,
 		request: PermissionRequest,
 		decision: PermissionDecision,
-		details: readonly string[] = [],
+		display: GateDisplay = {},
 	): Promise<{ block: true; reason: string } | undefined> {
 		const fingerprint = requestFingerprint(request);
 		const common = {
@@ -370,8 +411,15 @@ export default function permissionGate(
 			...(decision.via === "default" ? [rememberChoice] : []),
 			"No, and tell the agent why",
 		];
-		const title = [`Aïdi permission: ${request.tool} · ${summarize(request)}`, ...details.map((line) => `  ${line}`)];
-		const choice = await ctx.ui.select(title.join("\n"), choices);
+		// The tool name alone is the title (accent); the command/path goes in the body colour, so they read apart.
+		const summaryLines = display.summary ?? [summarize(request)];
+		const choice = await ctx.ui.select(`Aïdi permission: ${request.tool}`, choices, {
+			description: summaryLines.join("\n"),
+			expandedDescription: display.detail?.join("\n"),
+			code: display.code,
+			expandedCode: display.expandedCode,
+			codeLanguage: display.language,
+		});
 
 		if (choice === undefined || choice === "No, and tell the agent why") {
 			const reason =
@@ -457,13 +505,33 @@ export default function permissionGate(
 
 		const { decision: byRule, reasons } = evaluateShellAnalysis(policy, XONSH_TOOL, prepared.run.analysis);
 		const decision = files.question && byRule.effect === "allow" ? ASK : byRule;
-		const details = [
+		const preamble = [
 			...(files.question ? [files.question] : []),
 			...(background ? [`keeps running in the background for up to ${duration(timeLimitSeconds(params))}`] : []),
-			...describeAnalysis(prepared.run.analysis),
-			...reasons.map((reason) => `why asking: ${reason}`),
 		];
-		const blocked = await settle(ctx, request, decision, decision.effect === "ask" ? details : []);
+		// Collapsed: a one-line, syntax-highlighted command preview plus a count of what it does.
+		// Expanded (ctrl+o): the whole command highlighted, then the per-statement breakdown.
+		const commandLines = command.split("\n");
+		const firstLine = commandLines[0] ?? "";
+		const preview =
+			firstLine.length > 100
+				? `${firstLine.slice(0, 100)} …`
+				: commandLines.length > 1
+					? `${firstLine} …`
+					: firstLine;
+		// Expanded shows the whole command highlighted, so the breakdown keeps only what the text does not already
+		// show: any resolved subprocess argv, and the distinct reasons without repeating each statement's source.
+		const runs = describeAnalysis(prepared.run.analysis).filter((line) => line.startsWith("runs:"));
+		const whyKinds = [...new Set(reasons.map((reason) => reason.split(/ \(|: /)[0].trim()))];
+		const display: GateDisplay = {
+			code: preview,
+			expandedCode: command,
+			// xonsh parses as Python first; no xonsh grammar exists, so Python colours the bulk correctly.
+			language: "python",
+			summary: [...preamble, summarizeAnalysis(prepared.run.analysis)],
+			detail: [...preamble, ...runs, ...whyKinds.map((kind) => `why asking: ${kind}`)],
+		};
+		const blocked = await settle(ctx, request, decision, decision.effect === "ask" ? display : {});
 		if (blocked) {
 			prepared.run.cancel();
 			return decision.effect === "deny" && reasons.length > 0
@@ -495,10 +563,9 @@ export default function permissionGate(
 			const reason = `${event.toolName} needs a file of the case folder, and this path is not one`;
 			return settle(ctx, request, { effect: "deny", reason, via: "default" });
 		}
-		const blocked = await settle(ctx, request, files.question && decision.effect === "allow" ? ASK : decision, [
-			...(files.question ? [files.question] : []),
-			...details,
-		]);
+		const blocked = await settle(ctx, request, files.question && decision.effect === "allow" ? ASK : decision, {
+			summary: [summarize(request), ...(files.question ? [files.question] : []), ...details],
+		});
 		if (blocked) return blocked;
 		const refusal = await files.commit(event.toolCallId);
 		if (refusal) return { block: true, reason: refusal };
@@ -571,6 +638,8 @@ export default function permissionGate(
 				: event.toolName === "vm_stop"
 					? ["shuts the VM down and deletes its disk and console log"]
 					: [];
-		return settle(ctx, request, evaluatePermission(loaded.policy, request), details);
+		return settle(ctx, request, evaluatePermission(loaded.policy, request), {
+			summary: [summarize(request), ...details],
+		});
 	}
 }

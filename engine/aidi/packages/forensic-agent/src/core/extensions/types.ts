@@ -124,6 +124,16 @@ export interface ExtensionUIDialogOptions {
 	 * Defaults to `"permission"` for `confirm()` and `"question"` for `select()` and `input()`.
 	 */
 	blockedKind?: NonNullable<ProgramStatus["kind"]>;
+	/** Secondary text under the title, in the body colour rather than the accent — keeps the title to the subject. */
+	description?: string;
+	/** Fuller text revealed when the dialog is expanded (app.tools.expand / ctrl+o). Omit to make the body static. */
+	expandedDescription?: string;
+	/** Code shown above the description, syntax-highlighted in codeLanguage. */
+	code?: string;
+	/** Fuller code revealed when the dialog is expanded. */
+	expandedCode?: string;
+	/** Language for highlighting code / expandedCode, e.g. "python". */
+	codeLanguage?: string;
 }
 
 /** Placement for extension widgets. */

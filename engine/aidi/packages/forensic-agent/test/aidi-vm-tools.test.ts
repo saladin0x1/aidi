@@ -62,11 +62,16 @@ test("starting and stopping ask, naming the target; reading a log does not", asy
 	const { gate, select } = harness();
 	expect(await gate("vm_start", { recipe: "ubuntu-24.04" })).toMatchObject({ block: true });
 	expect(select).toHaveBeenLastCalledWith(
-		expect.stringMatching(/vm_start · ubuntu-24\.04\n.*no network/),
+		"Aïdi permission: vm_start",
 		expect.anything(),
+		expect.objectContaining({ description: expect.stringMatching(/ubuntu-24\.04\n.*no network/) }),
 	);
 	expect(await gate("vm_stop", { vm: "vm-1" })).toMatchObject({ block: true });
-	expect(select).toHaveBeenLastCalledWith(expect.stringMatching(/vm_stop · vm-1\n.*deletes/), expect.anything());
+	expect(select).toHaveBeenLastCalledWith(
+		"Aïdi permission: vm_stop",
+		expect.anything(),
+		expect.objectContaining({ description: expect.stringMatching(/vm-1\n.*deletes/) }),
+	);
 	expect(await gate("vm_log", { vm: "vm-1" })).toBeUndefined();
 	expect(select).toHaveBeenCalledTimes(2);
 	const audit = readFileSync(join(dir, "permission-audit.jsonl"), "utf8");
@@ -200,7 +205,9 @@ test("vm_start shows a window only when asked, and the question says so", async 
 	expect(guests.start).toHaveBeenLastCalledWith("ubuntu-24.04", { window: true });
 	expect(shown.content[0]?.text).toContain("open in a window");
 	await gate("vm_start", { recipe: "ubuntu-24.04", window: true });
-	expect((select.mock.calls as unknown[][])[0]![0]).toContain("watch-only window");
+	expect(((select.mock.calls as unknown[][])[0]![2] as { description?: string }).description).toContain(
+		"watch-only window",
+	);
 });
 
 test("/vms warm and /vms window act for the user, and a deny rule stops them", async () => {

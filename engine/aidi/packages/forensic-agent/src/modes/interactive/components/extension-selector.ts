@@ -4,7 +4,7 @@
  */
 
 import { Container, getKeybindings, Spacer, Text, type TUI } from "@aidi/tui";
-import { theme } from "../theme/theme.ts";
+import { highlightCode, theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { keyHint, rawKeyHint } from "./keybinding-hints.ts";
@@ -14,6 +14,14 @@ export interface ExtensionSelectorOptions {
 	timeout?: number;
 	onToggleToolsExpanded?: () => void;
 	description?: string;
+	/** Fuller body shown when expanded with app.tools.expand. Omit to keep the body static. */
+	expandedDescription?: string;
+	/** Code shown above the description, syntax-highlighted in the given language. */
+	code?: string;
+	/** Fuller code revealed on expand (app.tools.expand). */
+	expandedCode?: string;
+	/** Language for highlighting code / expandedCode, e.g. "python". */
+	codeLanguage?: string;
 }
 
 export class ExtensionSelectorComponent extends Container {
@@ -26,6 +34,13 @@ export class ExtensionSelectorComponent extends Container {
 	private baseTitle: string;
 	private countdown: CountdownTimer | undefined;
 	private onToggleToolsExpanded: (() => void) | undefined;
+	private descriptionContainer: Container;
+	private collapsedDescription: string | undefined;
+	private expandedDescription: string | undefined;
+	private collapsedCode: string | undefined;
+	private expandedCode: string | undefined;
+	private codeLanguage: string | undefined;
+	private descriptionExpanded = false;
 
 	constructor(
 		title: string,
@@ -47,9 +62,16 @@ export class ExtensionSelectorComponent extends Container {
 
 		this.titleText = new Text(theme.fg("accent", theme.bold(title)), 1, 0);
 		this.addChild(this.titleText);
-		if (opts?.description) {
+		this.collapsedDescription = opts?.description;
+		this.expandedDescription = opts?.expandedDescription;
+		this.collapsedCode = opts?.code;
+		this.expandedCode = opts?.expandedCode;
+		this.codeLanguage = opts?.codeLanguage;
+		this.descriptionContainer = new Container();
+		if (this.collapsedDescription !== undefined || this.collapsedCode !== undefined) {
 			this.addChild(new Spacer(1));
-			this.addChild(new Text(theme.fg("text", opts.description), 1, 0));
+			this.addChild(this.descriptionContainer);
+			this.renderDescription();
 		}
 		this.addChild(new Spacer(1));
 
@@ -107,10 +129,45 @@ export class ExtensionSelectorComponent extends Container {
 		}
 	}
 
+	/** True when a fuller body exists that app.tools.expand can reveal. */
+	private canExpand(): boolean {
+		return (
+			(this.expandedCode !== undefined && this.expandedCode !== this.collapsedCode) ||
+			(this.expandedDescription !== undefined && this.expandedDescription !== this.collapsedDescription)
+		);
+	}
+
+	/** Draws the body: syntax-highlighted code, then the description text, plus the toggle hint. */
+	private renderDescription(): void {
+		this.descriptionContainer.clear();
+		const code = this.descriptionExpanded ? this.expandedCode : this.collapsedCode;
+		const body = this.descriptionExpanded ? this.expandedDescription : this.collapsedDescription;
+		if (code !== undefined) {
+			for (const line of highlightCode(code, this.codeLanguage)) {
+				this.descriptionContainer.addChild(new Text(line, 1, 0));
+			}
+		}
+		if (body !== undefined) {
+			for (const line of body.split("\n")) {
+				this.descriptionContainer.addChild(new Text(theme.fg("text", line), 1, 0));
+			}
+		}
+		if (this.canExpand()) {
+			const hint = keyHint("app.tools.expand", this.descriptionExpanded ? "to collapse" : "to expand");
+			this.descriptionContainer.addChild(new Text(theme.fg("dim", hint), 1, 0));
+		}
+	}
+
 	handleInput(keyData: string): void {
 		const kb = getKeybindings();
 		if (kb.matches(keyData, "app.tools.expand")) {
-			this.onToggleToolsExpanded?.();
+			// When this prompt carries a fuller body, Ctrl+O toggles it; otherwise fall back to the global tool-output toggle.
+			if (this.canExpand()) {
+				this.descriptionExpanded = !this.descriptionExpanded;
+				this.renderDescription();
+			} else {
+				this.onToggleToolsExpanded?.();
+			}
 		} else if (kb.matches(keyData, "tui.select.up") || keyData === "k") {
 			this.selectedIndex = Math.max(0, this.selectedIndex - 1);
 			this.updateList();

@@ -114,7 +114,19 @@ function setup(run: PendingXonshRun, options: { policy?: string; inCase?: boolea
 
 function ui(select?: string, input?: string) {
 	return {
-		select: vi.fn(async (_title: string, _options: readonly string[]) => select),
+		select: vi.fn(
+			async (
+				_title: string,
+				_options: readonly string[],
+				_opts?: {
+					description?: string;
+					expandedDescription?: string;
+					code?: string;
+					expandedCode?: string;
+					codeLanguage?: string;
+				},
+			) => select,
+		),
 		input: vi.fn(async () => input),
 		notify: vi.fn(),
 	};
@@ -179,9 +191,10 @@ describe("xonsh through the permission gate", () => {
 		const { handler, tool, caseDir } = setup(run, { policy: allowAll });
 		const prompt = ui("Yes, once");
 		expect(await handler(call("import os"), { ui: prompt, cwd: caseDir })).toBeUndefined();
-		const title = prompt.select.mock.calls[0]![0] as string;
-		expect(title).toContain("python: import os");
-		expect(title).toContain("why asking: Python code (Import)");
+		const [title, , opts] = prompt.select.mock.calls[0]!;
+		expect(title).toBe("Aïdi permission: xonsh");
+		expect(opts?.code).toContain("import os");
+		expect(opts?.expandedDescription).toContain("why asking: Python code");
 		await tool.execute("call-1", { command: "import os" }, undefined);
 		expect(state.executed).toBe(1);
 	});
@@ -191,10 +204,11 @@ describe("xonsh through the permission gate", () => {
 		const { handler, caseDir } = setup(run, { policy: allowAll });
 		const prompt = ui("No, and tell the agent why", "");
 		await handler(call("ls && rm -rf working"), { ui: prompt, cwd: caseDir });
-		const title = prompt.select.mock.calls[0]![0] as string;
-		expect(title).toContain("$ ls && rm -rf working");
-		expect(title).toContain("  runs: ls\n  runs: rm -rf working");
-		expect(title).not.toContain(" ; ");
+		const [title, , opts] = prompt.select.mock.calls[0]!;
+		expect(title).toBe("Aïdi permission: xonsh");
+		expect(opts?.code).toContain("ls && rm -rf working");
+		expect(opts?.expandedDescription).toContain("runs: ls\nruns: rm -rf working");
+		expect(opts?.expandedDescription).not.toContain(" ; ");
 	});
 
 	test("declining blocks the call and cancels the runner", async () => {
@@ -273,7 +287,9 @@ describe("xonsh through the permission gate", () => {
 			expect(remember.select).toHaveBeenCalledTimes(1);
 			await handler(call("3", { background: true, timeout: 10_800 }), { ui: remember, cwd: caseDir });
 			expect(remember.select).toHaveBeenCalledTimes(2);
-			expect(remember.select.mock.calls[1]![0]).toContain("keeps running in the background for up to 3 hours");
+			expect(remember.select.mock.calls[1]![2]?.description).toContain(
+				"keeps running in the background for up to 3 hours",
+			);
 			await handler(call("4", { background: true, timeout: 10_800 }), { ui: remember, cwd: caseDir });
 			expect(remember.select).toHaveBeenCalledTimes(2);
 			await handler(call("5", { background: true, timeout: 86_400 }), { ui: remember, cwd: caseDir });
