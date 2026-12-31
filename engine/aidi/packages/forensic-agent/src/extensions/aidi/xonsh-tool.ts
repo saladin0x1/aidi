@@ -260,7 +260,7 @@ export class XonshCalls {
 const DESCRIPTION = `Execute a command in xonsh (the Python-powered shell) inside Aïdi's sandbox for the current case. Returns combined stdout and stderr (the last 50 KB) and the exit status.
 
 Sandbox, enforced by macOS Seatbelt (approval never widens it):
-- Every call is a fresh process: variables, cd, and functions do not carry over between calls.
+- Every call is a fresh process: variables, cd, and functions do not carry over between calls, so do all the steps of one job in a single command.
 - No network access.
 - It starts in the frozen copy of the current folder, so name its files by relative path.
 - Writes only in the case's working folder, which the system prompt names; HOME and TMPDIR point there.
@@ -269,7 +269,7 @@ Sandbox, enforced by macOS Seatbelt (approval never widens it):
 
 Approval: the command is parsed before anything runs. Plain commands with literal arguments can match the user's allow rules. Python code, $(...), @(...), redirects, environment expansion, and programs that run other code (bash, python, osascript, xargs, find -exec, ...) always ask the user. Commands that do not parse are refused.
 
-Reading a program without running it, in Python:
+Reading a program without running it, in Python (write it directly, do not use python3 -c):
 - Linux (ELF): from elftools.elf.elffile import ELFFile, then ELFFile(open("name", "rb")) gives the header, sections, symbols, and debug data. macOS has no readelf.
 - Windows (PE: .exe, .dll): import pefile, then pefile.PE("name") gives the headers, sections with get_entropy(), DIRECTORY_ENTRY_IMPORT, resources, and get_imphash().
 - Sections named UPX0 and UPX1 mean it is packed. upx -d -o <a new file in the working folder> <name> writes an unpacked copy; look at both.
@@ -278,6 +278,7 @@ Reading a program without running it, in Python:
 Background: set background to true for work that may take more than a minute or two, such as hashing or searching a large image. The call returns a task id at once and a note tells you when the task ends. Read output with task_output and stop it with task_stop. Tasks stop when the conversation ends.
 
 This is xonsh, NOT bash: each line parses as Python first, then as a subprocess call.
+- Write Python directly, over as many lines as you need; this shell runs it. Wrapping code in python3 -c, bash -c, or sh -c starts a second interpreter, forces an extra approval, and buries your code in a quoted string; just type the statements.
 - && and || work, as do Python's and/or. Heredocs (<<EOF) do not; VAR=value cmd is read as a program named VAR=value; use $VAR = "value" on its own line instead.
 - Backticks are a regex filename search, not command substitution.
 - $(cmd) captures stdout as a string; $[cmd] runs uncaptured.
