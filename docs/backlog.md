@@ -302,6 +302,20 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **Not now.** Deferred on purpose; this is a comfort/consistency pass, not a
   fix for anything broken.
 
+### B31. Feature: borrow a whole TUI look from another harness
+
+- **What.** A standing feature, not a one-off: bring another agent harness's
+  feel into Aïdi as a set -- theme colors, keybindings, and prompt layout --
+  so someone who lives in another CLI can carry their setup over instead of
+  relearning ours. Goes further than B30, which only retunes our own defaults.
+- **Open questions.** Where the config comes from (a named preset Aïdi ships, or
+  a file the user imports); how wide it reaches (theme tokens and keybindings
+  only, or more); and the hard line -- a borrowed theme or keymap changes the
+  terminal experience only and must never touch policy, the permission gate, or
+  audit (AGENTS.md: the system prompt and UI change behavior, not permissions).
+- **Relation.** Do B30 (align our defaults) first; this builds on it.
+- **Not now.** Future.
+
 ## Done
 
 - **Reports:** the agent saves findings, writes a PDF report whose numbers are
