@@ -290,6 +290,18 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **`aidi case report`** still writes the old Markdown summary.
 - **Source:** ADR 0018.
 
+### B30. Keybindings: match what other harnesses already train
+
+- **Why.** People arrive at Aïdi with muscle memory from other agent CLIs. The
+  fewer keys they have to relearn, the better. Some defaults already line up:
+  `app.tools.expand` is `ctrl+o`, the same toggle other harnesses use to open a
+  collapsed tool block.
+- **The task.** Go through `engine/aidi/packages/forensic-agent/src/core/keybindings.ts`
+  action by action, compare each default against the common conventions in
+  widely used harnesses, and borrow theirs where ours differs for no reason.
+- **Not now.** Deferred on purpose; this is a comfort/consistency pass, not a
+  fix for anything broken.
+
 ## Done
 
 - **Reports:** the agent saves findings, writes a PDF report whose numbers are
