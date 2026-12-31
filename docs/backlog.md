@@ -316,6 +316,23 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **Relation.** Do B30 (align our defaults) first; this builds on it.
 - **Not now.** Future.
 
+### B32. Feature: a plan-review side panel in the TUI
+
+- **What.** A panel beside the session where the agent drops a written plan and
+  the user comments on it line by line before work starts, then starts it,
+  comments, or dismisses it -- the review flow good harnesses give a plan (seen
+  in Claude Code's plan-review sidebar). Builds on Aïdi's existing panel work
+  (the `/vms` panel, ADR 0010).
+- **Why.** A plan in the chat scrolls away and cannot be annotated; a panel
+  keeps it put and lets the user steer it precisely before anything runs.
+- **Open questions.** Where the plan text lives (a file the panel reads, like
+  the VM panel reads guests); how line comments come back to the agent; whether
+  it reuses the panel host or needs its own.
+- **Safety.** A plan and its comments are guidance only: they never bypass tool
+  policy, the permission gate, or audit (AGENTS.md: prompts and UI guide
+  analysis, they do not change permissions).
+- **Not now.** Future.
+
 ## Done
 
 - **Reports:** the agent saves findings, writes a PDF report whose numbers are
