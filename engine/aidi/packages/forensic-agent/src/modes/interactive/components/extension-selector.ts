@@ -3,7 +3,7 @@
  * Displays a list of string options with keyboard navigation.
  */
 
-import { Container, getKeybindings, Spacer, Text, type TUI } from "@aidi/tui";
+import { Box, Container, getKeybindings, Spacer, Text, type TUI } from "@aidi/tui";
 import { highlightCode, theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
@@ -137,17 +137,27 @@ export class ExtensionSelectorComponent extends Container {
 		);
 	}
 
-	/** Draws the body: syntax-highlighted code, then the description text, plus the toggle hint. */
+	/** Draws the body: syntax-highlighted code as per-line strips, then the description text, plus the toggle hint. */
 	private renderDescription(): void {
 		this.descriptionContainer.clear();
 		const code = this.descriptionExpanded ? this.expandedCode : this.collapsedCode;
 		const body = this.descriptionExpanded ? this.expandedDescription : this.collapsedDescription;
 		if (code !== undefined) {
-			for (const line of highlightCode(code, this.codeLanguage)) {
-				this.descriptionContainer.addChild(new Text(line, 1, 0));
-			}
+			// Each code line is its own full-width background strip with a dim line-number gutter: it separates the
+			// command from the prompt chrome (which is the accent color) and lets the eye tell the lines apart. A blank
+			// row between strips keeps them distinct instead of merging into one box.
+			const lines = highlightCode(code, this.codeLanguage);
+			const gutterWidth = Math.max(2, String(lines.length).length);
+			lines.forEach((line, i) => {
+				if (i > 0) this.descriptionContainer.addChild(new Spacer(1));
+				const gutter = theme.fg("dim", String(i + 1).padStart(gutterWidth));
+				const strip = new Box(1, 0, (t) => theme.bg("codeStripBg", t));
+				strip.addChild(new Text(`${gutter}  ${line}`, 0, 0));
+				this.descriptionContainer.addChild(strip);
+			});
 		}
 		if (body !== undefined) {
+			if (code !== undefined) this.descriptionContainer.addChild(new Spacer(1));
 			for (const line of body.split("\n")) {
 				this.descriptionContainer.addChild(new Text(theme.fg("text", line), 1, 0));
 			}
