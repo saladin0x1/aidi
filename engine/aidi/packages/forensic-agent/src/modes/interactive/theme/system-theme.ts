@@ -79,6 +79,7 @@ const TOKEN_FAMILIES: Record<ThemeToken, FamilyName> = {
 	toolPendingBg: "neutral",
 	toolSuccessBg: "green",
 	toolErrorBg: "red",
+	codeStripBg: "neutral",
 
 	text: "neutral",
 	userMessageText: "neutral",
