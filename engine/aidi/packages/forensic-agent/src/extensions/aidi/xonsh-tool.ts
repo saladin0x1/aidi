@@ -257,6 +257,14 @@ export class XonshCalls {
 // GNU readelf is C and has had a buffer overflow of this kind (CVE-2021-20294).
 // X2: pefile does the same for Windows programs. The UPX line says where to write,
 // because the frozen original cannot be changed and upx tries exactly that by default.
+/** Appended to a parse-failure refusal so the agent can fix its xonsh and retry instead of repeating the mistake. */
+export const XONSH_PARSE_HINTS = `xonsh tips (it parses Python first, then subprocess):
+- f-string expressions cannot contain a backslash; bind it first, e.g. x = b"\\x7f" then f"{x}".
+- set a variable on its own line: $VAR = "value" (not VAR=value cmd).
+- no heredocs (<<EOF); build the string in Python.
+- $(cmd) captures stdout, $[cmd] runs it, @(expr) passes a Python value as one arg.
+- backticks are a regex filename glob, not command substitution.`;
+
 const DESCRIPTION = `Execute a command in xonsh (the Python-powered shell) inside Aïdi's sandbox for the current case. Returns combined stdout and stderr (the last 50 KB) and the exit status.
 
 Sandbox, enforced by macOS Seatbelt (approval never widens it):

@@ -53,7 +53,14 @@ import { TaskNotices } from "./task-notices.ts";
 import { registerTaskTools, TASK_TOOLS, type TaskExtensionApi } from "./task-tools.ts";
 import { VmPanelHost } from "./vm-panel.ts";
 import { registerVmTools, VM_TOOLS, type VmExtensionApi } from "./vm-tools.ts";
-import { realXonshAdapter, timeLimitSeconds, XONSH_TOOL, XonshCalls, xonshToolDefinition } from "./xonsh-tool.ts";
+import {
+	realXonshAdapter,
+	timeLimitSeconds,
+	XONSH_PARSE_HINTS,
+	XONSH_TOOL,
+	XonshCalls,
+	xonshToolDefinition,
+} from "./xonsh-tool.ts";
 
 /** Structural contract with the engine's tool_call event. */
 interface ToolCallEvent {
@@ -502,6 +509,11 @@ export default function permissionGate(
 		if (files.kind === "refuse") return refuse(files.reason);
 		const prepared = await xonsh.prepare(files.place, command);
 		if (!prepared.ok) return refuse(prepared.reason);
+		// When the command does not parse, hand the agent the xonsh tips with the error so it can fix and retry.
+		if (!prepared.run.analysis.ok) {
+			prepared.run.cancel();
+			return refuse(`refused: ${prepared.run.analysis.error}\n\n${XONSH_PARSE_HINTS}`);
+		}
 
 		const { decision: byRule, reasons } = evaluateShellAnalysis(policy, XONSH_TOOL, prepared.run.analysis);
 		const decision = files.question && byRule.effect === "allow" ? ASK : byRule;

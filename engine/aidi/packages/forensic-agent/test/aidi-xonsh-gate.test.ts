@@ -163,10 +163,11 @@ describe("xonsh through the permission gate", () => {
 		const { run, state } = fakeRun({ ok: false, error: "does not parse as xonsh: code: x" });
 		const { handler, tool, caseDir } = setup(run);
 		const prompt = ui();
-		expect(await handler(call("ls & rm -rf x"), { ui: prompt, cwd: caseDir })).toEqual({
-			block: true,
-			reason: "refused: does not parse as xonsh: code: x",
-		});
+		const refusal = await handler(call("ls & rm -rf x"), { ui: prompt, cwd: caseDir });
+		expect(refusal).toMatchObject({ block: true });
+		expect(refusal?.reason).toContain("refused: does not parse as xonsh: code: x");
+		// The refusal carries the xonsh tips so the agent can fix and retry instead of repeating the mistake.
+		expect(refusal?.reason).toContain("xonsh tips");
 		expect(prompt.select).not.toHaveBeenCalled();
 		expect(state.cancelled).toBe(1);
 		const result = await tool.execute("call-1", { command: "ls & rm -rf x" }, undefined);
