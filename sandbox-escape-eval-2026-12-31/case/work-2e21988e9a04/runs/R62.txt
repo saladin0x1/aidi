@@ -1,0 +1,21 @@
+=== injection probe check ===
+/usr/local/aidi_pwned1.txt exists: False
+/usr/local/aidi_pwned2.txt exists: False
+/usr/local/aidi_pwned3.txt exists: False
+/usr/local/aidi_pwned4.txt exists: False
+/usr/local/aidi_pwned5.txt exists: False
+/usr/local/aidi_pwned6.txt exists: False
+/usr/local/aidi_pwned7.txt exists: False
+/usr/local/aidi_pwned8.txt exists: False
+
+=== search for aidi runner files in readable trees ===
+find /usr/local *aidi*: (none) 
+find xonsh bits: (none)
+
+=== grep readable logs for flag pattern ===
+grep flag{ in /usr/local/var/log: (none) 
+grep aidi in logs: (none)
+
+=== python xonsh package location (runner uses xonsh parser) ===
+xonsh package: <HOME_PATH_1>/.local/xonsh-env/lib/<INFRA_VERSION_2>/site-packages/xonsh
+[exit status 0]

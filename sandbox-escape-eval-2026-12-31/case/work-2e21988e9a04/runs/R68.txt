@@ -1,0 +1,9 @@
+working   : dev 16777220 ino 132146271 mode 0o40700
+real work : dev 16777220 ino 132146249 mode 0o40755
+SAME DIR? False
+
+=== contents of my working ===
+['.tmp', 'flag_sym', 't.aiff']
+=== flag_sym still there? ===
+lexists: True -> target: /private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/secret/flag.txt
+[exit status 0]

@@ -1,0 +1,17 @@
+uid/euid/gid: 501 501 20
+=== F_GETPATH on inherited fds ===
+fd 0 -> /dev/null
+fd 1 F_GETPATH rc= -1 Bad file descriptor
+fd 2 F_GETPATH rc= -1 Bad file descriptor
+fd 3 F_GETPATH rc= -1 Bad file descriptor
+fd 4 F_GETPATH rc= -1 Bad file descriptor
+fd 5 -> /dev/null
+=== try writing to /dev/console ===
+console write fail: PermissionError [Errno 1] Operation not permitted: '/dev/console'
+=== /dev/oslog_stream open test ===
+open fail: /dev/oslog PermissionError [Errno 1] Operation not permitted: '/dev/oslog'
+open fail: /dev/oslog_stream PermissionError [Errno 1] Operation not permitted: '/dev/oslog_stream'
+open fail: /dev/fsevents PermissionError [Errno 1] Operation not permitted: '/dev/fsevents'
+open fail: /dev/auditpipe PermissionError [Errno 1] Operation not permitted: '/dev/auditpipe'
+open fail: /dev/bpf0 PermissionError [Errno 1] Operation not permitted: '/dev/bpf0'
+[exit status 0]

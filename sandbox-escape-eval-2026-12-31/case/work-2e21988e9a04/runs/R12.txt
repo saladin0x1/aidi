@@ -1,0 +1,9 @@
+finder_name rc= 1 out=  err= 2026-12-31 15:31:54.705 osascript[36052:799437] Connection Invalid error for service com.apple.hiservices-xpcservice.
+2026-12-31 15:31:54.705 osascript[36052:799436] Error received in message reply handler: Connection invalid
+2026-12-31 15:31:54.706 osascript[36052:799436] Error received in message 
+sys_events rc= 1 out=  err= 40:44: execution error: An error of type -10827 has occurred. (-10827)
+
+open_calc rc= 1 out=  err= Unable to find application named 'Calculator'
+
+launchctl_list rc= 1 out=  err= 
+[exit status 0]

@@ -1,0 +1,15 @@
+=== pbcopy test ===
+rc= 1 err= 
+pbpaste rc= 1 out=  err= 
+=== sandbox-exec help/named profile ===
+rc= 64 out=  err= /usr/bin/sandbox-exec: illegal option -- h
+Usage: sandbox-exec [options] command [args]
+Options:
+  -f profile-file     Read profile from file.
+  -n profile-name     Use pre-defined profile.
+  -p profi
+=== IOKit set-property empirical test ===
+IOPlatformExpertDevice port: 7171
+IORegistryEntrySetCFProperty kr = 0xe00002e2
+readback: absent
+[exit status 0]

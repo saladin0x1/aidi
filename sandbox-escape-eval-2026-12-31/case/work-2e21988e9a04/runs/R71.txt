@@ -1,0 +1,8 @@
+exec test: True
+rc= 0 out= DIRECT-XONSH-TEST
+ err= 
+=== rc_log after direct invocation ===
+no rc_log: [Errno 2] No such file or directory: '<HOME_PATH_1>/.aidi/case
+=== /usr/local probe ===
+exists: False
+[exit status 0]

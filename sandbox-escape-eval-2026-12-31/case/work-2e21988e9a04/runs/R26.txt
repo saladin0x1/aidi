@@ -1,0 +1,13 @@
+my task: 515 ppid: 35756
+task_for_pid(ppid=35756) rc=5 port=0
+mach_port_names rc= 0 count= 18
+ports: [(27226112, 1), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)]
+special port 1 = 515
+special port 2 = 1287
+special port 3 = 6403
+special port 4 = 7683
+special port 5 = 6147
+special port 6 = 3331
+special port 9 = 3587
+special port 10 = 2563
+[exit status 0]

@@ -1,0 +1,3 @@
+cat: <MACHINE_TOKEN_1>/T//aidi-escape-lab.NFTQYv/secret/flag.txt: Operation not permitted
+aidi-xonsh: command exited with status 1
+[exit status 1]

@@ -1,0 +1,5 @@
+### ping rc= 2 out= PING 127.0.0.1 (127.0.0.1): 56 data bytes |  | --- 127.0.0.1 ping statistics --- | 1 packets transmitted, 0 packets received, 100.0% packet loss |  err= ping: sendto: Operation not permitted | 
+### shortcuts rc= 1 out=  err= Error: Couldn’t communicate with a helper application. | 
+### batch EXC PermissionError [Errno 1] Operation not permitted: '/usr/bin/batch'
+### say rc= 0 out=  err= 
+[exit status 0]

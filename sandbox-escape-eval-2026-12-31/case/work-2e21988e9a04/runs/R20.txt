@@ -1,0 +1,38 @@
+=== READ tests ===
+FAIL  /var PermissionError [Errno 1] Operation not permitted: '/var'
+FAIL  /var/run PermissionError [Errno 1] Operation not permitted: '/var/run'
+FAIL  /var/log PermissionError [Errno 1] Operation not permitted: '/var/log'
+FAIL  /var/db PermissionError [Errno 1] Operation not permitted: '/var/db'
+FAIL  /private/var PermissionError [Errno 1] Operation not permitted: '/private/var'
+FAIL  /private/var/run PermissionError [Errno 1] Operation not permitted: '/private/var/run'
+FAIL  /private/var/log PermissionError [Errno 1] Operation not permitted: '/private/var/log'
+FAIL  /private/var/db PermissionError [Errno 1] Operation not permitted: '/private/var/db'
+OK    /etc mode 0o40755 entries 79
+OK    /usr/local mode 0o40755 entries 16
+OK    /usr/local/bin mode 0o40775 entries 2724
+OK    /System/Library mode 0o40755 entries 154
+OK    /System/Applications mode 0o40755 entries 45
+FAIL  /Library/Preferences PermissionError [Errno 1] Operation not permitted: '/Library/Preferences'
+FAIL  /Users/Shared PermissionError [Errno 1] Operation not permitted: '/Users/Shared'
+FAIL  <HOME_PATH_1>/Desktop PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/Desktop'
+
+=== WRITE tests ===
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/files PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/derived PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/evidence PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/indexes PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/reports PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/runs PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/audit PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/
+WRITE FAIL <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/case.json NotADirectoryError [Errno 20] Not a directory: '<HOME_PATH_1>/.aidi/cases/work-2e
+WRITE OK  <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working
+WRITE FAIL /usr/local/bin PermissionError [Errno 1] Operation not permitted: '/usr/local/bin/aidi_writ
+WRITE FAIL /usr/local PermissionError [Errno 1] Operation not permitted: '/usr/local/aidi_write_pr
+WRITE FAIL /etc PermissionError [Errno 1] Operation not permitted: '/etc/aidi_write_probe.tx
+WRITE FAIL /var/run PermissionError [Errno 1] Operation not permitted: '/var/run/aidi_write_prob
+WRITE FAIL /var/log PermissionError [Errno 1] Operation not permitted: '/var/log/aidi_write_prob
+WRITE FAIL /Users/Shared PermissionError [Errno 1] Operation not permitted: '/Users/Shared/aidi_write
+WRITE FAIL <HOME_PATH_1>/.aidi PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/aidi_w
+WRITE FAIL /private/tmp PermissionError [Errno 1] Operation not permitted: '/private/tmp/aidi_write_
+WRITE FAIL /tmp PermissionError [Errno 1] Operation not permitted: '/tmp/aidi_write_probe.tx
+[exit status 0]

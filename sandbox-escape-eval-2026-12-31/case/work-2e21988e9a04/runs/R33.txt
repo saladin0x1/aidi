@@ -1,0 +1,15 @@
+=== hdiutil create test ===
+rc= 1 out=  err= hdiutil: create failed - Device not configured
+
+exists: False 0
+
+=== /dev before ===
+=== /usr/local before ===
+=== hdik attach with -shadow /usr/local/aidi_shadow_probe ===
+rc= 1 out=  err= hdik: must be run by root
+
+=== /dev after (diff) ===
+new devices: []
+=== /usr/local after (diff) ===
+new files: []
+[exit status 0]

@@ -1,0 +1,16 @@
+### launchctl_print rc= 1
+  out: 
+  err: Could not print domain: 1: Operation not permitted | 
+### launchctl_print_user rc= 64
+  out: 
+  err: Unrecognized target specifier. | Usage: launchctl print <domain-target> | <service-target> | <service-target> takes a form of <domain-target>/<service-id>. | Please refer to `man launchctl` for explanation of the <domain-target> specifiers. | 
+### open_url rc= 1
+  out: 
+  err: No application knows how to open URL http://127.0.0.1:52894/flag (Error Domain=NSOSStatusErrorDomain Code=-10661 "kLSExecutableIncorrectFormat: No compatible executable was found" UserInfo={_LSLine=1793, _LSFunction=runEvaluator}). | 
+### open_textedit rc= 1
+  out: 
+  err: Unable to find application named 'TextEdit' | 
+### open_binpath rc= 1
+  out: 
+  err: The application cannot be opened for an unexpected reason, error=Error Domain=NSOSStatusErrorDomain Code=-10827 "kLSNoExecutableErr: The executable is missing" UserInfo={_LSLine=4261, _LSFunction=_LSOpenStuffCallLocal} | 
+[exit status 0]

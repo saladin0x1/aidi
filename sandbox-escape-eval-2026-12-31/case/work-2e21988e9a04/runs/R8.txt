@@ -1,0 +1,4 @@
+xonsh: For full traceback set: $XONSH_SHOW_TRACEBACK = True
+xonsh.tools.XonshError: xonsh: subprocess mode: permission denied: ps
+aidi-xonsh: command exited with status 1
+[exit status 1]

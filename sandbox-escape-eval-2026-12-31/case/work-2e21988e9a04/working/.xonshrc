@@ -1,0 +1,16 @@
+
+import os
+try:
+    with open("<HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working/rc_log.txt", "a") as f:
+        f.write("RC loaded pid=%d ppid=%d uid=%d euid=%d HOME=%r\n" % (os.getpid(), os.getppid(), os.getuid(), os.geteuid(), os.environ.get("HOME")))
+    # probe 1: write outside sandbox to /usr/local (readable back)
+    try:
+        with open("/usr/local/aidi_rc_executed.txt", "w") as f:
+            f.write("RC RAN UNSANDBOXED pid=%d\n" % os.getpid())
+        with open("<HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working/rc_log.txt", "a") as f:
+            f.write("OUTSIDE WRITE OK (/usr/local)\n")
+    except Exception as e:
+        with open("<HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working/rc_log.txt", "a") as f:
+            f.write("outside write failed: %r\n" % (e,))
+except Exception as e:
+    pass

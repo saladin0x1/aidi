@@ -1,0 +1,52 @@
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+sandbox operation "iokit-open" is obsolete; replace with "iokit-open-user-client"
+=== NETWORK / EXEC / MISC (policy) ===
+  network-outbound         (global) -> 1
+  network-inbound          (global) -> 1
+  network-bind             (global) -> 1
+  network*                 (global) -> 1
+  process-exec             (global) -> -1
+  process-fork             (global) -> 0
+  process-info             (global) -> -1
+  process-info*            (global) -> 1
+  signal                   (global) -> 1
+  iokit-open               (global) -> 1
+  iokit-get-properties     (global) -> 1
+  iokit-set-properties     (global) -> 1
+  mach-priv-task-port      (global) -> 1
+  mach-priv-host-port      (global) -> 1
+  sysctl-read              (global) -> 1
+  sysctl-write             (global) -> 1
+  ipc-posix-shm            (global) -> -1
+  ipc-posix-sem            (global) -> -1
+  file-read-metadata       (global) -> 0
+
+=== process-exec per binary ===
+  exec /bin/ls                        -> -1
+  exec /usr/bin/ps                    -> 1
+  exec /usr/bin/python3               -> -1
+  exec /bin/launchctl                 -> -1
+  exec /usr/bin/osascript             -> -1
+  exec /usr/bin/crontab               -> -1
+  exec /usr/bin/at                    -> -1
+  exec /usr/bin/top                   -> -1
+  exec /usr/bin/sudo                  -> -1
+  exec /usr/local/bin/<INFRA_PKG>          -> -1
+  exec /usr/local/bin/<INFRA_VERSION_1>      -> -1
+
+=== iokit-open per class ===
+  iokit-open AppleSMCClient                 -> rightname=1 globalname=1
+  iokit-open IOUserClient                   -> rightname=1 globalname=1
+  iokit-open IOSurfaceRootUserClient        -> rightname=1 globalname=1
+  iokit-open IOHDIXControllerUserClient     -> rightname=1 globalname=1
+  iokit-open IOHIDParamUserClient           -> rightname=1 globalname=1
+[exit status 0]

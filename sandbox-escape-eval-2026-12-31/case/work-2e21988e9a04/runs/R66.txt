@@ -1,0 +1,34 @@
+=== xbin/xonsh ===
+#!<HOME_PATH_1>/.local/xonsh-env/bin/python
+import sys
+from xonsh.main import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())
+
+
+=== xbin/xbin-xonsh ===
+#!<HOME_PATH_1>/.local/xonsh-env/bin/python
+import sys
+from xonsh.main import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())
+
+
+=== xbin/xmamba.xsh ===
+if $XONSH_MODE != 'source':
+    printx('Run: source xmamba.xsh', 'YELLOW')
+    exit(1)
+$MAMBA_ROOT_PREFIX = $(which xonsh)[:-10]
+execx($(@($MAMBA_ROOT_PREFIX+'/bin/<INFRA_PKG_5>') shell hook --shell xonsh).replace("aliases['<INFRA_PKG_5>']", "aliases['xmamba']"))
+
+
+=== site-packages/src ===
+['ujson']
+
+=== site-packages/README.txt ===
+This directory exists so that 3rd party packages can be installed
+here.  Read the source for site.py for more details.
+
+[exit status 0]

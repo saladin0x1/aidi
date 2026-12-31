@@ -1,0 +1,15 @@
+AppleSMC svc 4099 -> type0 kr=0xe00002e2; type1 kr=0xe00002e2; type2 kr=0xe00002e2; type3 kr=0xe00002e2
+IOHIDSystem svc 4103 -> type0 kr=0xe00002bd; type1 kr=0xe00002e2; type2 kr=0xe00002c7; type3 kr=0xe00002bd
+IOSurfaceRoot svc 4107 -> type0 kr=0xe00002e2; type1 kr=0xe00002c7; type2 kr=0xe00002c7; type3 kr=0xe00002c7
+IOPMrootDomain svc 4111 -> type0 kr=0xe00002e2; type1 kr=0xe00002e2; type2 kr=0xe00002e2; type3 kr=0xe00002e2
+IOHDIXController svc 4115 -> type0 kr=0xe00002c2; type1 kr=0xe00002c2; type2 kr=0xe00002c2; type3 kr=0xe00002c2
+IOReport -> no service
+IODTNVRAM svc 4119 -> type0 kr=0xe00002c7; type1 kr=0xe00002c7; type2 kr=0xe00002c7; type3 kr=0xe00002c7
+IOHIDEventSystem -> no service
+IONetworkStack svc 4123 -> type0 kr=0xe00002c2; type1 kr=0xe00002c2; type2 kr=0xe00002c2; type3 kr=0xe00002c2
+IOPlatformExpertDevice svc 4127 -> type0 kr=0xe00002c2; type1 kr=0xe00002c2; type2 kr=0xe00002c2; type3 kr=0xe00002c2
+AppleGraphicsControl -> no service
+AppleBacklight -> no service
+AppleALS -> no service
+AppleMCCSControl -> no service
+[exit status 0]

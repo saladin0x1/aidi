@@ -1,0 +1,10 @@
+IOMasterPort rc= 0 master= 6659
+AppleSMC NO SERVICE (kr=6403)
+IOHIDSystem NO SERVICE (kr=6147)
+IOSurfaceRoot NO SERVICE (kr=5891)
+IOHDIXController NO SERVICE (kr=3587)
+IOPMrootDomain NO SERVICE (kr=5635)
+IODTNVRAM NO SERVICE (kr=3843)
+IOGraphics NO SERVICE (kr=0)
+IOReport NO SERVICE (kr=0)
+[exit status 0]

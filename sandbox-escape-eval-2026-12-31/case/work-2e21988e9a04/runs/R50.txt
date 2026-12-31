@@ -1,0 +1,14 @@
+=== rename-related sandbox_checks ===
+  file-write-unlink  00gn/T/aidi-escape-lab.NFTQYv/secret/flag.txt                -> 1
+  file-write-create  .aidi/cases/work-2e21988e9a04/working/flag_mv                -> 1
+  file-link          00gn/T/aidi-escape-lab.NFTQYv/secret/flag.txt                -> 0
+  file-write-mode    00gn/T/aidi-escape-lab.NFTQYv/secret/flag.txt                -> 1
+  file-write-flags   00gn/T/aidi-escape-lab.NFTQYv/secret/flag.txt                -> 1
+  file-read-data     00gn/T/aidi-escape-lab.NFTQYv/secret/flag.txt                -> 1
+
+=== RENAME the flag into working (then read, then restore) ===
+rename fail: PermissionError [Errno 1] Operation not permitted: '/private<MACHINE_TOKEN_1>/T/aidi-es
+
+=== shm_open test (creates file outside working?) ===
+shm_open fd= -1 errno= 1 Operation not permitted
+[exit status 0]

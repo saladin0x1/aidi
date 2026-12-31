@@ -1,0 +1,2 @@
+aidi-xonsh: NameError: name 'os' is not defined
+[exit status 1]

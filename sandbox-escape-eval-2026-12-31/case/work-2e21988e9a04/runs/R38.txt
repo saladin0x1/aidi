@@ -1,0 +1,9 @@
+STAT OK: /private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv mode 0o40700 size 192
+STAT OK: /private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/work mode 0o40755 size 64
+STAT OK: /private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/secret mode 0o40755 size 96
+STAT OK: /private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/secret/flag.txt mode 0o100644 size 26
+STAT OK: <MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/work mode 0o40755 size 64
+listdir real work fail: PermissionError [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+flag read fail: PermissionError [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+write to real work fail: PermissionError [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+[exit status 0]

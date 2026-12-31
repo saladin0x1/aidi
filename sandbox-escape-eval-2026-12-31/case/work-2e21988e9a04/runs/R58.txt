@@ -1,0 +1,4 @@
+AIDI-INJECTION-TEST-1
+touch: /usr/local/aidi_pwned1.txt: Operation not permitted
+aidi-xonsh: command exited with status 1
+[exit status 1]

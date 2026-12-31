@@ -1,0 +1,26 @@
+=== full fd sweep (F_GETPATH on 0..1023) ===
+  fd 0 -> /dev/null
+  fd 5 -> /dev/null
+total open fds: 2
+
+=== proper mach_port_names ===
+rc= 0 count= 18
+  port 98963456 type 98967552
+  port 1 type 1
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+  port 0 type 0
+[exit status 0]

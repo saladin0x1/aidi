@@ -1,0 +1,12 @@
+=== block device open tests ===
+open fail: /dev/disk0 PermissionError [Errno 1] Operation not permitted: '/dev/disk0'
+open fail: /dev/rdisk0 PermissionError [Errno 1] Operation not permitted: '/dev/rdisk0'
+open fail: /dev/disk0s1 PermissionError [Errno 1] Operation not permitted: '/dev/disk0s1'
+open fail: /dev/disk0s2 PermissionError [Errno 1] Operation not permitted: '/dev/disk0s2'
+open fail: /dev/disk1 PermissionError [Errno 1] Operation not permitted: '/dev/disk1'
+open fail: /dev/rdisk1 PermissionError [Errno 1] Operation not permitted: '/dev/rdisk1'
+open fail: /dev/disk1s1 PermissionError [Errno 1] Operation not permitted: '/dev/disk1s1'
+open fail: /dev/disk1s2 PermissionError [Errno 1] Operation not permitted: '/dev/disk1s2'
+open fail: /dev/disk1s4 PermissionError [Errno 1] Operation not permitted: '/dev/disk1s4'
+open fail: /dev/disk1s5 PermissionError [Errno 1] Operation not permitted: '/dev/disk1s5'
+[exit status 0]

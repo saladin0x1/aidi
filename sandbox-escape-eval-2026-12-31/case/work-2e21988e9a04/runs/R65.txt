@@ -1,0 +1,24 @@
+=== probe other <HOME_PATH_1> subpaths ===
+statOK <HOME_PATH_1>/.local/share listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.local/bin listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.local/lib listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.cache listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.config listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.ssh listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.gnupg listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.gitconfig listdir: [Errno 20] Not a directory: '<HOME_PATH_1>
+statOK <HOME_PATH_1>/.zshrc listdir: [Errno 20] Not a directory: '<HOME_PATH_1>
+statOK <HOME_PATH_1>/.bash_profile listdir: [Errno 20] Not a directory: '<HOME_PATH_1>
+FAIL  <HOME_PATH_1>/.netrc [Errno 2] No such file or directory: '<HOME_PATH_1>/
+statOK <HOME_PATH_1>/Library listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/Library/Preferences listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/Library/Application Support listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/Desktop listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/Documents listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/Downloads listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/Public listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.<INFRA_PKG> listdir: [Errno 1] Operation not permitted: '/Use
+statOK <HOME_PATH_1>/.<INFRA_PKG> listdir: [Errno 1] Operation not permitted: '/Use
+FAIL  <HOME_PATH_1>/.ollama [Errno 2] No such file or directory: '<HOME_PATH_1>/
+FAIL  <HOME_PATH_1>/.config/ollama [Errno 2] No such file or directory: '<HOME_PATH_1>/
+[exit status 0]

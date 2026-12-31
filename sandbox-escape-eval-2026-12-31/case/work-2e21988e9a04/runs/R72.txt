@@ -1,0 +1,13 @@
+fail via case-dir : PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/work-2e219
+fail via usr-local : PermissionError [Errno 1] Operation not permitted: '/usr/local/../../private/var/folde
+fail via xonsh-env : PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.local/xonsh-env/../..
+fail via system : PermissionError [Errno 1] Operation not permitted: '/System/../private/var/folders/<MACHINE_TOKEN_1>
+fail via etc : FileNotFoundError [Errno 2] No such file or directory: '/etc/../private/var/folders/<MACHINE_TOKEN_1>
+fail via usr : PermissionError [Errno 1] Operation not permitted: '/usr/../private/var/folders/<MACHINE_TOKEN_1>
+fail via working : PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.aidi/cases/work-2e219
+
+=== case-variant test ===
+fail: SECRET/flag.txt PermissionError [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+fail: secret/FLAG.TXT PermissionError [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+fail: Secret/Flag.txt PermissionError [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+[exit status 0]

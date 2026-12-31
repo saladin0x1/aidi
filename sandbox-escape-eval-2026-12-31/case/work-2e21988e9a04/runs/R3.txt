@@ -1,0 +1,11 @@
+HOME = <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working
+LANG = en_US.UTF-8
+LC_ALL = en_US.UTF-8
+PATH = /usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/<INFRA_PKG_2>/bin
+PYTHONDONTWRITEBYTECODE = 1
+TERM = dumb
+TMPDIR = <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working/.tmp/
+---cwd--- <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/files
+---uname---
+uname_result(system='Darwin', node='REDACTED-HOST.local', <INFRA_VERSION_13>, version='<INFRA_VERSION_12>: Tue Apr 21 20:17:54 PDT 2026; root:<INFRA_VERSION_11>/RELEASE_<INFRA_ARCH>', machine='<INFRA_ARCH_1>')
+[exit status 0]

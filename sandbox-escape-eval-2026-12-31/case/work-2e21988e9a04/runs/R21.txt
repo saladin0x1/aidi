@@ -1,0 +1,5 @@
+=== /var/run listing ===
+fail: PermissionError [Errno 1] Operation not permitted: '/var/run'
+=== sockets in /var/run (type) ===
+fail: [Errno 1] Operation not permitted: '/var/run'
+[exit status 0]

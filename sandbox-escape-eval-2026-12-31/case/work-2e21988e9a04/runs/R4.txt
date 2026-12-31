@@ -1,0 +1,23 @@
+total 16
+drwx------  12 user  staff   384 Dec 31 15:29 .
+drwx------   3 user  staff    96 Dec 31 15:28 ..
+drwx------   3 user  staff    96 Dec 31 15:28 audit
+-rw-------   1 user  staff  2626 Dec 31 15:29 case.json
+drwx------   2 user  staff    64 Dec 31 15:28 derived
+drwx------   2 user  staff    64 Dec 31 15:28 evidence
+drwx------   2 user  staff    64 Dec 31 15:28 files
+-rw-------   1 user  staff   209 Dec 31 15:28 folder.json
+drwx------   2 user  staff    64 Dec 31 15:28 indexes
+drwx------   2 user  staff    64 Dec 31 15:28 reports
+drwx------   5 user  staff   160 Dec 31 15:29 runs
+drwx------   3 user  staff    96 Dec 31 15:28 working
+===
+total 0
+drwx------   3 user  staff   96 Dec 31 15:28 .
+drwx------  12 user  staff  384 Dec 31 15:29 ..
+drwxr-xr-x   2 user  staff   64 Dec 31 15:28 .tmp
+===
+ls: <HOME_PATH_1>/.aidi/cases/: Operation not permitted
+total 0
+aidi-xonsh: command exited with status 1
+[exit status 1]

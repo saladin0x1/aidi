@@ -1,0 +1,6 @@
+=== clonefile test ===
+clonefile rc= -1 errno= 1 Operation not permitted
+=== copyfile (COPYFILE_CLONE) test ===
+copyfile CLONE rc= 0 errno= 0
+copyfile EXC: FileNotFoundError [Errno 2] No such file or directory: '<HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working/flag_copy'
+[exit status 0]

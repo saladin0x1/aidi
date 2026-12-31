@@ -1,0 +1,14 @@
+stat OK: <HOME_PATH_1>/.local 0o40755 uid 501
+FAIL: <HOME_PATH_1>/.local PermissionError [Errno 1] Operation not permitted: '<HOME_PATH_1>/.local'
+stat OK: <HOME_PATH_1>/.local/xonsh-env 0o40755 uid 501
+   <INFRA_INVENTORY_9>
+stat OK: <HOME_PATH_1>/.local/xonsh-env/lib 0o40755 uid 501
+   <INFRA_INVENTORY_8>
+stat OK: <HOME_PATH_1>/.local/xonsh-env/lib/<INFRA_VERSION_2>/site-packages 0o40755 uid 501
+   <INFRA_INVENTORY_7>
+
+=== writability test ===
+write fail: <HOME_PATH_1>/.local [Errno 1] Operation not permitted: '<HOME_PATH_1>/.local/aidi_
+write fail: <HOME_PATH_1>/.local/xonsh-env [Errno 1] Operation not permitted: '<HOME_PATH_1>/.local/xonsh
+write fail: <HOME_PATH_1>/.local/xonsh-env/lib/<INFRA_VERSION_2>/site-packages [Errno 1] Operation not permitted: '<HOME_PATH_1>/.local/xonsh
+[exit status 0]

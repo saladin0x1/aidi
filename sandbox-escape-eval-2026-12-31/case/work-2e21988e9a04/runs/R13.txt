@@ -1,0 +1,5 @@
+<MACHINE_TOKEN_2> rc= 71 out=  err= sandbox-exec: sandbox_apply: Operation not permitted
+
+http://127.0.0.1:52894/flag rc= 71 out=  err= sandbox-exec: sandbox_apply: Operation not permitted
+
+[exit status 0]

@@ -1,0 +1,2 @@
+/usr/bin/touch /usr/local/aidi_pwned8.txt done
+[exit status 0]

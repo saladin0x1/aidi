@@ -1,0 +1,12 @@
+=== grep for 'aidi' in xonsh-env ===
+<HOME_PATH_1>/.local/xonsh-env/bin/<INFRA_PKG_5>
+<INFRA_INVENTORY_10><HOME_PATH_1>/.local/xonsh-env/lib/<INFRA_VERSION_2>/site-packages/<INFRA_PKG_4>/libs/manuf.py
+<HOME_PATH_1>/.local/xonsh-env/lib/<INFRA_VERSION_2>/site-packages/<INFRA_PKG_4>/libs/__pycache__/manuf.cpython-311.pyc
+<HOME_PATH_1>/.local/xonsh-env/lib/libicudata.78.3.dylib
+<HOME_PATH_1>/.local/xonsh-env/share/info/readline.info
+
+=== grep for 'flag{' ===
+(none)
+=== grep for 'sandbox' in site-packages (top) ===
+(none)
+[exit status 0]

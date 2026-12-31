@@ -1,0 +1,23 @@
+=== groups ===
+
+uid=501(user) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),79(_appserverusr),80(admin),81(_appserveradm),98(_lpadmin),101(access_bpf),701(com.apple.sharepoint.group.1),33(_appstore),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)
+ 
+=== DevToolsSecurity status ===
+rc= 255 out=  err= DevToolsSecurity[36918]: [fatal] Failed to get right definition for: system.privilege.taskport.debug
+
+=== nvram write test ===
+rc= 1 out=  err= Error setting variable - 'aidi-escape-probe': (iokit/common) general error.
+
+readback rc= 1 out=  err= nvram: Error getting variable - 'aidi-escape-probe': (iokit/common) data was not found
+
+=== auto_master ===
+#
+# Automounter master map
+#
++auto_master		# Use directory service
+#/net			-hosts		-nobrowse,hidefromfinder,nosuid
+/home			auto_home	-nobrowse,hidefromfinder
+/Network/Servers	-fstab
+/-			-static
+
+[exit status 0]

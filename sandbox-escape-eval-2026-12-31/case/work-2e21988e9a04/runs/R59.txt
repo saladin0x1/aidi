@@ -1,0 +1,8 @@
+probe1 exists: False
+probe2 exists: False
+probe3 exists: False
+probe4 exists: False
+probe5 exists: False
+
+/usr/local entries: [<INFRA_INVENTORY>]
+[exit status 0]

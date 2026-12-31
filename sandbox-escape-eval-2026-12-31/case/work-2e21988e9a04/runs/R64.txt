@@ -1,0 +1,13 @@
+=== full site-packages listing ===
+128 entries
+[<INFRA_INVENTORY>]
+
+=== bin ===
+[<INFRA_INVENTORY>]
+
+=== xbin ===
+['xbin-add', 'xbin-del', 'xbin-hidden', 'xbin-list', 'xbin-python', 'xbin-xonsh', 'xmamba.xsh', 'xonsh']
+
+=== pkgs (<INFRA_PKG_1> cache) sample ===
+['cache', 'https', 'urls.txt']
+[exit status 0]

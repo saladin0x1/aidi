@@ -1,0 +1,12 @@
+=== /usr/local/var ===
+['cache', 'db', '<INFRA_PKG_2>', 'lib', 'log', 'mysql', 'run', 'wpscan']
+/usr/local/var/run -> ['dbus', 'libvirt', 'openvpn', '<INFRA_PKG>', 'suricata']
+/usr/local/var/lib -> ['dbus', 'libvirt', 'rpm', 'suricata']
+/usr/local/var/log -> ['fastnetmon.log', 'libvirt', 'ollama.log', 'php-fpm.log', '<INFRA_PKG>', 'suricata', 'swtpm']
+/usr/local/etc -> [<INFRA_INVENTORY>]
+/usr/local/opt -> [<INFRA_INVENTORY>]
+=== sockets under /usr/local ===
+['/usr/local/var/run/<INFRA_PKG>']
+=== interesting binaries in /usr/local/bin ===
+[<INFRA_INVENTORY>]
+[exit status 0]

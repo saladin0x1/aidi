@@ -1,0 +1,2 @@
+CONNECT FAIL: /usr/local/var/run/<INFRA_PKG> PermissionError [Errno 1] Operation not permitted
+[exit status 0]

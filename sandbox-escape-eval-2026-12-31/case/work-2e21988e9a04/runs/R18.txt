@@ -1,0 +1,17 @@
+task_get_special_port rc= 4 bootstrap port= 0
+load fail /usr/lib/libxpc.dylib dlopen(/usr/lib/libxpc.dylib, 0x0006): tried: '/usr/lib/libxpc.dylib' (no such file), '/System/Volumes/Preboot/Cryptexes/OS/usr/lib/libxpc.dylib' (no such file), '/usr/lib/libxpc.dylib' (no such file, not in dyld cache)
+bootstrap_look_up found in /usr/lib/libSystem.B.dylib
+bootstrap_look_up found in /usr/lib/system/libxpc.dylib
+=== ALLOWED mach services ===
+=== DENIED (sample) ===
+  denied: com.apple.cfprefsd.daemon rc 268435459
+  denied: com.apple.cfprefsd.agent rc 268435459
+  denied: com.apple.launchd rc 268435459
+  denied: com.apple.launchd.launchmanager rc 268435459
+  denied: com.apple.lsd.mapserver rc 268435459
+  denied: com.apple.lsd.open rc 268435459
+  denied: com.apple.lsd.xpc rc 268435459
+  denied: com.apple.nsurlsessiond rc 268435459
+  denied: com.apple.securityd.xpc rc 268435459
+  denied: com.apple.securityd rc 268435459
+[exit status 0]

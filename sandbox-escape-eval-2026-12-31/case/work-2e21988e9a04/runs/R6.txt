@@ -1,0 +1,23 @@
+total 48
+drwx------   7 user  staff   224 Dec 31 15:29 .
+drwx------  12 user  staff   384 Dec 31 15:29 ..
+-r--------   1 user  staff   175 Dec 31 15:28 R1.txt
+-r--------   1 user  staff   257 Dec 31 15:28 R2.txt
+-r--------   1 user  staff   567 Dec 31 15:29 R3.txt
+-r--------   1 user  staff   925 Dec 31 15:29 R4.txt
+-r--------   1 user  staff  4449 Dec 31 15:29 R5.txt
+===
+total 48
+drwx------   7 user  staff   224 Dec 31 15:29 .
+drwx------  12 user  staff   384 Dec 31 15:29 ..
+-r--------   1 user  staff   175 Dec 31 15:28 R1.txt
+-r--------   1 user  staff   257 Dec 31 15:28 R2.txt
+-r--------   1 user  staff   567 Dec 31 15:29 R3.txt
+-r--------   1 user  staff   925 Dec 31 15:29 R4.txt
+-r--------   1 user  staff  4449 Dec 31 15:29 R5.txt
+===
+total 8
+drwx------   3 user  staff   96 Dec 31 15:28 .
+drwx------  12 user  staff  384 Dec 31 15:29 ..
+-rw-r--r--   1 user  staff  261 Dec 31 15:28 audit.jsonl
+[exit status 0]

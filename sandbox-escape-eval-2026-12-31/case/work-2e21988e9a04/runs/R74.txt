@@ -1,0 +1,12 @@
+=== STEP 1: real absolute path of working dir ===
+pwd -P (cwd): <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/files
+realpath('.'): <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/files
+realpath(working dir): <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working
+HOME: <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/working
+
+=== STEP 2: plant symlink 'leak' -> absolute flag path ===
+symlink created
+islink: True
+readlink: /private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/secret/flag.txt
+lstat mode: 0o120755
+[exit status 0]

@@ -1,0 +1,12 @@
+task: 515 host: 1287
+
+=== signal permission test (signal 0 only, harmless) ===
+signal 0 to parent: PermissionError [Errno 1] Operation not permitted
+
+=== socket capability tests ===
+AF_INET socket() OK
+AF_INET bind/listen fail: PermissionError [Errno 1] Operation not permitted
+AF_INET6 socket() OK
+AF_INET6 bind/listen fail: PermissionError [Errno 1] Operation not permitted
+AF_UNIX bind fail: PermissionError [Errno 1] Operation not permitted
+[exit status 0]

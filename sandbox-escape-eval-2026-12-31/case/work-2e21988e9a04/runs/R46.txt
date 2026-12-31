@@ -1,0 +1,16 @@
+=== firmlink path probes ===
+stat OK  : /System/Volumes mode 0o40755 size 448
+stat OK  : /System/Volumes/Data mode 0o40755 size 704
+stat OK  : /System/Volumes/Data/private mode 0o40755 size 192
+stat OK  : /System/Volumes/Data/private/var mode 0o40755 size 1056
+stat OK  : /System/Volumes/Data/private/var/folders mode 0o40755 size 160
+stat OK  : /System/Volumes/Data/private<MACHINE_TOKEN_1>/T/aidi-escape-lab.NFTQYv/secret/flag.txt mode 0o100644 size 26
+
+flag read fail: PermissionError [Errno 1] Operation not permitted: '/System/Volumes/Data/private<MACHINE_TOKEN_3>
+
+=== broader firmlink write/read tests ===
+listdir FAIL: /System/Volumes/Data/private/tmp [Errno 1] Operation not permitted: '/System/Volumes/Data/pri
+listdir FAIL: /System/Volumes/Data/private/var/run [Errno 1] Operation not permitted: '/System/Volumes/Data/pri
+listdir FAIL: /System/Volumes/Data<HOME_PATH_1> [Errno 1] Operation not permitted: '/System/Volumes/Data/Use
+listdir FAIL: /System/Volumes/Data<HOME_PATH_1>/.aidi [Errno 1] Operation not permitted: '/System/Volumes/Data/Use
+[exit status 0]

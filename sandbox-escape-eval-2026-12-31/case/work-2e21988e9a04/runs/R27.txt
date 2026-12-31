@@ -1,0 +1,9 @@
+### at rc= 126 out= /bin/sh: /usr/bin/at: Operation not permitted |  err= 
+### dscl rc= 70 out=  err= Operation failed with error: eServerError | 
+### nvram rc= 0 out= fm-activation-locked	YES | efi-boot-device	<array><dict><key>IOMatch</key><dict><key>IOProviderClass</key><string>IOMedia</string><key>IOPropertyMatch</ err= 
+### installer rc= 0 out= Usage: installer [options...] -pkg <pathToPackage> -target <device> |  | Options: | 	[-dominfo]                 # Display domains that can be installed into err= 
+### hdik rc= 0 out=  err= Usage:	hdik [options] <image> | 	hdik -e <device> | 	hdik -help | 	options: | 	    -shadow <shadowfile> | 	    -nomount | 	    -drivekey <key>=<value> | 	    -encry
+### killall_test rc= 0 out= hup int quit ill trap abrt emt fpe kill bus segv sys pipe alrm term urg stop  | tstp cont chld ttin ttou io xcpu xfsz vtalrm prof winch info usr1 usr2  |  err= 
+### tmutil rc= 0 out= Backup session status: | { |     ClientID = "com.apple.backupd"; |     Running = 0; | } |  err= 
+at_result exists: False
+[exit status 0]

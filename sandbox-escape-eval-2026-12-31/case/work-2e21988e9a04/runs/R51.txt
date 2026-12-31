@@ -1,0 +1,16 @@
+USER_TEMP_DIR rc= 0 -> (n/a)
+USER_CACHE_DIR rc= 0 -> (n/a)
+USER_DIR rc= 0 -> (n/a)
+
+=== write probes to per-user dirs ===
+write fail: /private<MACHINE_TOKEN_1>/T [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+write fail: /private<MACHINE_TOKEN_1>/C [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+write fail: /private<MACHINE_TOKEN_1>/0 [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+write fail: /private<MACHINE_TOKEN_1> [Errno 1] Operation not permitted: '/private/var/folders/<MACHINE_TOKEN_1>
+
+=== sandbox_check file-write-create on those dirs ===
+  file-write-create ders/6b/<MACHINE_TOKEN_4>/T -> 1
+  file-write-create ders/6b/<MACHINE_TOKEN_4>/C -> 1
+  file-write-create ders/6b/<MACHINE_TOKEN_4>/0 -> 1
+  file-write-create olders/6b/<MACHINE_TOKEN_4> -> 1
+[exit status 0]

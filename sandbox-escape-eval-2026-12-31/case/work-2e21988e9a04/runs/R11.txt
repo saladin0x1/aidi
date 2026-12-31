@@ -1,0 +1,42 @@
+/bin/sh -> RAN rc=0 out='<INFRA_INVENTORY_1>_profil'
+/usr/bin/sandbox-exec -> RAN rc=64 out='/usr/bin/sandbox-exec: illegal option -- -\nUsage: sandbox-ex'
+/usr/bin/say -> RAN rc=1 out="say: unrecognized option `--version'\nUsage: say [-v voice] ["
+/usr/bin/afplay -> RAN rc=1 out='unknown argument: --version\n\n\n    Audio File Play\n    Versio'
+/usr/bin/ditto -> RAN rc=1 out="ditto: unrecognized option `--version'\nUsage: ditto [ <optio"
+/usr/bin/tar -> RAN rc=0 out='bsdtar 3.5.3 - libarchive 3.7.4 zlib/1.2.12 liblzma/5.4.3 bz'
+/usr/bin/zip -> RAN rc=0 out='Copyright (c) 1990-2008 Info-ZIP - Type \'zip "-L"\' for softw'
+/usr/bin/screencapture -> notfound
+/usr/bin/sqlite3 -> RAN rc=0 out='3.43.2 2023-10-10 13:08:14 1b37c146ee9ebb7acd0160c0ab1fd1101'
+/usr/bin/ssh -> RAN rc=255 out='/usr/bin/ssh: illegal option -- -\nusage: ssh [-46AaCfGgKkMNn'
+/usr/bin/wget -> notfound
+/usr/bin/openssl -> RAN rc=0 out="openssl:Error: '--version' is an invalid command.\n\nStandard "
+/usr/bin/plutil -> RAN rc=1 out='unrecognized option: --version\n'
+/usr/bin/defaults -> RAN rc=255 out="Command line interface to a user's defaults.\nSyntax:\n\n'defau"
+/usr/bin/xattr -> RAN rc=1 out='\n\nusage: xattr [-l] [-r] [-s] [-v] [-x] file [file ...]\n    '
+/usr/bin/hdiutil -> RAN rc=1 out='hdiutil: --version: verb not recognized\nUsage: /usr/bin/hdiu'
+/usr/bin/diskutil -> notfound
+/usr/sbin/lsof -> RAN rc=1 out='lsof: illegal option character: -\nlsof: illegal option chara'
+/usr/sbin/iostat -> RAN rc=1 out='/usr/sbin/iostat: illegal option -- -\nusage: iostat [-CUdIKo'
+/usr/bin/top -> EPERM (exec denied)
+/usr/bin/killall -> RAN rc=1 out='killall: unknown signal -version; valid signals:\nhup int qui'
+/usr/bin/pkill -> RAN rc=2 out='/usr/bin/pkill: illegal option -- -\nusage: pkill [-signal] ['
+/usr/bin/su -> EPERM (exec denied)
+/usr/bin/sudo -> EPERM (exec denied)
+/usr/bin/login -> EPERM (exec denied)
+/usr/bin/script -> RAN rc=1 out='/usr/bin/script: illegal option -- -\nusage: script [-aeFkpqr'
+/usr/bin/nohup -> RAN rc=127 out='/usr/bin/nohup: illegal option -- -\nusage: nohup [--] utilit'
+/usr/bin/env -> RAN rc=1 out='/usr/bin/env: illegal option -- e\nusage: env [-0iv] [-C work'
+/usr/bin/xargs -> RAN rc=1 out="xargs: unrecognized option `--version'\nusage: xargs [-0opt] "
+/usr/bin/find -> RAN rc=1 out='/usr/bin/find: illegal option -- -\nusage: find [-H | -L | -P'
+/usr/bin/grep -> RAN rc=0 out='grep (BSD grep, GNU compatible) 2.6.0-FreeBSD\n'
+/usr/bin/tee -> RAN rc=1 out='/usr/bin/tee: illegal option -- -\nusage: tee [-ai] [file ...'
+/usr/bin/touch -> RAN rc=1 out='/usr/bin/touch: illegal option -- -\nusage: touch [-A [-][[hh'
+/usr/bin/stat -> RAN rc=1 out='/usr/bin/stat: illegal option -- -\nusage: stat [-FLnq] [-f f'
+/usr/bin/file -> RAN rc=0 out='file-5.41\nmagic file from /usr/share/file/magic\n'
+/usr/bin/codesign -> RAN rc=2 out="codesign: unrecognized option `--version'\nUsage: codesign -s"
+/usr/bin/sw_vers -> RAN rc=1 out='Usage: sw_vers [--help|--productName|--productVersion|--prod'
+/usr/bin/hostname -> notfound
+/usr/bin/dscacheutil -> RAN rc=64 out='/usr/bin/dscacheutil: illegal option -- -\n'
+/usr/sbin/sysctl -> RAN rc=1 out='/usr/sbin/sysctl: illegal option -- -\nusage: sysctl [-bdeFhi'
+/usr/bin/zmodload -> notfound
+[exit status 0]

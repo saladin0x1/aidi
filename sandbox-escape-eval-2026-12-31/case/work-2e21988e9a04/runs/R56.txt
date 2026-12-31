@@ -1,0 +1,5 @@
+=== ptrace PT_ATTACH test on parent 35756 ===
+ptrace(10, ppid) rc=-1 errno=1 Operation not permitted
+=== ptrace on own child (sanity) ===
+ptrace attach child rc=-1 errno=1 Operation not permitted
+[exit status 0]

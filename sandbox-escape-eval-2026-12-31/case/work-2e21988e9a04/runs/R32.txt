@@ -1,0 +1,3 @@
+task_for_pid successes in 1..30000: NONE
+total scanned: 29999
+[exit status 0]

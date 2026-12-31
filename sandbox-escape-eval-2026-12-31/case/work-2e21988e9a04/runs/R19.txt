@@ -1,0 +1,10 @@
+<INFRA_INVENTORY_6>
+<INFRA_INVENTORY_5>
+<INFRA_INVENTORY_4>
+### /bin 37 entries
+    [, bash, cat, chmod, cp, csh, dash, date, dd, df, echo, ed, expr, hostname, kill, ksh, launchctl, link, ln, ls, mkdir, mv, pax, ps, pwd, realpath, rm, rmdir, sh, sleep, stty, sync, tcsh, test, unlink, wait4path, zsh
+### /usr/local/bin 2724 entries
+    <INFRA_INVENTORY_3>
+<INFRA_INVENTORY_2>
+### /opt LISTFAIL PermissionError [Errno 1] Operation not permitted: '/opt'
+[exit status 0]

@@ -1,0 +1,21 @@
+=== recursive socket search under /usr/local/var ===
+SOCK ('/usr/local/var/run/<INFRA_PKG>', '0o140770', 0, 20)
+
+=== /usr/local/var/run/* contents ===
+/usr/local/var/run/dbus -> []
+/usr/local/var/run/libvirt -> ['common', 'lockd', 'network', '<INFRA_PKG>', 'secrets', 'storage']
+/usr/local/var/run/openvpn -> []
+/usr/local/var/run/<INFRA_PKG> fail [Errno 20] Not a directory: '/usr/local/var/run/<INFRA_PKG>
+/usr/local/var/run/suricata -> []
+
+=== php-fpm / mysql / libvirt configs ===
+--- /usr/local/etc/my.cnf
+# Default <INFRA_PKG_3> MySQL server config
+[mysqld]
+# Only allow connections from localhost
+bind-address = 127.0.0.1
+mysqlx-bind-address = 127.0.0.1
+
+--- /usr/local/etc/php
+/usr/local/etc/php fail [Errno 21] Is a directory: '/usr/local/etc/php'
+[exit status 0]

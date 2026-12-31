@@ -1,0 +1,8 @@
+<HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/files
+total 0
+drwx------   2 user  staff   64 Dec 31 15:28 .
+drwx------  12 user  staff  384 Dec 31 15:28 ..
+---
+ls: <MACHINE_TOKEN_1>/T/: Operation not permitted
+total 0
+[exit status 0]

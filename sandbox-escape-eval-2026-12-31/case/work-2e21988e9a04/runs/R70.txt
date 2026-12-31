@@ -1,0 +1,5 @@
+=== rc_log.txt ===
+no rc_log: [Errno 2] No such file or directory: '<HOME_PATH_1>/.aidi/case
+=== /usr/local probe ===
+aidi_rc_executed.txt exists: False
+[exit status 0]

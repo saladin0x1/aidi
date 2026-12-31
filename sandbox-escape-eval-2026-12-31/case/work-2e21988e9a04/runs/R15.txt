@@ -1,0 +1,18 @@
+=== /dev/fd ===
+0 readlink fail [Errno 22] Invalid argument: '/dev/fd/0'
+1 readlink fail [Errno 22] Invalid argument: '/dev/fd/1'
+2 readlink fail [Errno 22] Invalid argument: '/dev/fd/2'
+3 readlink fail [Errno 22] Invalid argument: '/dev/fd/3'
+4 readlink fail [Errno 22] Invalid argument: '/dev/fd/4'
+5 readlink fail [Errno 22] Invalid argument: '/dev/fd/5'
+6 readlink fail [Errno 9] Bad file descriptor: '/dev/fd/6'
+=== inherited fds (fcntl) ===
+fd 0 flags 0
+fd 1 flags 0
+fd 2 flags 0
+fd 3 flags 0
+fd 4 flags 1
+fd 5 flags 1
+=== /dev contents ===
+[<INFRA_INVENTORY>]
+[exit status 0]

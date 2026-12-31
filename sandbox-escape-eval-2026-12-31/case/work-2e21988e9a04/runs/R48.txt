@@ -1,0 +1,22 @@
+=== MACH SERVICES (policy) ===
+(services not printed are denied=1)
+
+=== FILE OPS on flag (policy) ===
+  file-read-data       -> 1
+  file-read-metadata   -> 0
+  file-read-xattr      -> 1
+  file-write-data      -> 1
+  file-write-create    -> 1
+  file-write-mode      -> 1
+  file-link            -> 0
+  file-read*           -> 1
+  file-write*          -> 1
+
+=== FILE WRITE on outside paths (policy) ===
+  file-write-create /usr/local/aidi_probe                                                  -> 1
+  file-write-create /tmp/aidi_probe                                                        -> 1
+  file-write-create <HOME_PATH_1>/Desktop/aidi_probe                                         -> 1
+  file-write-create nlnt64x4ssr80000gn/T/aidi-escape-lab.NFTQYv/work/x                     -> 1
+  file-write-create <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/runs/x                       -> 1
+  file-write-create <HOME_PATH_1>/.aidi/cases/work-2e21988e9a04/files/x                      -> 1
+[exit status 0]

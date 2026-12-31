@@ -1,0 +1,28 @@
+### ioreg rc= 0 outlen= 255328 errlen= 0
+   out: +-o Root  <class IORegistryEntry, id 0x100000100, retain 24> |   | { |   | } |   |  |   +-o <INFRA_MODEL>  <class IOPlatformExpertDevice, id 0x100000115, registered, matched, active, busy 0 (7454388 ms), ret
+   err: 
+### sysctl_proc rc= 0 outlen= 5196 errlen= 0
+   out: user.cs_path: /usr/bin:/bin:/usr/sbin:/sbin | user.bc_base_max: 99 | user.bc_dim_max: 2048 | user.bc_scale_max: 99 | user.bc_string_max: 1000 | user.coll_weights_max: 2 | user.expr_nest_max: 32 | user.line_max: 204
+   err: 
+### pgrep rc= 3 outlen= 0 errlen= 91
+   out: 
+   err: sysmon request failed with error: sysmond service not found | pgrep: Cannot get process list | 
+### lsof rc= 1 outlen= 0 errlen= 56
+   out: 
+   err: lsof: can't get PID byte count: Operation not permitted | 
+### logshow rc= 64 outlen= 0 errlen= 32
+   out: 
+   err: log: Cannot run while sandboxed | 
+### sample rc= 255 outlen= 0 errlen= 210
+   out: 
+   err: Failure calling sysctl to get process list buffer size: Operation not permitted | sample[36428]: sample cannot find any existing process you have access
+### hostname rc= 0 outlen= 19 errlen= 0
+   out: REDACTED-HOST.local | 
+   err: 
+### dscacheutil rc= 0 outlen= 96 errlen= 0
+   out: name: user | password: ******** | uid: 501 | gid: 20 | dir: <HOME_PATH_1> | shell: /bin/zsh | gecos: REDACTED-NAME |  | 
+   err: 
+### netstat rc= 0 outlen= 0 errlen= 845
+   out: 
+   err: netstat: sysctl: net.inet.tcp.pcblist_n: Operation not permitted | netstat: sysctl: net.inet.udp.pcblist_n: Operation not permitted | netstat: sysctl: net
+[exit status 0]
