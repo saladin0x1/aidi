@@ -226,8 +226,17 @@ Last updated 2026-12-29.
      `packages/mcp/src/oauth/callback.ts`, with the upstream regression test.
      Not sent upstream: the fix is already in Pi's `main`, so there is nothing
      to contribute for this bug.
-- **Done when:** the other commits since the fork have been read rather than
-  searched. (Both security fixes found by title search are now ported.)
+- **Reviewed 2027-01-01:** read the security-relevant fixes, not just their
+  titles, across every in-scope package (`agent`, `ai`, `codemode`,
+  `coding-agent`, `mcp`, `schema`, `telemetry`, `tui`; `chord`, `durable`,
+  `env`, `evals` were not forked). They cluster in `mcp` and `coding-agent`;
+  `agent`, `codemode`, `schema`, and `telemetry` have none. Audited the current
+  `mcp` hot spots (`lines`, `output-limit`, `jsonrpc`, `stdio`) line by line for
+  an unpatched bug to send upstream: none found -- those files are hardened in
+  Pi's `main`. The mcp fixes our fork still lacks are tracked as B35.
+- **Done when:** the remaining `coding-agent` path-handling fixes are read and
+  either ported or noted as not applicable (our grep/find are sandboxed and our
+  read path differs), and B35 is closed.
 
 ### B24. Score Windows files
 
@@ -322,6 +331,25 @@ home folder or reach the network, a VM still boots, and a test proves both.
   policy, the permission gate, or audit (AGENTS.md: prompts and UI guide
   analysis, they do not change permissions).
 - **Not now.** Future.
+
+### B35. Port the mcp robustness fixes the B21 review found
+
+- **Why:** reading upstream since the fork (B21) found fixes to the mcp package
+  that our fork lacks. MCP is off by default under the hardened launcher, so
+  these sit on a dormant path, but the fork should still carry them.
+- **Found 2027-01-01:**
+  1. `11fa0516c` ends `StdioTransport.close()` at its deadline when the server
+     keeps its pipes open, by destroying stdout and stderr on the SIGKILL timer.
+     Confirmed missing in our `stdio.ts`: `close()` can hang on such a server.
+  2. `99b4e678e` ends the process group of a server that exited on its own, so a
+     wrapper's orphaned children are not left behind. Check our parity first.
+  3. `502cda253` reverts the URI label before an embedded image resource. Read
+     the change before porting.
+  4. `06034b155` kills stdio server trees on Windows when the host exits without
+     closing them. Out of scope (macOS only); record the decision to skip it.
+- **Done when:** each in-scope fix is ported with its upstream SHA recorded, or
+  an ADR note says why it was declined, and the mcp oauth and transport tests
+  pass. B21 fix #2 (`22444492a`) is already ported; this item tracks the rest.
 
 ## Done
 
