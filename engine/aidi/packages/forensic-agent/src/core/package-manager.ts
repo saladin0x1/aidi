@@ -65,7 +65,7 @@ const GIT_PROMPT_FAILURE =
 	/terminal prompts disabled|could not read (Username|Password)|Permission denied \(publickey|Host key verification failed|passphrase/i;
 
 const GIT_CREDENTIALS_HINT =
-	"git cannot ask for a password or passphrase while pi runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `pi install <source>`.";
+	"git cannot ask for a password or passphrase while aidi runs. Set up a git credential helper or an ssh agent, or fetch the package from the shell once so git caches the credentials, then load it with `aidi -e <path>`.";
 
 /** Make git and ssh fail instead of prompting on the terminal, which a captured command cannot answer. */
 function getNonInteractiveGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
