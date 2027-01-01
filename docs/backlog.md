@@ -333,38 +333,15 @@ home folder or reach the network, a VM still boots, and a test proves both.
   analysis, they do not change permissions).
 - **Not now.** Future.
 
-### B33. Nit: wrapped code lines misalign under the strip gutter
-
-- **What.** In the approval prompt's expanded view, a code line wider than the
-  strip wraps, and the continuation starts at column 0 -- under the line-number
-  gutter -- instead of lining up under the code.
-- **Why.** The gutter and the code share one `Text` (`extension-selector.ts`,
-  `renderDescription`), so the wrap has no hanging indent. The misalignment
-  works against the gutter's whole point, which is to let the eye tell the lines
-  apart.
-- **Fix.** Render the gutter as a fixed-width column, or pre-wrap the code at
-  `width - gutterWidth - 2` and pad each continuation row by the gutter width.
-- **Not now.** Only the expanded view, only lines wider than the terminal; the
-  collapsed default and short commands are unaffected. Found by ultrareview.
-
-### B34. Nit: the blank row between strips doubles the expanded prompt height
-
-- **What.** Each code line is its own strip with a `Spacer(1)` before it, so an
-  N-line command takes about 2N rows in the expanded view. A long multi-line
-  command can run past the screen while the user is deciding whether to approve
-  it, scrolling the first lines off.
-- **Why.** The blank-row gap keeps the strips distinct
-  (`extension-selector.ts`, `renderDescription`); the permission gate passes the
-  whole command as `expandedCode` with no line cap (`permission-gate.ts`).
-- **Fix.** Keep the lines distinct without the gap -- alternate strip shades
-  (zebra) for N rows instead of 2N -- or drop the gap when the command is long.
-  The gapped look is a deliberate user choice, so this is a trade to weigh, not
-  a clear win.
-- **Not now.** Only the expanded view on long commands; the collapsed default is
-  one strip. Found by ultrareview.
-
 ## Done
 
+- **B33, wrapped command lines:** a command line wider than the strip now wraps
+  with a hanging indent, so continuation rows line up under the code, not the
+  gutter (`GutteredCodeStrip` in `extension-selector.ts`), 2027-01-01.
+- **B34, the blank row between strips:** the prompt drops the gap so a command
+  reads as one contiguous block, and a command longer than 12 lines is windowed
+  (wheel or PageUp/PageDown) so the options stay on screen
+  (`extension-selector.ts`), 2027-01-01.
 - **Reports:** the agent saves findings, writes a PDF report whose numbers are
   checked against saved tool answers, and reports back (ADR 0018), 2026-12-30.
 - **B2, the folder is the case:** `aidi` asks once per folder, files are hashed
