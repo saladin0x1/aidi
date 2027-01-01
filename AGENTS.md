@@ -40,10 +40,11 @@ Aïdi must use its own agent and session directories. Never inherit, read, copy,
 - `images/` — golden image recipes for guests; the images themselves live in `~/.aidi/images/` and are never committed.
 - `schemas/` — versioned schemas for profiles and persisted/exchanged data, including the `aidi-vmd` protocol.
 - `tests/fixtures/synthetic/` — generated or redistributable test evidence only.
+- `evals/` — recorded evaluation corpora of Aïdi's own behavior (a model driving the real harness against a controlled target); each corpus is defanged and carries a `MANIFEST.sha256` (ADR 0019).
 - `docs/architecture.md` — system boundaries and dependency direction.
 - `docs/decisions/` — architecture decision records.
 
-Do not place case evidence, malware, memory images, disk images, credentials, or analyst exports in the source tree.
+Do not place case evidence, malware, memory images, disk images, credentials, or analyst exports in the source tree. The one exception is a defanged evaluation corpus under `evals/` (or `tests/fixtures/synthetic/`): stripped of personal data and host/infrastructure fingerprints, carrying a `MANIFEST.sha256`, and holding no live malware, real evidence, or credentials (ADR 0019).
 
 ## Forensic invariants
 
