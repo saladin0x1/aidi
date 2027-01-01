@@ -213,8 +213,8 @@ const mcpConfigJson = obj(
 		),
 	},
 	{
-		title: "Pi MCP Servers",
-		description: "MCP server configuration for the pi coding agent (mcp.json).",
+		title: "Aïdi MCP Servers",
+		description: "MCP server configuration for the Aïdi coding agent (mcp.json).",
 	},
 );
 

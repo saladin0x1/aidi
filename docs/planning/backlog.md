@@ -62,13 +62,16 @@ Last updated 2027-01-01.
      session dir is fresh (pre-release), so the "read support for older
      sessions" the original item called for was intentionally skipped. The
      one behavioral consequence (a session written before the rename loses its
-     virtual-model router state on reload) is recorded in ADR 0002.
+     virtual-model router state on reload) is recorded in ADR 0002. Follow-up (later 2027-01-01): the
+     bash tool's session-env guideline and its `exposeSessionEnvironment`
+     doc comment still named `PI_*`, which step 3 had missed; both now
+     corrected to `AIDI_*`, with the two tests that pin the guideline.
   4. (partial) stale `.pi` path references in comments and messages fixed to
      `.aidi` (including the `aidi auth` help pointing at `~/.pi/agent/auth.json`
      and the "No MCP servers configured" hint); the `.pi-update-incomplete`
      marker file renamed to `.aidi-update-incomplete`; user-visible "Pi" brand
      strings (theme schema title/description, the "Pi-managed HTTP clients" and
-     "Pi's drawn cursor" settings, the tmux "Pi works best" warning) rebranded
+     "Pi's drawn cursor" settings, the tmux "Pi works best" warning, the MCP config schema title and "coding agent" description) rebranded
      to "Aïdi".
 - **Open:**
   4. (remainder) the ~25 messages naming commands Aïdi may lack
