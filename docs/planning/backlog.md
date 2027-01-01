@@ -78,8 +78,20 @@ Last updated 2026-12-29.
 - **Why:** the engine's own suite had not been run since the import; its
   system-prompt tests still expected upstream Pi's prompt (fixed
   2026-12-12), and others may be stale.
+- **Measured 2027-01-01:** a full `npm test` in `engine/aidi/` fails. Green:
+  `agent-core`, `mcp`, `schema`, `telemetry`, and `tui` (after the fix below).
+  Failing: `ai` (4 tests), `codemode` (7), and `forensic-agent` (95). The
+  forensic-agent failures cluster by cause: stale Pi-branding assertions that
+  expect `pi session`, `.pi/…`, `pi config`, `pi remove` the renamed code no
+  longer emits (overlaps B7), macOS realpath quirks (`/var` vs `/private/var`),
+  and 30s timeouts offline. This is a focused debugging project, not a chore,
+  and part of it cannot be finished before B7's rename decisions.
+- **Done 2027-01-01 (tui part):** two `native-platform.test.ts` tests needed a
+  Linux X11 prebuild this macOS-only fork does not ship; they now skip when the
+  prebuild is absent, so `@aidi/tui` is green and still tests the artifact on a
+  Linux host.
 - **Done when:** `npm test` in `engine/aidi/` passes, and the root checks run
-  it.
+  it. Best tackled per failing package, after B7.
 
 ### B10. Audit records for `aidi vm` operations
 
