@@ -93,6 +93,19 @@ describe("extension selector long-command coverage", () => {
 		expect(out.join("\n")).not.toContain("scroll for more");
 	});
 
+	// B33 regression: a command line wider than the strip wraps with a hanging indent, so continuation rows line
+	// up under the code, not back under the gutter.
+	it("wraps a wide command line with a hanging indent", () => {
+		const out = lines(makeSelector("X".repeat(90)), 40).filter((l) => l.includes("X"));
+		expect(out.length).toBeGreaterThan(1); // the line wrapped
+		const codeCol = out[0].indexOf("X");
+		expect(codeCol).toBeGreaterThan(2); // the code starts past the gutter, not at column 0
+		for (const cont of out.slice(1)) {
+			expect(cont.indexOf("X")).toBe(codeCol); // each continuation aligns under the code
+			expect(cont.slice(0, codeCol).trim()).toBe(""); // only whitespace under the gutter, no stray line number
+		}
+	});
+
 	// Bug 2: the wheel scrolls the command window and is consumed, so the chat transcript behind the prompt
 	// does not scroll instead.
 	it("scrolls the command window on the wheel and consumes the event", () => {

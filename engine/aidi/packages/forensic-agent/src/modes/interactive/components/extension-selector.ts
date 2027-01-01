@@ -3,7 +3,17 @@
  * Displays a list of string options with keyboard navigation.
  */
 
-import { Box, Container, getKeybindings, Spacer, Text, type TUI, type TuiMouseEvent } from "@aidi/tui";
+import {
+	Box,
+	type Component,
+	Container,
+	getKeybindings,
+	Spacer,
+	Text,
+	type TUI,
+	type TuiMouseEvent,
+	wrapTextWithAnsi,
+} from "@aidi/tui";
 import { highlightCode, theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
@@ -13,6 +23,45 @@ import { keyHint, rawKeyHint } from "./keybinding-hints.ts";
 // below it are never pushed off-screen; the wheel and PageUp/PageDown scroll within that window.
 const CODE_WINDOW = 12;
 const CODE_PAGE_STEP = CODE_WINDOW - 2;
+
+/**
+ * One command line drawn as a full-width background strip with a dim, right-aligned line-number gutter. A line
+ * wider than the strip wraps with a hanging indent, so every continuation row lines up under the code rather than
+ * under the gutter, which shows only on the first row. The code is wrapped on its own (the gutter width excluded)
+ * and each segment reuses the same Box + Text composition as the rest of the prompt, so background and padding match.
+ */
+class GutteredCodeStrip implements Component {
+	private readonly gutter: string;
+	private readonly code: string;
+	private readonly gutterWidth: number;
+	private readonly bgFn: (text: string) => string;
+
+	constructor(gutter: string, code: string, gutterWidth: number, bgFn: (text: string) => string) {
+		this.gutter = gutter;
+		this.code = code;
+		this.gutterWidth = gutterWidth;
+		this.bgFn = bgFn;
+	}
+
+	invalidate(): void {
+		// Stateless: a fresh Box and Text are built on every render, so there is nothing to clear.
+	}
+
+	render(width: number): readonly string[] {
+		const indent = this.gutterWidth + 2; // the gutter columns plus the two-space separator
+		// Wrap the code alone at the width left after the Box padding (1 each side) and the gutter column.
+		const codeWidth = Math.max(1, width - 2 - indent);
+		const segments = wrapTextWithAnsi(this.code, codeWidth);
+		const out: string[] = [];
+		segments.forEach((segment, i) => {
+			const prefix = i === 0 ? theme.fg("dim", this.gutter) : " ".repeat(this.gutterWidth);
+			const strip = new Box(1, 0, this.bgFn);
+			strip.addChild(new Text(`${prefix}  ${segment}`, 0, 0));
+			out.push(...strip.render(width));
+		});
+		return out;
+	}
+}
 
 export interface ExtensionSelectorOptions {
 	tui?: TUI;
@@ -153,6 +202,7 @@ export class ExtensionSelectorComponent extends Container {
 			// line-number gutter, which sets it apart from the accent-colored prompt chrome. Box vertical padding is 0,
 			// so the strips stack with no blank rows between them. A long command is windowed to CODE_WINDOW lines
 			// (scroll with the wheel or PageUp/PageDown) so the Allow/Deny options below are never pushed off-screen.
+			// Each strip wraps a wide line with a hanging indent (see GutteredCodeStrip).
 			const lines = highlightCode(code, this.codeLanguage);
 			const gutterWidth = Math.max(2, String(lines.length).length);
 			const maxOffset = Math.max(0, lines.length - CODE_WINDOW);
@@ -160,10 +210,10 @@ export class ExtensionSelectorComponent extends Container {
 			const start = this.codeScrollOffset;
 			const end = Math.min(start + CODE_WINDOW, lines.length);
 			lines.slice(start, end).forEach((line, j) => {
-				const gutter = theme.fg("dim", String(start + j + 1).padStart(gutterWidth));
-				const strip = new Box(1, 0, (t) => theme.bg("codeStripBg", t));
-				strip.addChild(new Text(`${gutter}  ${line}`, 0, 0));
-				this.descriptionContainer.addChild(strip);
+				const gutter = String(start + j + 1).padStart(gutterWidth);
+				this.descriptionContainer.addChild(
+					new GutteredCodeStrip(gutter, line, gutterWidth, (t) => theme.bg("codeStripBg", t)),
+				);
 			});
 			if (lines.length > CODE_WINDOW) {
 				const indicator = theme.fg("muted", `  (${start + 1}-${end}/${lines.length}, scroll for more)`);
