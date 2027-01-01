@@ -246,14 +246,14 @@ describe("ProcessTerminal Kitty keyboard protocol negotiation", () => {
 		const clear = "\x1b]7501;state=clear\x1b\\";
 
 		function withOverride(value: string | undefined, fn: () => void): void {
-			const previous = process.env.PI_PROGRAM_STATUS;
-			if (value === undefined) delete process.env.PI_PROGRAM_STATUS;
-			else process.env.PI_PROGRAM_STATUS = value;
+			const previous = process.env.AIDI_PROGRAM_STATUS;
+			if (value === undefined) delete process.env.AIDI_PROGRAM_STATUS;
+			else process.env.AIDI_PROGRAM_STATUS = value;
 			try {
 				fn();
 			} finally {
-				if (previous === undefined) delete process.env.PI_PROGRAM_STATUS;
-				else process.env.PI_PROGRAM_STATUS = previous;
+				if (previous === undefined) delete process.env.AIDI_PROGRAM_STATUS;
+				else process.env.AIDI_PROGRAM_STATUS = previous;
 			}
 		}
 
@@ -296,7 +296,7 @@ describe("ProcessTerminal Kitty keyboard protocol negotiation", () => {
 			});
 		});
 
-		it("skips the query when PI_PROGRAM_STATUS is set", () => {
+		it("skips the query when AIDI_PROGRAM_STATUS is set", () => {
 			withOverride("1", () => {
 				const harness = setupNegotiation();
 				try {

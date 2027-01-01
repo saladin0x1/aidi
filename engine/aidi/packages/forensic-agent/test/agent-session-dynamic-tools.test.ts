@@ -78,20 +78,20 @@ describe("AgentSession dynamic tool registration", () => {
 		);
 		await bashTool.execute("bash-env", { command: "printf ok" });
 		expect(sessionEnv).toMatchObject({
-			PI_SESSION_ID: session.sessionId,
-			PI_SESSION_FILE: session.sessionFile,
-			PI_PROVIDER: model.provider,
-			PI_MODEL: model.id,
-			PI_REASONING_LEVEL: session.thinkingLevel,
+			AIDI_SESSION_ID: session.sessionId,
+			AIDI_SESSION_FILE: session.sessionFile,
+			AIDI_PROVIDER: model.provider,
+			AIDI_MODEL: model.id,
+			AIDI_REASONING_LEVEL: session.thinkingLevel,
 		});
 
 		const optedOutBashTool = session.agent.state.tools.find((tool) => tool.name === "bash_without_session_env")!;
 		await optedOutBashTool.execute("bash-no-env", { command: "printf ok" });
-		expect(optedOutEnv).not.toHaveProperty("PI_SESSION_ID");
-		expect(optedOutEnv).not.toHaveProperty("PI_SESSION_FILE");
-		expect(optedOutEnv).not.toHaveProperty("PI_PROVIDER");
-		expect(optedOutEnv).not.toHaveProperty("PI_MODEL");
-		expect(optedOutEnv).not.toHaveProperty("PI_REASONING_LEVEL");
+		expect(optedOutEnv).not.toHaveProperty("AIDI_SESSION_ID");
+		expect(optedOutEnv).not.toHaveProperty("AIDI_SESSION_FILE");
+		expect(optedOutEnv).not.toHaveProperty("AIDI_PROVIDER");
+		expect(optedOutEnv).not.toHaveProperty("AIDI_MODEL");
+		expect(optedOutEnv).not.toHaveProperty("AIDI_REASONING_LEVEL");
 
 		session.dispose();
 	});
