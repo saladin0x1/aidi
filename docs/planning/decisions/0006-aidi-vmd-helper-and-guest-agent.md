@@ -10,6 +10,8 @@
 - Amended: 2026-12-23 (decision 3: a read-only seed disk; decision 15:
   `vm_log` waits, so there is no separate `vm_wait` yet)
 - Amended: 2026-12-23 (decision 7: prepared golden images)
+- Amended: 2027-01-01 (decision 4: the guest agent's `set-clock` command, named
+  for decision 7's post-restore clock reseed; B11)
 - Extended by: ADR 0012 (the agent is told when a guest it started is up or
   stops by itself)
 - Amended by: ADR 0010 (decision 9: the panel is part of the engine)
@@ -71,8 +73,12 @@ attack a parser. Research (`docs/research/macos-vm-isolation.md`) found:
    Rosetta share, clipboard or display-agent channels, USB, audio, or port
    forwards.
 4. **A minimal guest agent.** The agent never initiates control. Commands:
-   hello, run-collector, stream-file, heartbeat; no exec or shell, no file
-   writes, no tunnel, no self-update, and file reads refuse symlinks. Every
+   hello, run-collector, stream-file, heartbeat, and set-clock (after a restore
+   the host sends the current time, the agent sets the guest clock and reports
+   the offset it applied, for decision 7); no exec or shell, no file writes, no
+   tunnel, no self-update, and file reads refuse symlinks. Setting the clock is
+   the one state change the agent makes, a bounded system call, not a file
+   write. Every
    reply is framed, size-capped, and timed out. Agent output is recorded as
    an observation tagged pre- or post-detonation; post-detonation output is a
    signal only (ADR 0008). The channel depends on the engine, because QEMU

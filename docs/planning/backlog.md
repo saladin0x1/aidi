@@ -88,12 +88,6 @@ Last updated 2026-12-29.
   recorded tool run (ADR 0006 decision 8).
 - **Due:** with M2.
 
-### B11. Name the clock-set operation in ADR 0006
-
-- **Why:** warm restores need the host to set the guest clock and record the
-  offset (decision 7), but the guest agent's command list does not name that
-  operation.
-
 ### B12. Fuzz the protocol parsers
 
 - **Why:** ADR 0006 requires fuzzing for the helper's JSON-RPC reader and the
@@ -298,6 +292,12 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **Not now.** Future.
 
 ## Done
+
+- **B11, named the guest agent's set-clock command (ADR 0006):** decision 7
+  needs the host to set a restored guest's clock and record the offset, but
+  decision 4's command list did not name that operation. Added `set-clock` to
+  the list (the host sends the current time, the agent sets the clock and reports
+  the offset applied), noting it as the one bounded state change the agent makes.
 
 - **B9, recoverable flag on `VmdError`:** errors now carry a `recoverable`
   boolean alongside stage, code, message, and stderr (AGENTS.md error model). It
