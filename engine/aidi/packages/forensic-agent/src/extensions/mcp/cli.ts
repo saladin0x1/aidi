@@ -1,5 +1,5 @@
 /**
- * `pi mcp`: add, remove, and check MCP servers and sign in to them outside a session. Agents run it
+ * `aidi mcp`: add, remove, and check MCP servers and sign in to them outside a session. Agents run it
  * through bash to configure servers, verify an `mcp.json` they wrote, and start an OAuth sign-in;
  * the user only approves access in the browser. Running sessions pick up new credentials on their
  * next turn.
@@ -221,7 +221,7 @@ function parseOptions(
 	return { positional, values, lists };
 }
 
-/** Run `pi mcp <args>` and return the exit code. */
+/** Run `aidi mcp <args>` and return the exit code. */
 export async function runMcpCommand(args: string[], options: McpCommandOptions): Promise<number> {
 	const log = options.log ?? ((line: string) => console.log(line));
 	const error = options.error ?? ((line: string) => console.error(line));

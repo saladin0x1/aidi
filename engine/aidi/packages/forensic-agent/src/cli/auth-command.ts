@@ -38,11 +38,11 @@ export function isAuthCommandHelp(args: string[]): boolean {
 
 export function printAuthCommandHelp(): void {
 	console.log(`Usage:
-  pi auth login <provider> [--api-key] [--no-browser]
-  pi auth logout <provider>
-  pi auth print-api-key [--provider <provider>] [--model <model>]
-  pi auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
-  pi auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
+  aidi auth login <provider> [--api-key] [--no-browser]
+  aidi auth logout <provider>
+  aidi auth print-api-key [--provider <provider>] [--model <model>]
+  aidi auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
+  aidi auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
 
 Log in to and out of model providers, print their credentials for external clients, or check that they are ready.
 Credentials are stored in ~/.pi/agent/auth.json.
