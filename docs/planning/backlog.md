@@ -81,12 +81,14 @@ Last updated 2027-01-01.
      renamed: the built-in-extension conflict warning drops the dead
      `pi config`/"Built-in extensions" step, the `selfUpdateCommand`
      description no longer names a command, and the git-credentials hint
-     points at `aidi -e <path>`. Still open: the orphaned `pi config` entry
-     point (`cli/config-selector.ts` and the `ConfigSelectorComponent` it
-     drives, the only built-in-extension config UI, now dormant and reached
-     from nothing but a test) awaits a delete-or-rewire decision; the login
-     page still shows Pi's logo; two dev comments still say `pi install`/
-     `pi update` (`package-manager.ts`, `mcp/cli.ts`).
+     points at `aidi -e <path>`. The vestigial `pi config` entry point
+     (`cli/config-selector.ts`) and its wrapper test were removed. Still
+     open: the 940-line `ConfigSelectorComponent` (Aïdi's only built-in-
+     extension config UI) is kept and still covered by
+     `config-selector.test.ts` but is wired to nothing, so a rewire-or-remove
+     decision remains for step 6; the login page still shows Pi's logo; two
+     dev comments still say `pi install`/`pi update` (`package-manager.ts`,
+     `mcp/cli.ts`).
   5. re-check that every line of the system prompt's Pi lineage block is
      true;
   6. decide whether to rename the extension API parameter `pi` (safe) and
