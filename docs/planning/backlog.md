@@ -332,30 +332,17 @@ home folder or reach the network, a VM still boots, and a test proves both.
   analysis, they do not change permissions).
 - **Not now.** Future.
 
-### B35. Port the mcp robustness fixes the B21 review found
-
-- **Why:** reading upstream since the fork (B21) found fixes to the mcp package
-  that our fork lacks. MCP is off by default under the hardened launcher, so
-  these sit on a dormant path, but the fork should still carry them.
-- **Found 2027-01-01:**
-  1. `11fa0516c` ends `StdioTransport.close()` at its deadline when the server
-     keeps its pipes open, by destroying stdout and stderr on the SIGKILL timer.
-     **Ported 2027-01-01** with the upstream regression test (confirmed it fails
-     without the destroy: `close()` hangs past the deadline).
-  2. `99b4e678e` ends the process group of a server that exited on its own, so a
-     wrapper's orphaned children are not left behind. **Ported 2027-01-01** (the
-     `USE_PROCESS_GROUPS`-guarded kill in the `close` handler) with its test.
-     Only the macOS-relevant part was taken; the `liveServers` rename and the
-     Windows `taskkill` path were left out as out of scope.
-  3. `502cda253` reverts the URI label before an embedded image resource. Read
-     the change before porting. Open.
-  4. `06034b155` kills stdio server trees on Windows when the host exits without
-     closing them. Declined: out of scope (macOS-only engine).
-- **Done when:** the image-resource URI fix (#3) is ported or declined with a
-  recorded reason, and the mcp oauth and transport tests pass. #1, #2, and #4
-  are settled; B21 fix #2 (`22444492a`) was ported separately.
-
 ## Done
+
+- **B35, mcp robustness fixes from the B21 review:** `StdioTransport.close()`
+  now destroys its pipes at the SIGKILL deadline (`11fa0516c`), and the `close`
+  handler ends the process group of a server that exited on its own
+  (`99b4e678e`), both with the upstream regression tests (the close-deadline one
+  confirmed to fail without the fix). Only the macOS-relevant parts were taken.
+  The Windows stdio tree-kill (`06034b155`) is declined as out of scope, and the
+  image-resource URI label revert (`502cda253`) needs no port: our fork predates
+  the feature it reverts (`cce88ce41`, 2026-12-17), so it never carried the
+  label. B21 fix #2 (`22444492a`) was ported separately.
 
 - **B28, grep and find in a sandbox:** `rg` and `fd` run under a read-only Seatbelt
   profile (no network, no writing, no other program; reading only the folder to
