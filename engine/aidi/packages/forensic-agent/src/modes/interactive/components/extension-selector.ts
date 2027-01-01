@@ -3,11 +3,16 @@
  * Displays a list of string options with keyboard navigation.
  */
 
-import { Box, Container, getKeybindings, Spacer, Text, type TUI } from "@aidi/tui";
+import { Box, Container, getKeybindings, Spacer, Text, type TUI, type TuiMouseEvent } from "@aidi/tui";
 import { highlightCode, theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { keyHint, rawKeyHint } from "./keybinding-hints.ts";
+
+// A long command in an approval prompt is shown in a fixed window of this many lines so the Allow/Deny options
+// below it are never pushed off-screen; the wheel and PageUp/PageDown scroll within that window.
+const CODE_WINDOW = 12;
+const CODE_PAGE_STEP = CODE_WINDOW - 2;
 
 export interface ExtensionSelectorOptions {
 	tui?: TUI;
@@ -41,6 +46,7 @@ export class ExtensionSelectorComponent extends Container {
 	private expandedCode: string | undefined;
 	private codeLanguage: string | undefined;
 	private descriptionExpanded = false;
+	private codeScrollOffset = 0;
 
 	constructor(
 		title: string,
@@ -143,18 +149,26 @@ export class ExtensionSelectorComponent extends Container {
 		const code = this.descriptionExpanded ? this.expandedCode : this.collapsedCode;
 		const body = this.descriptionExpanded ? this.expandedDescription : this.collapsedDescription;
 		if (code !== undefined) {
-			// Each code line is its own full-width background strip with a dim line-number gutter: it separates the
-			// command from the prompt chrome (which is the accent color) and lets the eye tell the lines apart. A blank
-			// row between strips keeps them distinct instead of merging into one box.
+			// The command is shown as a contiguous block of full-width background strips with a dim, right-aligned
+			// line-number gutter, which sets it apart from the accent-colored prompt chrome. Box vertical padding is 0,
+			// so the strips stack with no blank rows between them. A long command is windowed to CODE_WINDOW lines
+			// (scroll with the wheel or PageUp/PageDown) so the Allow/Deny options below are never pushed off-screen.
 			const lines = highlightCode(code, this.codeLanguage);
 			const gutterWidth = Math.max(2, String(lines.length).length);
-			lines.forEach((line, i) => {
-				if (i > 0) this.descriptionContainer.addChild(new Spacer(1));
-				const gutter = theme.fg("dim", String(i + 1).padStart(gutterWidth));
+			const maxOffset = Math.max(0, lines.length - CODE_WINDOW);
+			if (this.codeScrollOffset > maxOffset) this.codeScrollOffset = maxOffset;
+			const start = this.codeScrollOffset;
+			const end = Math.min(start + CODE_WINDOW, lines.length);
+			lines.slice(start, end).forEach((line, j) => {
+				const gutter = theme.fg("dim", String(start + j + 1).padStart(gutterWidth));
 				const strip = new Box(1, 0, (t) => theme.bg("codeStripBg", t));
 				strip.addChild(new Text(`${gutter}  ${line}`, 0, 0));
 				this.descriptionContainer.addChild(strip);
 			});
+			if (lines.length > CODE_WINDOW) {
+				const indicator = theme.fg("muted", `  (${start + 1}-${end}/${lines.length}, scroll for more)`);
+				this.descriptionContainer.addChild(new Text(indicator, 0, 0));
+			}
 		}
 		if (body !== undefined) {
 			if (code !== undefined) this.descriptionContainer.addChild(new Spacer(1));
@@ -174,6 +188,7 @@ export class ExtensionSelectorComponent extends Container {
 			// When this prompt carries a fuller body, Ctrl+O toggles it; otherwise fall back to the global tool-output toggle.
 			if (this.canExpand()) {
 				this.descriptionExpanded = !this.descriptionExpanded;
+				this.codeScrollOffset = 0;
 				this.renderDescription();
 			} else {
 				this.onToggleToolsExpanded?.();
@@ -189,7 +204,49 @@ export class ExtensionSelectorComponent extends Container {
 			if (selected) this.onSelectCallback(selected);
 		} else if (kb.matches(keyData, "tui.select.cancel")) {
 			this.onCancelCallback();
+		} else if (keyData === "\x1b[5~") {
+			// Page Up scrolls a long command block up a page; a no-op when the command fits or there is none.
+			this.scrollCodeBy(-CODE_PAGE_STEP);
+		} else if (keyData === "\x1b[6~") {
+			this.scrollCodeBy(CODE_PAGE_STEP);
 		}
+	}
+
+	/**
+	 * Scrolls the windowed command block by `delta` logical lines (negative scrolls up), re-rendering when the
+	 * offset actually moves. Returns true whenever a scrollable command block exists, so the caller can consume the
+	 * event even at a boundary rather than letting it fall through to the chat transcript.
+	 */
+	private scrollCodeBy(delta: number): boolean {
+		const code = this.descriptionExpanded ? this.expandedCode : this.collapsedCode;
+		if (code === undefined) return false;
+		const total = highlightCode(code, this.codeLanguage).length;
+		if (total <= CODE_WINDOW) return false;
+		const maxOffset = total - CODE_WINDOW;
+		const next = Math.max(0, Math.min(this.codeScrollOffset + delta, maxOffset));
+		if (next !== this.codeScrollOffset) {
+			this.codeScrollOffset = next;
+			this.renderDescription();
+		}
+		return true;
+	}
+
+	override handleMouse(event: TuiMouseEvent): ReturnType<Container["handleMouse"]> {
+		// A long command scrolls within its own window on the wheel. Consuming the event keeps the chat transcript
+		// behind this prompt from scrolling instead, which is what made the prompt feel unscrollable.
+		if (event.type === "wheel" && this.scrollCodeBy(event.wheelDelta ?? 0)) {
+			return {
+				handled: true,
+				target: {
+					component: this,
+					originX: event.screenX - event.x,
+					originY: event.screenY - event.y,
+					width: event.width,
+					height: event.height,
+				},
+			};
+		}
+		return super.handleMouse(event);
 	}
 
 	dispose(): void {
