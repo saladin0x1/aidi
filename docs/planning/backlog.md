@@ -209,35 +209,6 @@ Last updated 2026-12-29.
   notification. A hook may block or rewrite a call but never approve one, a
   failing guard blocks, and a hook does not receive API keys.
 
-### B21. Review what Pi changed since the fork
-
-- **Why:** `AGENTS.md` asks for manual review with security fixes first. No
-  review is recorded since `b4eb35b` (2026-12-09).
-- **Seen 2026-12-29:** 4,378 newer commits, about 400 of them outside Pi's
-  other apps. A search of their titles for security words found two that apply
-  here; titles alone can miss some.
-  1. `2236bf3ad` updates `semver` to 7.8.6 (GHSA-rfgr-cjwv-66j6, moderate) and
-     `vite` to 8.3.7 (GHSA-p4f5-76q4-ffq7, critical, development only).
-     **Ported 2026-12-29** as the same two versions, with the helper packages
-     `vite` needs.
-  2. `22444492a` makes the MCP sign-in callback server answer 400 to a
-     malformed request target instead of throwing out of the request handler.
-     **Ported 2027-01-01** as a `URL.canParse` guard in
-     `packages/mcp/src/oauth/callback.ts`, with the upstream regression test.
-     Not sent upstream: the fix is already in Pi's `main`, so there is nothing
-     to contribute for this bug.
-- **Reviewed 2027-01-01:** read the security-relevant fixes, not just their
-  titles, across every in-scope package (`agent`, `ai`, `codemode`,
-  `coding-agent`, `mcp`, `schema`, `telemetry`, `tui`; `chord`, `durable`,
-  `env`, `evals` were not forked). They cluster in `mcp` and `coding-agent`;
-  `agent`, `codemode`, `schema`, and `telemetry` have none. Audited the current
-  `mcp` hot spots (`lines`, `output-limit`, `jsonrpc`, `stdio`) line by line for
-  an unpatched bug to send upstream: none found -- those files are hardened in
-  Pi's `main`. The mcp fixes our fork still lacks are tracked as B35.
-- **Done when:** the remaining `coding-agent` path-handling fixes are read and
-  either ported or noted as not applicable (our grep/find are sandboxed and our
-  read path differs), and B35 is closed.
-
 ### B24. Score Windows files
 
 `score_file` knows only Linux programs (ADR 0013). EMBER2024 has Windows files
@@ -343,6 +314,19 @@ home folder or reach the network, a VM still boots, and a test proves both.
   image-resource URI label revert (`502cda253`) needs no port: our fork predates
   the feature it reverts (`cce88ce41`, 2026-12-17), so it never carried the
   label. B21 fix #2 (`22444492a`) was ported separately.
+
+- **B21, reviewed Pi since the fork:** read the security-relevant changes since
+  `b4eb35b` across every forked package. Ported the two security fixes found by
+  title search (`2236bf3ad` semver/vite bump; `22444492a` OAuth callback 400
+  guard) and the ERNDL-1783 read-path resolution (`0eff2eb14`, `74be1a014`: try
+  a path as written, then with its Unicode spaces normalized -- relevant to the
+  hostile and evidence filenames Aïdi handles), each with the upstream tests.
+  Skipped as not applicable, reasons recorded: the edit and file-mutation-queue
+  path fixes (no edit tool in the loadout), the extension/resource realpath
+  dedup (`#13027`, no extensions or resources at launch), and the TUI
+  @-completion (`#13028`, targets `apps/p2`, which is not forked). A line-by-line
+  audit of the current mcp hot spots found no unpatched bug worth a PR; the mcp
+  fixes our fork still lacked were split to B35 and ported there.
 
 - **B28, grep and find in a sandbox:** `rg` and `fd` run under a read-only Seatbelt
   profile (no network, no writing, no other program; reading only the folder to
