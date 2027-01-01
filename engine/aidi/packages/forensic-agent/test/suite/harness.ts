@@ -88,6 +88,7 @@ export function createTestUiContext(overrides: Partial<ExtensionUIContext> = {})
 		setFooter: () => {},
 		setHeader: () => {},
 		setTitle: () => {},
+		setPlanPane: () => {},
 		custom: async <T>() => undefined as T,
 		pasteToEditor: () => {},
 		setEditorText: () => {},

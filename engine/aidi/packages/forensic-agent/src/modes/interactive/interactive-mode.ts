@@ -161,6 +161,7 @@ import {
 	formatAuthSelectorProviderType,
 	OAuthSelectorComponent,
 } from "./components/oauth-selector.ts";
+import { PlanPane } from "./components/plan-pane.ts";
 import { ScopedModelsSelectorComponent } from "./components/scoped-models-selector.ts";
 import { SessionSelectorComponent } from "./components/session-selector.ts";
 import { SettingsSelectorComponent } from "./components/settings-selector.ts";
@@ -566,6 +567,10 @@ export class InteractiveMode {
 	private documentContainer: Container;
 	private transcriptScrollView: TuiLayouts.ScrollView | undefined;
 	private fullscreenLayoutRoot: Component | undefined;
+	/** When true, the docked plan-review pane is shown and the transcript reflows (B32, ADR 0020). */
+	private planPaneActive = false;
+	/** The docked plan-review pane instance; the focus target when the pane is open. */
+	private planPane: PlanPane | undefined;
 	private pendingMessagesContainer: Container;
 	private statusContainer: Container;
 	private defaultEditor: CustomEditor;
@@ -1109,6 +1114,11 @@ export class InteractiveMode {
 
 		// Keep one component tree and remount it when changing renderers.
 		this.renderWidgets(); // Initialize with default spacer
+		const planPane = new PlanPane(
+			() => this.closePlanPane(),
+			(text) => this.submitPlanComment(text),
+		);
+		this.planPane = planPane;
 		const viewport = createChatViewport({
 			document: this.documentContainer,
 			pendingMessages: this.pendingMessagesContainer,
@@ -1120,6 +1130,10 @@ export class InteractiveMode {
 			scrollbar: this.settingsManager.getFullscreenScrollbar(),
 			scrollbarTrackStyle: (text) => theme.fg("scrollbarTrack", text),
 			scrollbarThumbStyle: (text) => theme.fg("scrollbarThumb", text),
+			pane: {
+				component: planPane,
+				visible: (vp) => this.planPaneActive && vp.width >= 80,
+			},
 		});
 		this.transcriptScrollView = viewport.transcript;
 		this.fullscreenLayoutRoot = viewport.root;
@@ -2823,6 +2837,7 @@ export class InteractiveMode {
 			setFooter: (factory) => this.setExtensionFooter(factory),
 			setHeader: (factory) => this.setExtensionHeader(factory),
 			setTitle: (title) => this.ui.terminal.setTitle(title),
+			setPlanPane: (open, content) => this.setPlanPaneOpen(open, false, content),
 			custom: (factory, options) => this.showExtensionCustom(factory, options),
 			pasteToEditor: (text) => {
 				this.editor.handleInput(`\x1b[200~${text}\x1b[201~`);
@@ -3490,6 +3505,11 @@ export class InteractiveMode {
 			if (text === "/quit") {
 				this.editor.setText("");
 				await this.shutdown();
+				return;
+			}
+			if (text === "/plan") {
+				this.editor.setText("");
+				this.togglePlanPane();
 				return;
 			}
 
@@ -7080,6 +7100,63 @@ export class InteractiveMode {
 		} catch (error: unknown) {
 			await this.handleFatalRuntimeError("Failed to create session", error);
 		}
+	}
+
+	/** Shows or hides the docked plan-review pane; the transcript reflows (B32, ADR 0020). */
+	private togglePlanPane(): void {
+		this.setPlanPaneOpen(!this.planPaneActive, true);
+	}
+
+	/** Closes the docked plan-review pane (the "← back" control or Esc); the transcript reflows back. */
+	private closePlanPane(): void {
+		this.setPlanPaneOpen(false, true);
+	}
+
+	/**
+	 * Opens or closes the docked plan-review pane. Shared by the `/plan` command, the
+	 * pane's "← back" control, and the agent's `plan_panel` tool (through the UI context).
+	 * Re-renders only on a real change. When `moveFocus` is set (a user action), focus
+	 * moves to the pane on open and back to the editor on close; the agent's tool opens
+	 * it without stealing focus, so the user keeps typing and can click in to comment.
+	 */
+	private setPlanPaneOpen(
+		open: boolean,
+		moveFocus: boolean,
+		content?: { readonly title: string; readonly text: string },
+	): void {
+		if (content !== undefined) {
+			// Render the plan as markdown with the session's theme, the same styling the transcript uses.
+			const body = new Markdown(content.text, 0, 0, this.getMarkdownThemeWithSettings());
+			this.planPane?.setContent({ title: content.title, body });
+		}
+		if (this.planPaneActive === open) {
+			if (content !== undefined) this.ui.requestRender();
+			return;
+		}
+		this.planPaneActive = open;
+		if (moveFocus) {
+			this.ui.setFocus(open && this.planPane ? this.planPane : (this.editor as Component));
+		}
+		this.ui.requestRender();
+	}
+
+	/**
+	 * Sends a plan-review comment to the agent as a user message. Mirrors the editor's
+	 * submit: steer while streaming, queue while compacting, otherwise the normal path.
+	 */
+	private submitPlanComment(text: string): void {
+		const comment = text.trim();
+		if (comment.length === 0) return;
+		if (this.session.isCompacting) {
+			this.queueCompactionMessage(comment, "steer");
+		} else if (this.session.isStreaming) {
+			void this.session.prompt(comment, { streamingBehavior: "steer" });
+		} else if (this.onInputCallback) {
+			this.onInputCallback(comment);
+		} else {
+			this.pendingUserInputs.push(comment);
+		}
+		this.ui.requestRender();
 	}
 
 	private handleDebugCommand(): void {

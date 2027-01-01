@@ -57,6 +57,7 @@ const DEFAULT_ALLOWED: ReadonlySet<string> = new Set([
 	"vm_list",
 	"vm_log",
 	"vm_panel",
+	"plan_panel",
 	"task_list",
 	"task_output",
 	"task_stop",

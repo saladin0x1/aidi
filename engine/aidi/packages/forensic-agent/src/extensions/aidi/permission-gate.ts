@@ -47,6 +47,7 @@ import type { BeforeAgentStartEvent, ToolResultEvent, ToolResultEventResult } fr
 import { type CaseContext, CaseFolders } from "./case-folders.ts";
 import { FileScores, registerScoreTool, SCORE_TOOL } from "./file-score-tool.ts";
 import { IDA_TOOLS, IdaSession, idaOpenDetails, registerIdaTools } from "./ida-tools.ts";
+import { registerPlanTools } from "./plan-tools.ts";
 import { REPORT_PROMPT, REPORT_TOOL, type ReportExtensionApi, Reports, registerReportTools } from "./report-tools.ts";
 import { RunRecords } from "./run-records.ts";
 import { TaskNotices } from "./task-notices.ts";
@@ -354,6 +355,7 @@ export default function permissionGate(
 	const notices = new TaskNotices(pi);
 	registerVmTools(pi, guests, panel, notices);
 	registerTaskTools(pi, tasks, guests, panel, notices);
+	registerPlanTools(pi);
 
 	/**
 	 * Applies a decision: records it, prompts when it asks, and returns a block

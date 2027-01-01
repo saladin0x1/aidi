@@ -25,6 +25,7 @@ test("the permission gate and VM features load even when extensions are turned o
 			"ida_open",
 			"ida_python",
 			"ida_reference",
+			"plan_panel",
 			"report_write",
 			"score_file",
 			"task_list",

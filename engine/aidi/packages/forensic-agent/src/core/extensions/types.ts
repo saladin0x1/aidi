@@ -241,6 +241,15 @@ export interface ExtensionUIContext {
 	/** Set the terminal window/tab title. */
 	setTitle(title: string): void;
 
+	/**
+	 * Open or close the docked plan-review pane (B32, ADR 0020). The transcript
+	 * reflows to make room; the pane is not a floating overlay. When `content` is
+	 * given, the pane shows that title and renders `text` as markdown. `text` must
+	 * already be sanitized of terminal control sequences. A no-op outside the
+	 * interactive TUI.
+	 */
+	setPlanPane(open: boolean, content?: { readonly title: string; readonly text: string }): void;
+
 	/** Show a custom component with keyboard focus. */
 	custom<T>(
 		factory: (
