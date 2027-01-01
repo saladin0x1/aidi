@@ -109,9 +109,91 @@ def rough_line(x1, y1, x2, y2, rng, j=1.2):
     return f"M{x1:.1f} {y1:.1f} C{c1[0]:.1f} {c1[1]:.1f}, {c2[0]:.1f} {c2[1]:.1f}, {x2:.1f} {y2:.1f}"
 
 
+def rough_poly(points, rng, j=1.2):
+    """A closed polygon whose sides are lightly jittered cubics (for the dog's ears and tongue)."""
+    def side(a, b):
+        (ax, ay), (bx, by) = a, b
+        c1 = (ax + (bx - ax) / 3 + rng.uniform(-j, j), ay + (by - ay) / 3 + rng.uniform(-j, j))
+        c2 = (ax + 2 * (bx - ax) / 3 + rng.uniform(-j, j), ay + 2 * (by - ay) / 3 + rng.uniform(-j, j))
+        return f"M{ax:.1f} {ay:.1f} C{c1[0]:.1f} {c1[1]:.1f}, {c2[0]:.1f} {c2[1]:.1f}, {bx:.1f} {by:.1f}"
+
+    return " ".join(side(points[i], points[(i + 1) % len(points)]) for i in range(len(points))) + " Z"
+
+
+def rough_circle(cx, cy, r, rng, j=1.4):
+    """A wobbly circle (four jittered cubic quarters) for the dog's head."""
+    k = 0.5523 * r
+
+    def jv(v):
+        return v + rng.uniform(-j, j)
+
+    top, right, bottom, left = (jv(cx), jv(cy - r)), (jv(cx + r), jv(cy)), (jv(cx), jv(cy + r)), (jv(cx - r), jv(cy))
+    return (
+        f"M{top[0]:.1f} {top[1]:.1f} "
+        f"C{jv(cx + k):.1f} {jv(cy - r):.1f}, {jv(cx + r):.1f} {jv(cy - k):.1f}, {right[0]:.1f} {right[1]:.1f} "
+        f"C{jv(cx + r):.1f} {jv(cy + k):.1f}, {jv(cx + k):.1f} {jv(cy + r):.1f}, {bottom[0]:.1f} {bottom[1]:.1f} "
+        f"C{jv(cx - k):.1f} {jv(cy + r):.1f}, {jv(cx - r):.1f} {jv(cy + k):.1f}, {left[0]:.1f} {left[1]:.1f} "
+        f"C{jv(cx - r):.1f} {jv(cy - k):.1f}, {jv(cx - k):.1f} {jv(cy - r):.1f}, {top[0]:.1f} {top[1]:.1f} Z"
+    )
+
+
 def card_height(title):
     lines = wrap(title, TITLE_WRAP)
     return CARD_PAD_TOP + len(lines) * CARD_LINE + CARD_TAG_H + 8, lines
+
+
+def status_quip(done, open_):
+    """A one-line status, picked from how much of the board is done so it shifts as items close.
+
+    Deterministic (a pure function of the counts), so the board stays byte-stable between runs."""
+    total = done + open_
+    ratio = done / total if total else 1.0
+    if ratio >= 0.95:
+        return "all fetched. treat time!"
+    if ratio >= 0.75:
+        return "almost a very good boy"
+    if ratio >= 0.5:
+        return f"{done} fetched, {open_} to go. woof."
+    if ratio >= 0.25:
+        return "hot on the scent..."
+    return "just sniffing around"
+
+
+def mascot(t, rng, quip):
+    """Aidi, the Moroccan mountain dog the project is named for, scribbled in the top-right corner
+    with a speech bubble. Same wobbly-ink style as the cards; the bubble carries the status quip."""
+    cx, cy, r = 888, 54, 21
+    parts = []
+    # Floppy ears behind the head, drawn in ink so only the tips show past the head fill.
+    for ear in ([(cx - 15, cy - 13), (cx - 29, cy + 3), (cx - 12, cy + 9)],
+                [(cx + 15, cy - 13), (cx + 29, cy + 3), (cx + 12, cy + 9)]):
+        parts.append(f'<path d="{rough_poly(ear, rng, 1.0)}" fill="{t["ink"]}" stroke="{t["ink"]}" '
+                     f'stroke-width="1" stroke-linejoin="round"/>')
+    # Head.
+    parts.append(f'<path d="{rough_circle(cx, cy, r, rng)}" fill="{t["bg"]}" stroke="{t["ink"]}" '
+                 f'stroke-width="1.6" stroke-linejoin="round"/>')
+    # Eyes and nose.
+    parts.append(f'<circle cx="{cx - 8}" cy="{cy - 3}" r="2.4" fill="{t["ink"]}"/>')
+    parts.append(f'<circle cx="{cx + 8}" cy="{cy - 3}" r="2.4" fill="{t["ink"]}"/>')
+    parts.append(f'<circle cx="{cx}" cy="{cy + 6}" r="3.1" fill="{t["ink"]}"/>')
+    # Mouth, two small strokes down from the nose.
+    for dx in (-5, 5):
+        parts.append(f'<path d="{rough_line(cx, cy + 9, cx + dx, cy + 12, rng, 0.6)}" stroke="{t["ink"]}" '
+                     f'stroke-width="1.2" fill="none" stroke-linecap="round"/>')
+    # A cheeky tongue.
+    parts.append(f'<path d="{rough_poly([(cx - 2, cy + 12), (cx + 2, cy + 12), (cx + 2, cy + 18), (cx - 2, cy + 18)], rng, 0.5)}" '
+                 f'fill="{t["red"]}" stroke="{t["red"]}" stroke-width="0.8" stroke-linejoin="round"/>')
+    # Speech bubble to the dog's left, with a two-stroke tail pointing at it.
+    bx, by, bw, bh = 612, 34, 232, 38
+    parts.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="10" fill="{t["plan_fill"]}"/>')
+    parts.append(f'<path d="{rough_rect(bx, by, bw, bh, rng, 1.2)}" stroke="{t["ink"]}" stroke-width="1.3" '
+                 f'fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
+    for ty in (by + 10, by + bh - 12):
+        parts.append(f'<path d="{rough_line(bx + bw - 4, ty, cx - 24, cy + 2, rng, 0.8)}" stroke="{t["ink"]}" '
+                     f'stroke-width="1.3" fill="none" stroke-linecap="round"/>')
+    parts.append(f'<text x="{bx + bw / 2:.1f}" y="{by + bh / 2 + 4:.1f}" font-size="13.5" fill="{t["ink"]}" '
+                 f'text-anchor="middle">{escape(quip)}</text>')
+    return "".join(parts)
 
 
 def build(theme_name):
@@ -186,6 +268,13 @@ def build(theme_name):
             y += ph_h + CARD_GAP
         max_bottom = max(max_bottom, y)
 
+    # Aidi, the Moroccan mountain dog the project is named for, waves from the header; the quip in
+    # its speech bubble tracks how much of the board is done.
+    done = next(len(c) for n, _, _, c in COLUMNS if n == "Done")
+    open_items = sum(len(c) for n, _, _, c in COLUMNS if n != "Done")
+    quip = status_quip(done, open_items)
+    body.append(mascot(t, rng, quip))
+
     height = int(max_bottom + 24)
 
     # accessibility description
@@ -193,7 +282,7 @@ def build(theme_name):
     for name, _, _, cards in COLUMNS:
         items = "; ".join(ti for ti, _ in cards)
         desc_parts.append(f"{name} ({len(cards)}): {items}.")
-    desc = "Aidi progress board. " + " ".join(desc_parts)
+    desc = "Aidi progress board. " + " ".join(desc_parts) + f" Aidi the dog says: {quip}."
 
     head = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" '
@@ -202,7 +291,7 @@ def build(theme_name):
         f'<text x="{MARGIN}" y="40" font-size="22" fill="{t["ink"]}" font-weight="700" text-anchor="start">'
         f'What is built, building, and planned</text>'
         f'<text x="{MARGIN}" y="66" font-size="14" fill="{t["muted"]}" font-weight="400" text-anchor="start">'
-        f'Newest done first; older completions collapse into the count. Each card cites its ADRs or backlog items.</text>'
+        f'Newest done first; older completions collapse into the count.</text>'
     )
     return head + "".join(body) + "</svg>\n"
 
