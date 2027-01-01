@@ -109,6 +109,12 @@ Last updated 2027-01-01.
   Linux X11 prebuild this macOS-only fork does not ship; they now skip when the
   prebuild is absent, so `@aidi/tui` is green and still tests the artifact on a
   Linux host.
+- **Done 2027-01-01 (config-schemas part):** `config-schemas.test.ts` compared
+  five generated JSON schemas to committed copies the fork never shipped, with
+  no script to regenerate, so it failed with ENOENT on every run. Added the
+  `generate:schemas` npm script, committed the five artifacts, and moved their
+  `$id` base URL off `https://pi.dev` to `https://aidi.local` (the vmd-protocol
+  precedent; AGENTS.md forbids pi.dev).
 - **Done when:** `npm test` in `engine/aidi/` passes, and the root checks run
   it. Best tackled per failing package, after B7.
 
