@@ -43,6 +43,7 @@ Aïdi will maintain a controlled Pi-derived engine fork under `engine/aidi/`.
 - Upstream security and compatibility changes require review and selective porting.
 - Divergence increases the cost of adopting future upstream improvements.
 - Provider and terminal behavior require broader regression testing than an extension-only project would need.
+- The B7 identity rename is a clean break, read with no back-compatibility: the persisted session key `pi.virtual-model-state` became `aidi.virtual-model-state`, and the loader now matches only the new key, so any Aïdi session written before the rename loses its virtual-model router state on reload. Accepted pre-release, where the session directory is fresh and no shipped fixture carries the old key.
 
 ## Alternatives considered
 

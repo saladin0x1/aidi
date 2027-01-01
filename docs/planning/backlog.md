@@ -4,7 +4,7 @@ Work that is decided or known but deliberately deferred. Each item says why
 it exists, where it came from, and what "done" means. Add an item when a task
 is postponed; move it to the done list with the commit that closes it.
 
-Last updated 2026-12-29.
+Last updated 2027-01-01.
 
 ## Open
 
@@ -60,7 +60,9 @@ Last updated 2026-12-29.
      `pi.virtual-model-state` renamed to `aidi-*`. Decided **clean break,
      no back-compat read** for old names: env vars are ephemeral and the
      session dir is fresh (pre-release), so the "read support for older
-     sessions" the original item called for was intentionally skipped.
+     sessions" the original item called for was intentionally skipped. The
+     one behavioral consequence (a session written before the rename loses its
+     virtual-model router state on reload) is recorded in ADR 0002.
   4. (partial) stale `.pi` path references in comments and messages fixed to
      `.aidi` (including the `aidi auth` help pointing at `~/.pi/agent/auth.json`
      and the "No MCP servers configured" hint); the `.pi-update-incomplete`
