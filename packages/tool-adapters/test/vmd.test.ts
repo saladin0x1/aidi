@@ -121,6 +121,16 @@ describe("vmd client against a stand-in helper", () => {
 		expect(error.stage).toBe("exited");
 		expect(error.stderr).toContain("crashed while detecting");
 	});
+
+	// B12: fuzz the client's JSON-RPC reader. Any helper output -- random bytes or a random-shaped JSON
+	// object, by seed -- must end in a VmdError, never an unhandled crash or a hang. The guest frame
+	// parser is fuzzed separately in the Go agent (wire: FuzzNext, FuzzAwaitSync).
+	test("rejects any fuzzed helper stream with a VmdError, never crashing or hanging", async () => {
+		for (let seed = 1; seed <= 30; seed++) {
+			const error = await failure(fake(`fuzz:${seed}`, { timeoutMs: 1000 }));
+			expect(["protocol", "timeout", "exited"]).toContain(error.stage);
+		}
+	}, 40_000);
 });
 
 describe("capability validation (pure)", () => {

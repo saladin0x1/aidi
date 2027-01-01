@@ -30,11 +30,34 @@ if (mode === "exit-at-start") {
 	process.exit(3);
 }
 
+// A deterministic adversarial stream for the client's JSON-RPC reader (B12): either random bytes or a
+// random-shaped JSON object, chosen by the seed in the mode (`fuzz:<seed>`), so the line framing, the
+// JSON parse, and the response validation all meet hostile input. The client must reject with a
+// VmdError, never crash or hang.
+function fuzz() {
+	let seed = (Number(mode.slice(5)) || 1) >>> 0;
+	const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0);
+	if (rand() % 3 === 0) {
+		const out = Buffer.alloc(rand() % 2048);
+		for (let i = 0; i < out.length; i++) out[i] = rand() & 0xff;
+		process.stdout.write(out);
+		process.stdout.write("\n");
+		return;
+	}
+	const obj = {};
+	const values = ["2.0", 1, "x", null, [], {}, true, "vm.event", 2.5];
+	for (const key of ["jsonrpc", "id", "method", "params", "result", "error"]) {
+		if (rand() % 2 === 0) obj[key] = values[rand() % values.length];
+	}
+	process.stdout.write(`${JSON.stringify(obj)}\n`);
+}
+
 const lines = createInterface({ input: process.stdin });
 lines.on("line", (line) => {
 	const request = JSON.parse(line);
 	const reply = (result) => send({ jsonrpc: "2.0", id: request.id, result });
 	if (request.method === "vmd.hello") {
+		if (mode.startsWith("fuzz:")) return fuzz();
 		if (mode === "silent") return;
 		if (mode === "garbage") return send("this is not json");
 		if (mode === "wrong-protocol") return reply({ protocol: "aidi-vmd/2", version: "9", commit: "x" });

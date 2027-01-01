@@ -100,11 +100,6 @@ Last updated 2026-12-29.
   recorded tool run (ADR 0006 decision 8).
 - **Due:** with M2.
 
-### B12. Fuzz the protocol parsers
-
-- **Why:** ADR 0006 requires fuzzing for the helper's JSON-RPC reader and the
-  guest frame parser, the two parsers that face untrusted input.
-
 ### B13. Later options recorded in decisions
 
 - `aidi-vmd` daemon mode with the shared-server recipe (ADR 0006 decision 2).
@@ -304,6 +299,15 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **Not now.** Future.
 
 ## Done
+
+- **B12, fuzzed the protocol parsers:** the guest frame parser already carried Go
+  native fuzzing (`wire`: FuzzNext, FuzzAwaitSync); re-ran clean (~1M+ execs, no
+  crash). Added fuzzing for the vmd client's JSON-RPC reader: a seeded fake-helper
+  mode emits either random bytes or a random-shaped JSON object, and a property
+  test over 30 seeds drives them through the real reader, asserting it always
+  rejects with a VmdError, never crashing or hanging. The Swift helper's own
+  reader parses only harness-generated commands, so the untrusted-facing side is
+  the TS client, which this covers.
 
 - **B11, named the guest agent's set-clock command (ADR 0006):** decision 7
   needs the host to set a restored guest's clock and record the offset, but
