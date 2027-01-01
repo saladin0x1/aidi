@@ -64,7 +64,8 @@ export const THEME_TOKENS = defineThemeTokens({
 	toolErrorBg: { slot: "background", description: "Tool execution box (error state)" },
 	codeStripBg: {
 		slot: "background",
-		description: "Background strip behind each code line in approval prompts (falls back to toolPendingBg when omitted)",
+		description:
+			"Background strip behind each code line in approval prompts (falls back to toolPendingBg when omitted)",
 		fallback: "toolPendingBg",
 	},
 	toolTitle: { slot: "foreground", description: "Tool execution box title color" },
