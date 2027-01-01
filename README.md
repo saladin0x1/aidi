@@ -10,7 +10,7 @@
 harness for digital forensics and malware research on macOS. It trusts nothing it
 cannot check: not the guest, not the evidence, and not its own model.
 
-[What it does](#what-it-does) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Status](#status) · [Documentation](#documentation) · [Security](#security)
+[What it does](#what-it-does) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Status](#status) · [Repository](#repository) · [Documentation](#documentation) · [Security](#security)
 
 > [!WARNING]
 > Early, experimental research software. Aïdi can boot and destroy disposable
@@ -198,6 +198,7 @@ of record.
 | `skills/` and `prompts/` | Analyst workflows and reusable prompts |
 | `schemas/` | Versioned persisted and exchanged formats |
 | `tests/fixtures/synthetic/` | Generated or redistributable test evidence |
+| `evals/` | Recorded evaluation corpora, defanged and manifested (ADR 0019) |
 | `docs/` | Architecture, decisions, and research notes |
 
 </details>
