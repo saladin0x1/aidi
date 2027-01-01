@@ -21,7 +21,7 @@ interface SessionShareContext {
 export async function shareSession(context: SessionShareContext): Promise<void> {
 	let tempDir: string;
 	try {
-		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-share-"));
+		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "aidi-share-"));
 	} catch (error: unknown) {
 		// /share runs from the editor's submit handler, where a thrown error would crash pi.
 		context.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);

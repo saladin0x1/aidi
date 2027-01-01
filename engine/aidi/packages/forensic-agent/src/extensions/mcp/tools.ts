@@ -61,7 +61,7 @@ export interface McpToolDetails {
 
 /** Saves the full text of a truncated result, or a binary resource, to a temp file and returns its path. */
 export function saveToTempFile(data: string | Uint8Array, extension: string): Promise<string> {
-	return writeOutputFile("pi-mcp", extension, data);
+	return writeOutputFile("aidi-mcp", extension, data);
 }
 
 export interface McpToolCaller {

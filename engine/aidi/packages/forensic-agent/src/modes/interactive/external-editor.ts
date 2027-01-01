@@ -14,7 +14,7 @@ export type ExternalEditorResult = { status: "complete"; content: string } | { s
 export async function editInExternalEditor(options: ExternalEditorOptions): Promise<ExternalEditorResult> {
 	let directory: string | undefined;
 	try {
-		directory = mkdtempSync(join(tmpdir(), "pi-editor-"));
+		directory = mkdtempSync(join(tmpdir(), "aidi-editor-"));
 		const filePath = join(directory, "prompt.md");
 		writeFileSync(filePath, options.content, "utf-8");
 		const [editor, ...editorArgs] = options.command.split(" ");
