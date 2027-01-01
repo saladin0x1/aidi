@@ -53,23 +53,37 @@ Last updated 2026-12-29.
   to do steps 1 and 2 now (remove Radius and all pi.dev contact; stop
   introducing Aïdi as "pi" to providers, MCP servers, and child processes)
   and to defer the rest.
+- **Done (2027-01-01):**
+  3. complete. `PI_*` environment variables renamed to `AIDI_*`; ephemeral
+     `pi-*` temp/log file prefixes and two Bedrock SDK middleware names
+     renamed to `aidi-*`; session identifiers `pi-virtual` and
+     `pi.virtual-model-state` renamed to `aidi-*`. Decided **clean break,
+     no back-compat read** for old names: env vars are ephemeral and the
+     session dir is fresh (pre-release), so the "read support for older
+     sessions" the original item called for was intentionally skipped.
+  4. (partial) stale `.pi` path references in comments and messages fixed to
+     `.aidi` (including the `aidi auth` help pointing at `~/.pi/agent/auth.json`
+     and the "No MCP servers configured" hint); the `.pi-update-incomplete`
+     marker file renamed to `.aidi-update-incomplete`; user-visible "Pi" brand
+     strings (theme schema title/description, the "Pi-managed HTTP clients" and
+     "Pi's drawn cursor" settings, the tmux "Pi works best" warning) rebranded
+     to "Aïdi".
 - **Open:**
-  3. rename `PI_*` environment variables to `AIDI_*` (Aïdi currently reads
-     variables a user set for Pi, such as `PI_CACHE_RETENTION` and
-     `PI_TRUE_COLOR`, and exports `PI_SESSION_ID` and others to its shell),
-     temporary and log files from `pi-*` to `aidi-*`, and saved session
-     identifiers (`pi.virtual-model-state`, `pi-virtual`) with read support
-     for older sessions;
-  4. fix visible text: `aidi auth --help` prints `pi auth ...` and says
-     credentials are in `~/.pi/agent/auth.json`; about 25 messages name
-     commands Aïdi lacks (`pi config`, `pi install`, `pi update`); the login
-     page shows Pi's logo; schema descriptions say Pi;
+  4. (remainder) the ~25 messages naming commands Aïdi may lack
+     (`pi config`, `pi install`, `pi update`) still need a decision on which
+     of those commands Aïdi exposes before renaming or rewording; the login
+     page still shows Pi's logo; re-check for any remaining schema
+     descriptions that say Pi.
   5. re-check that every line of the system prompt's Pi lineage block is
      true;
   6. decide whether to rename the extension API parameter `pi` (safe) and
      remove the `@mariozechner/pi-*` import aliases, the `"pi"` package.json
      manifest key, and the old theme symbol (these break old extensions);
      rebuild the engine bundle and re-check every help screen.
+- **Note:** lineage comments that deliberately name Pi ("Upstream Pi keeps
+  this", `pi.dev` history, "Pi-era skills"), the Greek-letter `Pi` symbol in
+  `latex.ts`, and inherited Pi changelogs are intentionally left; the
+  "Done when" below already excludes upstream references.
 - **Done when:** a search of the engine source finds Pi only in attribution,
   upstream references, and the system prompt's lineage block.
 
