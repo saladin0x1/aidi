@@ -413,7 +413,7 @@ export const SettingsSchema = Type.Object(
 			}),
 		),
 		httpProxy: Type.Optional(
-			Type.String({ description: "Proxy URL applied as HTTP_PROXY and HTTPS_PROXY for Pi-managed HTTP clients." }),
+			Type.String({ description: "Proxy URL applied as HTTP_PROXY and HTTPS_PROXY for Aïdi-managed HTTP clients." }),
 		),
 		httpIdleTimeoutMs: Type.Optional(
 			timeoutSetting({
