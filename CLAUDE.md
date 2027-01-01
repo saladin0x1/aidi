@@ -57,7 +57,7 @@ Every mutating case command follows the same path:
 2. `updateCase` (`packages/tool-adapters/src/case-workspace.ts`) takes the case's lock, restores `case.json` through store validation, mutates through the `CaseStore` API, and writes atomically
 3. `appendCaseAudit` to `audit/audit.jsonl` (append-only by convention, explicitly **not** tamper-evident)
 
-Report rendering currently lives in `apps/cli/src/commands/report.ts`. It must stay a pure function of case records (no live timestamps or environment data) so output is byte-identical across runs. `packages/reporting/` is still an empty scaffold.
+Two report paths exist. `apps/cli/src/commands/report.ts` renders the older Markdown case summary and must stay a pure function of case records (no live timestamps or environment data), so output is byte-identical across runs. The deterministic PDF report pipeline, whose numbers are checked against stored tool answers, lives in `packages/reporting/` (ADR 0018).
 
 ### Domain Core (`packages/core`)
 
@@ -85,7 +85,7 @@ This is the Pi-derived runtime (upstream `b4eb35b`, ADR 0002). `packages/forensi
 
 ### Scaffolding Not Yet Implemented
 
-`packages/reporting/`, `toolsets/`, `profiles/`, `skills/`, `prompts/`, `examples/`, and the root `tests/` tree are README-only or empty directories. Root package tests live in each package's own `test/` directory.
+`toolsets/`, `profiles/`, `skills/`, and `prompts/` appear in `AGENTS.md`'s repository map but are not yet created, and the root `tests/` tree is empty. Root package tests live in each package's own `test/` directory.
 
 ## Conventions
 

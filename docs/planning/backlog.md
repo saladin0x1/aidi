@@ -391,6 +391,6 @@ home folder or reach the network, a VM still boots, and a test proves both.
   (ADR 0006, decision 7), 2026-12-23.
 - **B3, milestone M2:** a disposable Linux guest boots and is destroyed
   (`apps/vmd/README.md`), 2026-12-23.
-- **B17, the VM panel:** `/vms` and `vm_panel` show real images and guests, as
+- **The VM panel:** `/vms` and `vm_panel` show real images and guests, as
   part of the engine (ADR 0010), 2026-12-23. The synthetic preview on
   `feature/vm-management-tui-preview` is superseded.
