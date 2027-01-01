@@ -26,12 +26,12 @@ import {
 import type { SessionEntry } from "./session-manager.ts";
 
 /** API id of virtual catalog entries. Requests for it fail unless routed first. */
-export const VIRTUAL_MODEL_API = "pi-virtual";
+export const VIRTUAL_MODEL_API = "aidi-virtual";
 
 /** Custom entry type that stores router state on the session branch. */
-export const VIRTUAL_MODEL_STATE_ENTRY = "pi.virtual-model-state";
+export const VIRTUAL_MODEL_STATE_ENTRY = "aidi.virtual-model-state";
 
-/** Data of a `pi.virtual-model-state` custom entry. */
+/** Data of a `aidi.virtual-model-state` custom entry. */
 export interface VirtualModelStateData<TState = unknown> {
 	provider: string;
 	modelId: string;
