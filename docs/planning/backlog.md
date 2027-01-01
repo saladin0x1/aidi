@@ -81,12 +81,6 @@ Last updated 2026-12-29.
 - **Done when:** `npm test` in `engine/aidi/` passes, and the root checks run
   it.
 
-### B9. Structured error recoverability in the vmd client
-
-- **Why:** `AGENTS.md` asks for errors with stage, code, message,
-  recoverability, and source context; `VmdError` has no explicit recoverable
-  flag.
-
 ### B10. Audit records for `aidi vm` operations
 
 - **Why:** `aidi vm capabilities` writes no audit record, which is fine for a
@@ -304,6 +298,12 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **Not now.** Future.
 
 ## Done
+
+- **B9, recoverable flag on `VmdError`:** errors now carry a `recoverable`
+  boolean alongside stage, code, message, and stderr (AGENTS.md error model). It
+  defaults by stage -- `timeout`, `aborted`, and `exited` recoverable; `spawn`,
+  `protocol`, and `remote` not -- and a caller that knows better can override it.
+  Covered across every stage in the vmd tests, with an override case.
 
 - **B35, mcp robustness fixes from the B21 review:** `StdioTransport.close()`
   now destroys its pipes at the SIGKILL deadline (`11fa0516c`), and the `close`

@@ -43,11 +43,19 @@ describe("vmd client against a stand-in helper", () => {
 	test("reports a helper that cannot be started", async () => {
 		const error = await failure(startVmd("/nonexistent/aidi-vmd"));
 		expect(error.stage).toBe("spawn");
+		expect(error.recoverable).toBe(false);
+	});
+
+	test("recoverable defaults by stage but can be set explicitly", () => {
+		expect(new VmdError("remote", "busy").recoverable).toBe(false);
+		expect(new VmdError("remote", "busy, try again", { recoverable: true }).recoverable).toBe(true);
+		expect(new VmdError("timeout", "slow", { recoverable: false }).recoverable).toBe(false);
 	});
 
 	test("reports a helper that exits at once, with its stderr", async () => {
 		const error = await failure(fake("exit-at-start"));
 		expect(error.stage).toBe("exited");
+		expect(error.recoverable).toBe(true);
 		expect(error.stderr).toContain("refusing to start");
 	});
 
@@ -59,6 +67,7 @@ describe("vmd client against a stand-in helper", () => {
 	])("fails closed on a %s handshake", async (mode, message) => {
 		const error = await failure(fake(mode));
 		expect(error.stage).toBe("protocol");
+		expect(error.recoverable).toBe(false);
 		expect(error.message).toMatch(message);
 	});
 
@@ -71,6 +80,7 @@ describe("vmd client against a stand-in helper", () => {
 	test("times out a silent helper and stops it", async () => {
 		const error = await failure(fake("silent", { timeoutMs: 200 }));
 		expect(error.stage).toBe("timeout");
+		expect(error.recoverable).toBe(true);
 	});
 
 	test("honours an abort signal", async () => {
@@ -79,6 +89,7 @@ describe("vmd client against a stand-in helper", () => {
 		setTimeout(() => controller.abort(), 50);
 		const error = await failure(started);
 		expect(error.stage).toBe("aborted");
+		expect(error.recoverable).toBe(true);
 	});
 
 	test("rejects capabilities that break the schema, and stops the helper", async () => {
@@ -99,6 +110,7 @@ describe("vmd client against a stand-in helper", () => {
 		const client = await fake("remote-error");
 		const error = await failure(client.capabilities());
 		expect(error.stage).toBe("remote");
+		expect(error.recoverable).toBe(false);
 		expect(error.code).toBe(-32603);
 		expect(await client.close()).toEqual({ code: 0, signal: null });
 	});

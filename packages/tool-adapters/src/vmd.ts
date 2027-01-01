@@ -26,17 +26,43 @@ const SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 
 export type VmdErrorStage = "spawn" | "protocol" | "timeout" | "aborted" | "exited" | "remote";
 
+/**
+ * Whether the same call might succeed if tried again, by stage. Conservative: a failure is called
+ * recoverable only when retrying is a sensible next step without the caller changing anything.
+ * - `timeout`/`aborted`: the work never completed; the caller may retry.
+ * - `exited`: the helper child died; the harness can respawn it and retry.
+ * - `spawn`: the helper could not start (missing, unsigned, wrong path); needs a fix first.
+ * - `protocol`: a malformed or unexpected message; a bug or version skew, not a transient fault.
+ * - `remote`: an error the helper reported about the operation itself; assume the operation will
+ *   fail again unless a caller that knows better passes `recoverable` explicitly.
+ */
+const RECOVERABLE_BY_STAGE: Record<VmdErrorStage, boolean> = {
+	spawn: false,
+	protocol: false,
+	timeout: true,
+	aborted: true,
+	exited: true,
+	remote: false,
+};
+
 export class VmdError extends Error {
 	readonly stage: VmdErrorStage;
+	/** Whether retrying the same call might succeed; defaults by stage, overridable per error. */
+	readonly recoverable: boolean;
 	/** JSON-RPC error code, for stage "remote". */
 	readonly code?: number;
 	/** Last bytes the helper wrote to standard error, when any. */
 	readonly stderr?: string;
 
-	constructor(stage: VmdErrorStage, message: string, details: { code?: number; stderr?: string } = {}) {
+	constructor(
+		stage: VmdErrorStage,
+		message: string,
+		details: { code?: number; stderr?: string; recoverable?: boolean } = {},
+	) {
 		super(message);
 		this.name = "VmdError";
 		this.stage = stage;
+		this.recoverable = details.recoverable ?? RECOVERABLE_BY_STAGE[stage];
 		if (details.code !== undefined) this.code = details.code;
 		if (details.stderr) this.stderr = details.stderr;
 	}
