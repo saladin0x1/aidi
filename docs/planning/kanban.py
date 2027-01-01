@@ -30,12 +30,16 @@ MONO = "Menlo,Consolas,'DejaVu Sans Mono',monospace"
 # --- board content (mirrors the README Status section) ---------------------
 COLUMNS = [
     ("Done", "green", "done_fill", [
-        ("Agent, permission gate, cases", ["ADR 0003", "0009", "0010"]),
-        ("Sandboxed xonsh shell + background tasks", ["ADR 0004", "0012"]),
-        ("XGBoost score for Linux programs", ["ADR 0013"]),
+        # Newest first. Beyond MAX_SLOTS the older ones collapse into a "+N done" placeholder (FIFO).
+        ("grep and find sandboxed under Seatbelt", ["B28"]),
+        ("Approval prompt: readable, windowed, wrapped", ["B33", "B34"]),
+        ("Defanged evaluation corpora in-tree", ["ADR 0019"]),
         ("PDF reports, every number checked", ["ADR 0018"]),
         ("Disposable Ubuntu VMs: warm, window, shell", ["ADR 0005", "0006", "0014", "0017"]),
-        ("Defanged evaluation corpora in-tree", ["ADR 0019"]),
+        ("XGBoost score for Linux programs", ["ADR 0013"]),
+        ("Sandboxed xonsh shell + background tasks", ["ADR 0004", "0012"]),
+        ("Agent, permission gate, cases", ["ADR 0003", "0009", "0010"]),
+        ("Engine documentation set", ["B1"]),
     ]),
     ("In progress", "amber", "prog_fill", [
         ("Your own IDA Pro in a sandbox (setup still manual)", ["ADR 0015", "B26"]),
@@ -63,6 +67,9 @@ CARD_TAG_H = 20
 CARD_GAP = 14
 COL_TOP = 134
 TITLE_WRAP = 30
+# Cap each column at this many rows so the panel never grows tall; overflow collapses into one
+# "+N" placeholder (FIFO: the freshest cards stay, older ones roll into the count).
+MAX_SLOTS = 6
 
 
 def wrap(text, width):
@@ -126,8 +133,11 @@ def build(theme_name):
             f'<path d="{rough_line(col_x, COL_TOP - 22, col_x + COL_W, COL_TOP - 22, rng)}" '
             f'stroke="{accent}" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
         )
+        # FIFO cap: show at most MAX_SLOTS rows; the freshest cards stay, the rest collapse into a placeholder.
+        slots = cards if len(cards) <= MAX_SLOTS else cards[: MAX_SLOTS - 1]
+        overflow = len(cards) - len(slots)
         y = COL_TOP
-        for title, refs in cards:
+        for title, refs in slots:
             h, lines = card_height(title)
             # faint tinted fill
             body.append(f'<rect x="{col_x:.1f}" y="{y:.1f}" width="{COL_W}" height="{h}" rx="6" fill="{t[fill_key]}"/>')
@@ -161,6 +171,19 @@ def build(theme_name):
                 f'font-family="{MONO}" text-anchor="start">{escape(tag)}</text>'
             )
             y += h + CARD_GAP
+        if overflow:
+            # One dashed placeholder standing in for the collapsed rows, so the column stays MAX_SLOTS tall.
+            word = "done" if name == "Done" else "more"
+            ph_h = CARD_PAD_TOP + 6
+            body.append(
+                f'<path d="{rough_rect(col_x, y, COL_W, ph_h, rng)}" stroke="{t["grey"]}" stroke-width="1.1" '
+                f'fill="none" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+            body.append(
+                f'<text x="{col_x + COL_W / 2:.1f}" y="{y + ph_h / 2 + 4:.1f}" font-size="13" fill="{t["muted"]}" '
+                f'text-anchor="middle">+ {overflow} {word}</text>'
+            )
+            y += ph_h + CARD_GAP
         max_bottom = max(max_bottom, y)
 
     height = int(max_bottom + 24)
@@ -179,7 +202,7 @@ def build(theme_name):
         f'<text x="{MARGIN}" y="40" font-size="22" fill="{t["ink"]}" font-weight="700" text-anchor="start">'
         f'What is built, building, and planned</text>'
         f'<text x="{MARGIN}" y="66" font-size="14" fill="{t["muted"]}" font-weight="400" text-anchor="start">'
-        f'Generated from the Status section; each card cites the ADRs or backlog items behind it.</text>'
+        f'Newest done first; older completions collapse into the count. Each card cites its ADRs or backlog items.</text>'
     )
     return head + "".join(body) + "</svg>\n"
 
