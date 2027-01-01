@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline";
+import { sandboxedReadScan } from "@aidi/tool-adapters";
 import { spawn } from "child_process";
 import { Minimatch } from "minimatch";
 import path from "path";
@@ -251,7 +252,10 @@ export function createFindToolDefinition(
 						// An abort during the .git lookup above already rejected the call, but there was no
 						// child to stop yet. Do not start fd.
 						if (signal?.aborted) return;
-						const child = spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+						// Run fd inside a read-only sandbox (B28; ADR 0003 containment, ADR 0009 scope): it may read only
+						// the folder it searches, with no network and no writing.
+						const scan = sandboxedReadScan(fdPath, args, searchPath);
+						const child = spawn(scan.command, scan.args, { stdio: ["ignore", "pipe", "pipe"] });
 						const rl = createInterface({ input: child.stdout });
 						let stderr = "";
 						// Results within the limit, stored only up to the first one past the byte cap:

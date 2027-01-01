@@ -1,5 +1,6 @@
 import { stat as fsStat } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import { sandboxedReadScan } from "@aidi/tool-adapters";
 import { spawn } from "child_process";
 import path from "path";
 import { type Static, Type } from "typebox";
@@ -172,7 +173,10 @@ export function createGrepToolDefinition(
 						// searchPath (macOS /tmp) would no longer lie under the glob root.
 						args.push("--", pattern, isDirectory ? "." : searchPath);
 
-						const child = spawn(rgPath, args, {
+						// Run ripgrep inside a read-only sandbox so it cannot read past the folder or reach the
+						// network even if a path slipped past the gate (B28; ADR 0003 containment, ADR 0009 scope).
+						const scan = sandboxedReadScan(rgPath, args, isDirectory ? searchPath : path.dirname(searchPath));
+						const child = spawn(scan.command, scan.args, {
 							cwd: isDirectory ? searchPath : undefined,
 							stdio: ["ignore", "pipe", "pipe"],
 						});

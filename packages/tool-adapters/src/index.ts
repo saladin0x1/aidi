@@ -59,6 +59,8 @@ export type { EvidenceLimits, EvidenceSurvey, RegisterOptions, RegisterResult } 
 export { CaseEvidence, EVIDENCE_LIMITS } from "./case-evidence.ts";
 export type { FileScore, ScoreModel, ScoreOptions, ScoreReason } from "./file-score.ts";
 export { loadScoreModel, recordFileScore, scoreFile, scoreProfile } from "./file-score.ts";
+export type { SandboxedCommand } from "./read-scan-sandbox.ts";
+export { readScanProfile, sandboxedReadScan } from "./read-scan-sandbox.ts";
 export type { IdaChoices, IdaDiscovery, IdaOutput, IdaProcess, IdaSetup } from "./ida.ts";
 export { copyForIda, discoverIda, IDA_SERVER_DIR, recordIdaRun, startIda } from "./ida.ts";
 export type { ExaminedCall, SavedRun } from "./case-runs.ts";
