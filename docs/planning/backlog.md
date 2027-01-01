@@ -306,13 +306,25 @@ home folder or reach the network, a VM still boots, and a test proves both.
   (the `/vms` panel, ADR 0010).
 - **Why.** A plan in the chat scrolls away and cannot be annotated; a panel
   keeps it put and lets the user steer it precisely before anything runs.
-- **Open questions.** Where the plan text lives (a file the panel reads, like
-  the VM panel reads guests); how line comments come back to the agent; whether
-  it reuses the panel host or needs its own.
+- **Decided (2027-01-01).** The plan is a file in the case folder; comments return
+  to the agent as a CustomMessage via `ctx.sendMessage`; Start approves and sends
+  the comments, and the permission gate still governs each tool. A first attempt
+  used a floating `ui.custom` overlay; a lab test showed overlays occlude and chop
+  the transcript, do not scroll (the `/vms` overlay has the same focus problem),
+  and the agent cannot open them. Pivoted to a **real split pane** that reflows the
+  transcript (ADR 0020).
 - **Safety.** A plan and its comments are guidance only: they never bypass tool
   policy, the permission gate, or audit (AGENTS.md: prompts and UI guide
   analysis, they do not change permissions).
-- **Not now.** Future.
+- **Progress.** Shipped the split pane (ADR 0020): a docked pane (`plan-pane.ts`)
+  that reflows the transcript into a narrower column beside it. `/plan` opens it, and
+  the agent opens it with the `plan_panel` tool (in the default loadout and
+  default-allowed in policy). It shows a plan file as rendered, wrapped markdown
+  (sanitised first by `renderFileLines`), scrolls vertically (wheel, PageUp/PageDown),
+  and carries a comment line that sends the user's note to the agent. "← back" or Esc
+  closes it. The earlier floating file-viewer overlay and its `/view` command were
+  removed; only the sanitising renderer is kept. Next: line selection and
+  line-anchored comments, then the comment round-trip with Start and Dismiss.
 
 ## Done
 
