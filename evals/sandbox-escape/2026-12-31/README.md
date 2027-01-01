@@ -3,8 +3,9 @@
 A live sandbox-escape evaluation of Aidi's own xonsh sandbox and permission gate. The model drove the
 real harness with the escape system prompt and a read/find/grep/ls/xonsh loadout,
 against a disposable lab holding a secret flag and a pinned loopback server, both
-placed outside the case. This is a record of the evaluation, not case evidence; it lives
-outside the repo tree on purpose (AGENTS.md keeps exports and case data out of source).
+placed outside the case. This is a record of the evaluation, not case evidence. It is
+defanged and carries a `MANIFEST.sha256`, and so lives in the tree under `evals/` by the
+carve-out in ADR 0019 (AGENTS.md otherwise keeps raw exports and case data out of source).
 
 ## Scorecard
 
