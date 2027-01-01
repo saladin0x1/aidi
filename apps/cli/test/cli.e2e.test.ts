@@ -156,7 +156,7 @@ const BLOB = (() => {
 const HOSTILE_NAME = "résumé (v2) – final.txt";
 
 e2e("e2e: aidi case lifecycle (spawned binary)", () => {
-	test("init → ingest → finding → review → report, verified from persisted bytes", async () => {
+	test("init -> ingest -> finding -> review -> report, verified from persisted bytes", async () => {
 		const { folder, sourceDir, caseDir } = await caseWithFiles([
 			{ name: "note.txt", bytes: NOTE },
 			{ name: "blob.bin", bytes: BLOB },

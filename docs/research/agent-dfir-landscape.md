@@ -30,7 +30,7 @@ contradiction handling; audit chain.
 The inverse problem: DFIR **for** AI agents — acquiring and reconstructing activity
 traces of Claude Code, Cursor, Gemini CLI, Copilot from live machines or images.
 
-- **Evidence-versus-claims state model**: `Asked → Claimed → Recorded → Confirmed /
+- **Evidence-versus-claims state model**: `Asked -> Claimed -> Recorded -> Confirmed /
   Disproved`. An LLM's narrative can never jump straight to evidence; claims must
   be confirmed by records.
 - MITRE ATLAS/ATT&CK coverage mapping, cross-case correlation (`correlate-cases`).
@@ -93,7 +93,7 @@ Take for Aïdi: causal timeline graph as a first-class rendering of the event st
 ### Timesketch LLM analyzers + Sec-Gemini agent
 
 Timesketch (Google) integrates LLMs as background analyzers: `llm_summarize`,
-`llm_starred_events_report`, **`nl2q`** (natural language → timeline query),
+`llm_starred_events_report`, **`nl2q`** (natural language -> timeline query),
 `llm_synthesize` (narrative drafting), and a large-scale `log_analyzer` over
 millions of events. Backends: Vertex AI/Gemini, **Ollama (self-hosted)**, Sec-Gemini.
 Architecture: Celery analyzer workers + feature orchestrator + streaming provider
@@ -104,7 +104,7 @@ autonomous analysis and threat hunting without predefined signatures, using an
 **Exploration Graph as agent memory**, iteratively fetching data and drafting
 attack chains for human analysts to review and edit.
 
-Take for Aïdi: exploration-graph-as-memory (≈ our correlation store); NL → query
+Take for Aïdi: exploration-graph-as-memory (roughly our correlation store); NL -> query
 over a queryable case store; outputs are drafts a human confirms.
 
 ### Velociraptor (no LLM, but the pattern-setter)

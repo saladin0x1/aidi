@@ -3,46 +3,46 @@
 Capability comparison of the surveyed systems against Aïdi's plan, followed by the
 synthesis: which mechanism Aïdi takes from which source, and the resulting niche.
 
-Legend: ✅ yes · ⚠️ partial / undocumented · ❌ no. "Aïdi" rows reflect the planned
+Legend: Y yes, ~ partial / undocumented, N no. "Aïdi" rows reflect the planned
 design in `AGENTS.md` and `docs/architecture.md`, not current code.
 
 ## Matrix
 
 | System | Open source | Local-first | macOS | Agentic loop | Read-only tool gating (structural) | Evidence registry (hash-first) | Correlation store (queryable) | Findings cite evidence | Dynamic analysis layer | DFIQ-style question packs |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Agentic-DFIR (SIFT) | ✅ | ✅ | ❌ | ✅ | ✅ (ToolNotFound) | ⚠️ SHA-256 audit | ❌ | ⚠️ | ❌ | ✅ YAML playbook |
-| AgentDFIR (efij) | ✅ | ✅ | ⚠️ | ❌ (targets agent traces) | n/a | ✅ claims model | ⚠️ cross-case | ✅ states | ❌ | ❌ |
-| memory-lane | ✅ | ✅ | ⚠️ | ✅ | ⚠️ MCP | ❌ | ❌ | ❌ | ❌ (memory only) | ❌ |
-| MemoryInvestigator | ✅ | ✅ | ⚠️ | ⚠️ RAG loop | ❌ | ❌ | ⚠️ Tree-of-Table | ❌ | ❌ | ❌ |
-| Forensia | ✅ | ✅ | ❌ | ✅ hypothesis loop | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Vigia | ✅ | ⚠️ | ❌ | ✅ multi-agent | ❌ | ⚠️ provenance | ⚠️ | ✅ abstention | ❌ | ❌ |
-| Timesketch + Sec-Gemini | ✅ | ⚠️ Ollama | ❌ | ✅ | n/a | ❌ | ✅ OpenSearch + graph | ⚠️ drafts | ❌ | ✅ imports DFIQ |
-| Binalyze AIRA | ❌ | ❌ | ⚠️ | ✅ | n/a | ✅ platform | ✅ platform | ✅ | ❌ | ❌ |
-| Cado AI Investigator | ❌ | ⚠️ local LLM | ❌ | ✅ | n/a | ✅ platform | ✅ platform | ⚠️ | ⚠️ sandboxed detonation | ❌ |
-| Magnet Copilot | ❌ | ⚠️ offline mode | ⚠️ | ⚠️ chat | n/a | ✅ platform | ✅ platform | ✅ citations | ❌ | ❌ |
-| Cellebrite Genesis | ❌ | ❌ | ❌ | ⚠️ | n/a | ✅ platform | ✅ platform | ⚠️ | ❌ | ❌ |
-| Practitioner MCP setups | ✅ (configs) | ✅ | ⚠️ | ✅ | ⚠️ prompt-level | ❌ | ❌ | ❌ | ⚠️ VM sandboxing | ❌ |
-| **Aïdi (planned)** | ✅ | ✅ | ✅ | ✅ | ✅ toolsets + policy | ✅ ingest-first | ✅ SQLite case store | ✅ event IDs | ✅ QEMU layer | ✅ skills/ |
+| Agentic-DFIR (SIFT) | Y | Y | N | Y | Y (ToolNotFound) | ~ SHA-256 audit | N | ~ | N | Y YAML playbook |
+| AgentDFIR (efij) | Y | Y | ~ | N (targets agent traces) | n/a | Y claims model | ~ cross-case | Y states | N | N |
+| memory-lane | Y | Y | ~ | Y | ~ MCP | N | N | N | N (memory only) | N |
+| MemoryInvestigator | Y | Y | ~ | ~ RAG loop | N | N | ~ Tree-of-Table | N | N | N |
+| Forensia | Y | Y | N | Y hypothesis loop | N | N | N | N | N | N |
+| Vigia | Y | ~ | N | Y multi-agent | N | ~ provenance | ~ | Y abstention | N | N |
+| Timesketch + Sec-Gemini | Y | ~ Ollama | N | Y | n/a | N | Y OpenSearch + graph | ~ drafts | N | Y imports DFIQ |
+| Binalyze AIRA | N | N | ~ | Y | n/a | Y platform | Y platform | Y | N | N |
+| Cado AI Investigator | N | ~ local LLM | N | Y | n/a | Y platform | Y platform | ~ | ~ sandboxed detonation | N |
+| Magnet Copilot | N | ~ offline mode | ~ | ~ chat | n/a | Y platform | Y platform | Y citations | N | N |
+| Cellebrite Genesis | N | N | N | ~ | n/a | Y platform | Y platform | ~ | N | N |
+| Practitioner MCP setups | Y (configs) | Y | ~ | Y | ~ prompt-level | N | N | N | ~ VM sandboxing | N |
+| **Aïdi (planned)** | Y | Y | Y | Y | Y toolsets + policy | Y ingest-first | Y SQLite case store | Y event IDs | Y QEMU layer | Y skills/ |
 
-Reading the matrix: every column has at least one ✅ somewhere — no mechanism Aïdi
-plans is unproven. No row has all ✅ — no system combines them. The commercial
+Reading the matrix: every column has at least one Y somewhere — no mechanism Aïdi
+plans is unproven. No row has all Y — no system combines them. The commercial
 rows are platforms with AI added; the open rows are prototypes with gaps
 (provenance, policy, or correlation). Aïdi's niche is the combination, locally,
 on macOS.
 
-## The synthesis: mechanism → source → Aïdi home
+## The synthesis: mechanism -> source -> Aïdi home
 
 | Mechanism | Stolen from | Lives in |
 |---|---|---|
 | Typed read-only tool surface; destructive ops structurally absent | Agentic-DFIR (SIFT) | `toolsets/` + policy layer; engine tool registry |
-| Evidence-vs-claims states (`Claimed` ≠ `Confirmed`) | AgentDFIR (efij) | `packages/core` findings model |
+| Evidence-vs-claims states (`Claimed` is not `Confirmed`) | AgentDFIR (efij) | `packages/core` findings model |
 | Contradiction handling (halt + flag, never silently pick) | Agentic-DFIR (SIFT) | correlation engine + findings |
 | Exploration graph as agent memory | Timesketch Sec-Gemini | correlation store (events + entities + links) |
-| NL → query over a queryable case store | Timesketch `nl2q` | agent tools over the case DB |
+| NL -> query over a queryable case store | Timesketch `nl2q` | agent tools over the case DB |
 | Sealed evidence: agents see normalized events, never raw bytes | practitioner "sealed evidence" pattern | adapter normalization boundary |
 | Volatility/memory as event producer | memory-lane | `packages/tool-adapters` memory set |
 | Correlation as saved, versioned queries | Velociraptor VQL artifacts | correlation query library in `core` |
-| Question → approach knowledge packs | DFIQ | `skills/` YAML |
+| Question -> approach knowledge packs | DFIQ | `skills/` YAML |
 | Chat answers with exact evidence citations | Magnet Copilot | findings citing event/tool-run IDs |
 | Abstention when provenance can't be verified | Vigia | forensic system prompt + findings states |
 | Local-first, no cloud leakage | Forensia | the whole design (offline by default) |

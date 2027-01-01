@@ -194,8 +194,8 @@ function display(command: ShellCommand): string {
 }
 
 /**
- * Decides a parsed shell command: deny → structural ask → ask rules → allow
- * rules → default ask. Unparseable input is denied. Deny rules are checked
+ * Decides a parsed shell command: deny -> structural ask -> ask rules -> allow
+ * rules -> default ask. Unparseable input is denied. Deny rules are checked
  * against every command's literal prefix, so a denial cannot be dodged by
  * appending dynamic arguments; allow rules only cover fully literal commands.
  */

@@ -351,7 +351,7 @@ Aïdi must narrow the package manifest or add a prepack rejection check.
 | Requirement | Rationale | Current status |
 | --- | --- | --- |
 | Separate intent, adapter enforcement, and containment | A prompt answer cannot enforce evidence immutability or egress | Architecture accepted in [ADR 0003](../decisions/0003-permission-intent-and-containment.md); adapters and QEMU enforcement remain incomplete |
-| Monotonic denial | Saved grants, hooks, classifiers, or stale state must not revive a denial | Core evaluates `deny → ask → allow`; regression coverage must expand across adapters and persistence |
+| Monotonic denial | Saved grants, hooks, classifiers, or stale state must not revive a denial | Core evaluates `deny -> ask -> allow`; regression coverage must expand across adapters and persistence |
 | Human-only checkpoints | Model or automation cannot confirm findings or authorize high-risk execution | Required by policy; finding-state enforcement remains incomplete |
 | Fail closed without a UI | An unavailable prompt must not become approval | Invalid policy now falls back to conservative decisions; an explicit headless gate is still required |
 | Least-scope approval | Avoid prefix widening and cross-session surprise | Prototype uses exact-request, process-local approval only |

@@ -167,7 +167,7 @@ export function addRule(policy: PermissionPolicy, rule: Omit<PermissionRule, "cr
 }
 
 /**
- * Evaluates command guard → deny → ask → allow → default.
+ * Evaluates command guard -> deny -> ask -> allow -> default.
  *
  * For compound command text, deny/ask match if any recognized subcommand
  * matches. Allow rules never auto-approve compounds because lexical prefix
