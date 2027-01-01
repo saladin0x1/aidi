@@ -340,16 +340,20 @@ home folder or reach the network, a VM still boots, and a test proves both.
 - **Found 2027-01-01:**
   1. `11fa0516c` ends `StdioTransport.close()` at its deadline when the server
      keeps its pipes open, by destroying stdout and stderr on the SIGKILL timer.
-     Confirmed missing in our `stdio.ts`: `close()` can hang on such a server.
+     **Ported 2027-01-01** with the upstream regression test (confirmed it fails
+     without the destroy: `close()` hangs past the deadline).
   2. `99b4e678e` ends the process group of a server that exited on its own, so a
-     wrapper's orphaned children are not left behind. Check our parity first.
+     wrapper's orphaned children are not left behind. **Ported 2027-01-01** (the
+     `USE_PROCESS_GROUPS`-guarded kill in the `close` handler) with its test.
+     Only the macOS-relevant part was taken; the `liveServers` rename and the
+     Windows `taskkill` path were left out as out of scope.
   3. `502cda253` reverts the URI label before an embedded image resource. Read
-     the change before porting.
+     the change before porting. Open.
   4. `06034b155` kills stdio server trees on Windows when the host exits without
-     closing them. Out of scope (macOS only); record the decision to skip it.
-- **Done when:** each in-scope fix is ported with its upstream SHA recorded, or
-  an ADR note says why it was declined, and the mcp oauth and transport tests
-  pass. B21 fix #2 (`22444492a`) is already ported; this item tracks the rest.
+     closing them. Declined: out of scope (macOS-only engine).
+- **Done when:** the image-resource URI fix (#3) is ported or declined with a
+  recorded reason, and the mcp oauth and transport tests pass. #1, #2, and #4
+  are settled; B21 fix #2 (`22444492a`) was ported separately.
 
 ## Done
 

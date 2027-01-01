@@ -122,6 +122,9 @@ export class StdioTransport extends TransportEvents implements McpTransport {
 		child.stderr?.on("data", (chunk: Buffer) => this.lines.readStderr(chunk));
 		child.stderr?.on("error", (error) => this.emitError(error));
 		child.on("close", () => {
+			// A server that ended on its own can leave children behind (a wrapper's server, a helper with
+			// pipes of its own); `close()` signals the group only while it knows the child.
+			if (!this.closed && USE_PROCESS_GROUPS) killProcessTree(child, "SIGTERM");
 			this.child = undefined;
 			this.lines.end();
 			this.emitClose();
@@ -179,7 +182,15 @@ export class StdioTransport extends TransportEvents implements McpTransport {
 			});
 			const grace = Math.min(STDIN_CLOSE_GRACE_MS, closeTimeoutMs);
 			timers.push(setTimeout(() => killProcessTree(child, "SIGTERM"), grace));
-			timers.push(setTimeout(() => killProcessTree(child, "SIGKILL"), grace + closeTimeoutMs));
+			timers.push(
+				setTimeout(() => {
+					killProcessTree(child, "SIGKILL");
+					// A process no kill reaches (another process group) can hold the pipes open forever, and
+					// "close" waits for them; drop them so close() ends at its deadline instead of hanging.
+					child.stdout?.destroy();
+					child.stderr?.destroy();
+				}, grace + closeTimeoutMs),
+			);
 			child.stdin?.end();
 		});
 	}

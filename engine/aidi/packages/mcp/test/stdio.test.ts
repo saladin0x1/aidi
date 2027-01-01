@@ -5,6 +5,8 @@ import { McpClient, StdioTransport } from "../src/index.ts";
 const fixture = fileURLToPath(new URL("./fixtures/stdio-server.mjs", import.meta.url));
 const stubborn = fileURLToPath(new URL("./fixtures/stubborn-server.mjs", import.meta.url));
 const exitingParent = fileURLToPath(new URL("./fixtures/exiting-parent-server.mjs", import.meta.url));
+const escapingLauncher = fileURLToPath(new URL("./fixtures/escaping-launcher-server.mjs", import.meta.url));
+const exitingWrapper = fileURLToPath(new URL("./fixtures/exiting-wrapper-server.mjs", import.meta.url));
 
 function isAlive(pid: number): boolean {
 	try {
@@ -107,6 +109,73 @@ describe("StdioTransport", () => {
 				await transport.close();
 				expect(await waitFor(() => !isAlive(helper as number))).toBe(true);
 				expect(closeEvents).toBe(1);
+			} finally {
+				try {
+					process.kill(helper as number, "SIGKILL");
+				} catch {}
+			}
+		},
+		10_000,
+	);
+
+	// Upstream 11fa0516c (#12749): the helper is outside every kill's reach (its own process group), so it
+	// holds the pipes open and "close" never fires; close() must still finish at its deadline by destroying
+	// stdout and stderr on the SIGKILL timer.
+	it("finishes closing at the deadline when an unreachable helper keeps the pipes open", async () => {
+		const transport = new StdioTransport({
+			command: process.execPath,
+			args: [escapingLauncher],
+			closeTimeoutMs: 100,
+		});
+		let closeEvents = 0;
+		transport.onClose(() => closeEvents++);
+		await transport.start();
+		let helper: number | undefined;
+		await waitFor(() => {
+			const match = /helper (\d+)/.exec(transport.stderr);
+			if (match) helper = Number(match[1]);
+			return helper !== undefined;
+		});
+		expect(helper).toBeTypeOf("number");
+		try {
+			const startedAt = Date.now();
+			const closed = await Promise.race([
+				transport.close().then(() => true),
+				new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3_000)),
+			]);
+			expect(closed).toBe(true);
+			// The deadline: the stdin grace (capped at closeTimeoutMs) plus closeTimeoutMs.
+			expect(Date.now() - startedAt).toBeGreaterThanOrEqual(200);
+			expect(closeEvents).toBe(1);
+			expect(isAlive(helper as number)).toBe(true);
+		} finally {
+			try {
+				process.kill(helper as number, "SIGKILL");
+			} catch {}
+		}
+	}, 10_000);
+
+	// Upstream 99b4e678e: a server that exits on its own can leave children holding its process group; the
+	// "close" handler must end the group even though close() was never called.
+	it.skipIf(process.platform === "win32")(
+		"kills the children of a server that exited on its own, before any close",
+		async () => {
+			const transport = new StdioTransport({ command: process.execPath, args: [exitingWrapper] });
+			let closed = false;
+			transport.onClose(() => {
+				closed = true;
+			});
+			await transport.start();
+			let helper: number | undefined;
+			await waitFor(() => {
+				const match = /helper (\d+)/.exec(transport.stderr);
+				if (match) helper = Number(match[1]);
+				return helper !== undefined;
+			});
+			expect(helper).toBeTypeOf("number");
+			try {
+				expect(await waitFor(() => closed)).toBe(true);
+				expect(await waitFor(() => !isAlive(helper as number))).toBe(true);
 			} finally {
 				try {
 					process.kill(helper as number, "SIGKILL");
