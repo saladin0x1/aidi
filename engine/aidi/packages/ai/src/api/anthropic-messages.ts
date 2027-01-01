@@ -1175,7 +1175,7 @@ function createClient(
 
 	// Claude subscription (OAuth) tokens work only when a client presents itself as Claude Code
 	// (its user agent, app header, and tool names). Aïdi does not borrow another product's identity,
-	// so it refuses them; API keys are the supported path (docs/backlog.md B14).
+	// so it refuses them; API keys are the supported path (docs/planning/backlog.md B14).
 	if (apiKey && isOAuthToken(apiKey)) {
 		throw new Error(
 			"Claude subscription tokens are not supported in Aïdi: they require presenting as Claude Code. Use an Anthropic API key (ANTHROPIC_API_KEY) instead.",

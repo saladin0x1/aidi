@@ -7,7 +7,7 @@ import * as builtinProviderCatalog from "@aidi/ai/providers/all";
  * The engine still contains every provider inherited from Pi. Aïdi enables only the ones it has
  * reviewed; the rest are deferred: their code stays, but they are not registered, so they are absent
  * from /login, --provider, and the model list, and naming one explains that it is deferred
- * (docs/backlog.md B15). Enabling one later is a change to `ENABLED_BUILTIN_PROVIDERS`.
+ * (docs/planning/backlog.md B15). Enabling one later is a change to `ENABLED_BUILTIN_PROVIDERS`.
  */
 export const ENABLED_BUILTIN_PROVIDERS: ReadonlySet<string> = new Set([
 	"anthropic",
@@ -23,7 +23,7 @@ export const ENABLED_BUILTIN_PROVIDERS: ReadonlySet<string> = new Set([
  * registers a client under Aïdi's name, and OpenRouter's login names the calling app. Other OAuth
  * logins need a client registered for Aïdi or present Aïdi as another product (for example
  * Anthropic's subscription login presents as Claude Code), so they are switched off and those
- * providers take API keys only (docs/backlog.md B14).
+ * providers take API keys only (docs/planning/backlog.md B14).
  */
 const OAUTH_LOGIN_PROVIDERS: ReadonlySet<string> = new Set(["openai", "openrouter"]);
 

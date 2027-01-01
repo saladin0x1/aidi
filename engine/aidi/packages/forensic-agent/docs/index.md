@@ -23,4 +23,4 @@ Aïdi is a macOS harness for LLM-assisted forensics that works by controlling di
 | Scripts that call tools | [Code mode](codemode.md) |
 | What protects the host, and what does not | [Security](security.md) |
 
-In a source checkout, the repository root also has `AGENTS.md` (project rules), `docs/architecture.md`, `docs/decisions/` (decision records, cited here as ADRs), and `docs/backlog.md` (known gaps).
+In a source checkout, the repository root also has `AGENTS.md` (project rules), `docs/architecture.md`, `docs/planning/decisions/` (decision records, cited here as ADRs), and `docs/planning/backlog.md` (known gaps).

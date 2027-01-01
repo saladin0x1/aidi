@@ -26,14 +26,14 @@ forensic authority.
 | Feature | What it means |
 | --- | --- |
 | **Agent** | A language model in a loop with tools. Six providers, each with your own key |
-| **Permission gate** | Every tool call is allowed, asked, or refused. It cannot be switched off ([ADR 0010](docs/decisions/0010-native-permission-gate-and-vm-panel.md)) |
-| **Folders as cases** | Each file is hashed and frozen before the model reads it ([ADR 0009](docs/decisions/0009-folder-is-the-case.md)) |
-| **Sandboxed shell** | `xonsh` without a network. It writes only in the case's working folder ([ADR 0004](docs/decisions/0004-sandboxed-xonsh-shell.md)) |
-| **Malware triage** | XGBoost scores Linux programs and says what moved the score ([ADR 0013](docs/decisions/0013-file-scoring-with-xgboost.md)) |
-| **Reports** | When it is done, the agent writes a PDF and tells you. A number that no tool answer shows is refused. It suggests a YARA rule that was checked against the file ([ADR 0018](docs/decisions/0018-reports-the-agent-writes-and-aidi-checks.md)) |
-| **IDA Pro** | Your own copy, driven by the agent in a sandbox. The internet only after a separate yes ([ADR 0015](docs/decisions/0015-ida-through-the-official-mcp-server.md)) |
-| **Disposable VMs** | A fresh Ubuntu without a network, kept warm if you like, with a window to watch and a shell for you ([ADR 0014](docs/decisions/0014-sandbox-base-warm-vms-and-window.md), [ADR 0017](docs/decisions/0017-a-shell-for-the-user-in-a-vm.md)) |
-| **Background tasks** | Long commands keep running while you talk ([ADR 0012](docs/decisions/0012-background-tasks.md)) |
+| **Permission gate** | Every tool call is allowed, asked, or refused. It cannot be switched off ([ADR 0010](docs/planning/decisions/0010-native-permission-gate-and-vm-panel.md)) |
+| **Folders as cases** | Each file is hashed and frozen before the model reads it ([ADR 0009](docs/planning/decisions/0009-folder-is-the-case.md)) |
+| **Sandboxed shell** | `xonsh` without a network. It writes only in the case's working folder ([ADR 0004](docs/planning/decisions/0004-sandboxed-xonsh-shell.md)) |
+| **Malware triage** | XGBoost scores Linux programs and says what moved the score ([ADR 0013](docs/planning/decisions/0013-file-scoring-with-xgboost.md)) |
+| **Reports** | When it is done, the agent writes a PDF and tells you. A number that no tool answer shows is refused. It suggests a YARA rule that was checked against the file ([ADR 0018](docs/planning/decisions/0018-reports-the-agent-writes-and-aidi-checks.md)) |
+| **IDA Pro** | Your own copy, driven by the agent in a sandbox. The internet only after a separate yes ([ADR 0015](docs/planning/decisions/0015-ida-through-the-official-mcp-server.md)) |
+| **Disposable VMs** | A fresh Ubuntu without a network, kept warm if you like, with a window to watch and a shell for you ([ADR 0014](docs/planning/decisions/0014-sandbox-base-warm-vms-and-window.md), [ADR 0017](docs/planning/decisions/0017-a-shell-for-the-user-in-a-vm.md)) |
+| **Background tasks** | Long commands keep running while you talk ([ADR 0012](docs/planning/decisions/0012-background-tasks.md)) |
 
 > [!NOTE]
 > The language model guides and explains. It does not decide what is malware: a
@@ -137,7 +137,7 @@ contains the other providers it inherited from Pi; they are deferred until
 reviewed, and naming one says so. Logins that would need a client registered
 for Aïdi, or present Aïdi as another product, are switched off: Claude
 subscription tokens are refused because they work only when presenting as
-Claude Code ([`docs/backlog.md`](docs/backlog.md), B14 and B15).
+Claude Code ([`docs/planning/backlog.md`](docs/planning/backlog.md), B14 and B15).
 
 </details>
 
@@ -162,6 +162,12 @@ MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 
 ## Status
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/planning/kanban-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/planning/kanban-light.svg">
+  <img src="docs/planning/kanban-light.svg" width="100%" alt="Hand-drawn kanban board. Done: the agent, permission gate and cases; the sandboxed xonsh shell and background tasks; the XGBoost score for Linux; PDF reports with every number checked; disposable Ubuntu VMs with warm start, window and shell; defanged evaluation corpora in-tree. In progress: IDA Pro in a sandbox (setup still manual); VM protection at MVP level. Planned: actions inside a running VM; isolated network for VMs; WinDbg as a native tool; a score for Windows programs; Windows VMs; evidence adapters and question packs. Each card cites its ADRs or backlog items.">
+</picture>
+
 - [x] Agent, permission gate, cases, and reports
 - [x] Sandboxed shell and background tasks
 - [x] XGBoost score for Linux programs
@@ -174,7 +180,7 @@ MCP servers ([`apps/cli/README.md`](apps/cli/README.md)).
 - [ ] Isolated network for VMs
 - [ ] Evidence adapters and question packs
 
-[`docs/backlog.md`](docs/backlog.md) has the deferred work in detail.
+The [planning board](docs/planning/) gathers this with the decisions and backlog behind each item; [`docs/planning/backlog.md`](docs/planning/backlog.md) has the deferred work in detail.
 
 ## Repository
 
@@ -224,9 +230,8 @@ of record.
 | Where | What |
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | Package boundaries, runtime data, and the security model |
-| [`docs/decisions/`](docs/decisions/) | Why things are the way they are, one decision per file |
+| [`docs/planning/`](docs/planning/) | The progress board, the decision records (ADRs), and the backlog |
 | [`docs/research/`](docs/research/) | The research behind the decisions, with sources and open questions |
-| [`docs/backlog.md`](docs/backlog.md) | Deferred work and what done means |
 | [`AGENTS.md`](AGENTS.md) | The rules for every contributor, human or agent. Read it first |
 
 ## Security

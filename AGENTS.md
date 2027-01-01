@@ -42,7 +42,7 @@ Aïdi must use its own agent and session directories. Never inherit, read, copy,
 - `tests/fixtures/synthetic/` — generated or redistributable test evidence only.
 - `evals/` — recorded evaluation corpora of Aïdi's own behavior (a model driving the real harness against a controlled target); each corpus is defanged and carries a `MANIFEST.sha256` (ADR 0019).
 - `docs/architecture.md` — system boundaries and dependency direction.
-- `docs/decisions/` — architecture decision records.
+- `docs/planning/` — the progress board (`kanban.py`, `kanban-*.svg`), the decision records (`decisions/`, ADRs), and the backlog (`backlog.md`).
 
 Do not place case evidence, malware, memory images, disk images, credentials, or analyst exports in the source tree. The one exception is a defanged evaluation corpus under `evals/` (or `tests/fixtures/synthetic/`): stripped of personal data and host/infrastructure fingerprints, carrying a `MANIFEST.sha256`, and holding no live malware, real evidence, or credentials (ADR 0019).
 
@@ -183,7 +183,7 @@ Before reporting completion, run the checks defined by the affected package and 
 
 Update documentation when changing a boundary, persisted schema, safety policy, or analyst-visible behavior.
 
-Create an ADR in `docs/decisions/` before:
+Create an ADR in `docs/planning/decisions/` before:
 
 - forking or patching Pi;
 - changing the evidence identity/hash policy;

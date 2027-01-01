@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Generate the hand-drawn kanban progress board (light and dark) for Aidi.
+
+Cards mirror the README Status section; each is tagged with the ADRs behind it.
+The board is deterministic: a fixed RNG seed gives byte-stable output across runs,
+so regenerating it produces no spurious diff. Style matches examples/walk-the-trees
+(wobbly rounded outlines, a handwriting font, the GitHub-ish palette).
+"""
+
+import random
+from html import escape
+
+# --- palette ---------------------------------------------------------------
+THEMES = {
+    "light": {
+        "bg": "#ffffff", "ink": "#1f2328", "muted": "#59636e", "grey": "#c4ccd4",
+        "green": "#1a7f37", "amber": "#9a6700", "red": "#cf222e",
+        "done_fill": "#eaf6ee", "prog_fill": "#fdf6e3", "plan_fill": "#f4f6f8",
+    },
+    "dark": {
+        "bg": "#0d1117", "ink": "#f0f6fc", "muted": "#9198a1", "grey": "#4a525c",
+        "green": "#3fb950", "amber": "#d29922", "red": "#f85149",
+        "done_fill": "#12281b", "prog_fill": "#2a220d", "plan_fill": "#161b22",
+    },
+}
+
+FONT = "'Chalkboard SE','Comic Sans MS','Comic Neue','Segoe Print',sans-serif"
+MONO = "Menlo,Consolas,'DejaVu Sans Mono',monospace"
+
+# --- board content (mirrors the README Status section) ---------------------
+COLUMNS = [
+    ("Done", "green", "done_fill", [
+        ("Agent, permission gate, cases", ["ADR 0003", "0009", "0010"]),
+        ("Sandboxed xonsh shell + background tasks", ["ADR 0004", "0012"]),
+        ("XGBoost score for Linux programs", ["ADR 0013"]),
+        ("PDF reports, every number checked", ["ADR 0018"]),
+        ("Disposable Ubuntu VMs: warm, window, shell", ["ADR 0005", "0006", "0014", "0017"]),
+        ("Defanged evaluation corpora in-tree", ["ADR 0019"]),
+    ]),
+    ("In progress", "amber", "prog_fill", [
+        ("Your own IDA Pro in a sandbox (setup still manual)", ["ADR 0015", "B26"]),
+        ("VM protection, at MVP level", ["ADR 0016", "B27"]),
+    ]),
+    ("Planned", "muted", "plan_fill", [
+        ("Actions inside a running VM: commands, sample, files", ["ADR 0008", "B3"]),
+        ("Isolated network for VMs", ["ADR 0007"]),
+        ("WinDbg as a native tool", ["B18"]),
+        ("Score for Windows programs", ["B24"]),
+        ("Windows VMs", ["B4"]),
+        ("Evidence adapters and question packs", []),
+    ]),
+]
+
+# --- geometry --------------------------------------------------------------
+W = 960
+MARGIN = 30
+GAP = 22
+COL_W = (W - 2 * MARGIN - 2 * GAP) // 3
+CARD_PAD_X = 13
+CARD_PAD_TOP = 22
+CARD_LINE = 20
+CARD_TAG_H = 20
+CARD_GAP = 14
+COL_TOP = 134
+TITLE_WRAP = 30
+
+
+def wrap(text, width):
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > width:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = f"{cur} {w}".strip()
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def rough_rect(x, y, w, h, rng, j=1.5):
+    """A rectangle drawn as four lightly-jittered cubic sides (hand-drawn look)."""
+    def jit():
+        return rng.uniform(-j, j)
+    tl = (x + jit(), y + jit())
+    tr = (x + w + jit(), y + jit())
+    br = (x + w + jit(), y + h + jit())
+    bl = (x + jit(), y + h + jit())
+
+    def side(a, b):
+        (ax, ay), (bx, by) = a, b
+        c1 = (ax + (bx - ax) / 3 + jit(), ay + (by - ay) / 3 + jit())
+        c2 = (ax + 2 * (bx - ax) / 3 + jit(), ay + 2 * (by - ay) / 3 + jit())
+        return f"M{ax:.1f} {ay:.1f} C{c1[0]:.1f} {c1[1]:.1f}, {c2[0]:.1f} {c2[1]:.1f}, {bx:.1f} {by:.1f}"
+
+    return " ".join([side(tl, tr), side(tr, br), side(br, bl), side(bl, tl)])
+
+
+def rough_line(x1, y1, x2, y2, rng, j=1.2):
+    c1 = (x1 + (x2 - x1) / 3 + rng.uniform(-j, j), y1 + (y2 - y1) / 3 + rng.uniform(-j, j))
+    c2 = (x1 + 2 * (x2 - x1) / 3 + rng.uniform(-j, j), y1 + 2 * (y2 - y1) / 3 + rng.uniform(-j, j))
+    return f"M{x1:.1f} {y1:.1f} C{c1[0]:.1f} {c1[1]:.1f}, {c2[0]:.1f} {c2[1]:.1f}, {x2:.1f} {y2:.1f}"
+
+
+def card_height(title):
+    lines = wrap(title, TITLE_WRAP)
+    return CARD_PAD_TOP + len(lines) * CARD_LINE + CARD_TAG_H + 8, lines
+
+
+def build(theme_name):
+    t = THEMES[theme_name]
+    rng = random.Random(20270101)  # fixed seed -> reproducible bytes
+    body = []
+    max_bottom = COL_TOP
+
+    for ci, (name, accent_key, fill_key, cards) in enumerate(COLUMNS):
+        accent = t[accent_key if accent_key != "muted" else "muted"]
+        col_x = MARGIN + ci * (COL_W + GAP)
+        # column header
+        body.append(
+            f'<text x="{col_x}" y="{COL_TOP - 34}" font-size="18" fill="{t["ink"]}" '
+            f'font-weight="700" text-anchor="start" xml:space="preserve">{escape(name)}'
+            f'<tspan fill="{t["muted"]}" font-size="14" font-weight="400"> ({len(cards)})</tspan></text>'
+        )
+        body.append(
+            f'<path d="{rough_line(col_x, COL_TOP - 22, col_x + COL_W, COL_TOP - 22, rng)}" '
+            f'stroke="{accent}" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+        )
+        y = COL_TOP
+        for title, refs in cards:
+            h, lines = card_height(title)
+            # faint tinted fill
+            body.append(f'<rect x="{col_x:.1f}" y="{y:.1f}" width="{COL_W}" height="{h}" rx="6" fill="{t[fill_key]}"/>')
+            # hand-drawn outline
+            body.append(
+                f'<path d="{rough_rect(col_x, y, COL_W, h, rng)}" stroke="{t["ink"]}" '
+                f'stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+            # accent spine on the left edge
+            body.append(
+                f'<path d="{rough_line(col_x + 3, y + 5, col_x + 3, y + h - 5, rng, 0.8)}" '
+                f'stroke="{accent}" stroke-width="3" fill="none" stroke-linecap="round"/>'
+            )
+            # title
+            ty = y + CARD_PAD_TOP
+            for li, line in enumerate(lines):
+                body.append(
+                    f'<text x="{col_x + CARD_PAD_X}" y="{ty + li * CARD_LINE:.1f}" font-size="14.5" '
+                    f'fill="{t["ink"]}" font-weight="600" text-anchor="start">{escape(line)}</text>'
+                )
+            # ADR / backlog tags
+            tag_y = y + h - 10
+            if refs:
+                tag = " \u00b7 ".join(refs)
+                tag_fill = t["muted"]
+            else:
+                tag = "README roadmap"
+                tag_fill = t["grey"]
+            body.append(
+                f'<text x="{col_x + CARD_PAD_X}" y="{tag_y:.1f}" font-size="11.5" fill="{tag_fill}" '
+                f'font-family="{MONO}" text-anchor="start">{escape(tag)}</text>'
+            )
+            y += h + CARD_GAP
+        max_bottom = max(max_bottom, y)
+
+    height = int(max_bottom + 24)
+
+    # accessibility description
+    desc_parts = []
+    for name, _, _, cards in COLUMNS:
+        items = "; ".join(ti for ti, _ in cards)
+        desc_parts.append(f"{name} ({len(cards)}): {items}.")
+    desc = "Aidi progress board. " + " ".join(desc_parts)
+
+    head = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" '
+        f'height="{height}" font-family="{FONT}" role="img"><title>{escape(desc)}</title>'
+        f'<rect width="{W}" height="{height}" rx="10" fill="{t["bg"]}"/>'
+        f'<text x="{MARGIN}" y="40" font-size="22" fill="{t["ink"]}" font-weight="700" text-anchor="start">'
+        f'What is built, building, and planned</text>'
+        f'<text x="{MARGIN}" y="66" font-size="14" fill="{t["muted"]}" font-weight="400" text-anchor="start">'
+        f'Generated from the Status section; each card cites the ADRs or backlog items behind it.</text>'
+    )
+    return head + "".join(body) + "</svg>\n"
+
+
+if __name__ == "__main__":
+    import sys
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
+    for name in ("light", "dark"):
+        svg = build(name)
+        path = f"{out_dir}/kanban-{name}.svg"
+        with open(path, "w") as f:
+            f.write(svg)
+        print(f"wrote {path} ({len(svg)} bytes)")
