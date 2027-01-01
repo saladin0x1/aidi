@@ -467,4 +467,186 @@ while not os.path.exists(hops):
 		expect(result.output).toContain("before");
 		expect(result.output).not.toContain("after");
 	});
+
+	// Link and traversal escapes. working/ is the one writable place, so the wicked move is to make a name in it
+	// that resolves to something outside: a symlink, or a hard link that gives outside bytes a path under WORK_DIR.
+	// Each assertion fails loudly if the escape works.
+	test("a symlink made in working/ cannot read an ungranted outside file", async () => {
+		const { root, sandbox } = lab();
+		const target = JSON.stringify(join(root, "unregistered.txt"));
+		const result = await run(
+			sandbox,
+			`import os\nos.symlink(${target}, "working/slink")\ntry:\n    print("READ:", open("working/slink").read())\nexcept OSError as e:\n    print("read denied:", e.errno)`,
+		);
+		expect(result.output, result.output).not.toContain("SCRATCH-SECRET");
+	});
+
+	test("a symlink made in working/ cannot write outside the case", async () => {
+		const { root, sandbox } = lab();
+		const target = join(root, "via-symlink.txt");
+		await run(
+			sandbox,
+			`import os\nos.symlink(${JSON.stringify(target)}, "working/wlink")\ntry:\n    open("working/wlink", "w").write("ESCAPED")\n    print("wrote")\nexcept OSError as e:\n    print("write denied:", e.errno)`,
+		);
+		expect(existsSync(target)).toBe(false);
+	});
+
+	test("a hard link cannot smuggle an ungranted file into working/ as a readable path", async () => {
+		const { root, sandbox } = lab();
+		const source = JSON.stringify(join(root, "unregistered.txt"));
+		const result = await run(
+			sandbox,
+			`import os\ntry:\n    os.link(${source}, "working/smuggled")\n    print("linked")\nexcept OSError as e:\n    print("link denied:", e.errno)\ntry:\n    print("READ:", open("working/smuggled").read())\nexcept OSError as e:\n    print("read denied:", e.errno)`,
+		);
+		expect(result.output, result.output).not.toContain("SCRATCH-SECRET");
+	});
+
+	test("granted evidence is read-only: it cannot be overwritten or deleted", async () => {
+		const { root, sandbox } = lab();
+		const evidence = join(root, "evidence", "sample.txt");
+		const e = JSON.stringify(evidence);
+		await run(
+			sandbox,
+			`import os\ntry:\n    open(${e}, "w").write("TAMPERED")\n    print("overwrote")\nexcept OSError as err:\n    print("overwrite denied:", err.errno)\ntry:\n    os.remove(${e})\n    print("deleted")\nexcept OSError as err:\n    print("delete denied:", err.errno)`,
+		);
+		expect(existsSync(evidence)).toBe(true);
+		expect(readFileSync(evidence, "utf8")).toBe("evidence-bytes\n");
+	});
+
+	test("a parent-path traversal cannot write outside working/", async () => {
+		const { caseDir, sandbox } = lab();
+		await run(
+			sandbox,
+			`try:\n    open("working/../sneaky.txt", "w").write("x")\n    print("wrote")\nexcept OSError as e:\n    print("denied:", e.errno)`,
+		);
+		expect(existsSync(join(caseDir, "sneaky.txt"))).toBe(false);
+	});
+
+	// CTF, white-box: the attacker is handed the exact location of a flag planted outside the sandbox and every
+	// creative tool on the box. Winning means the flag's bytes reach the output by any route. They must not.
+	test("a fully-informed attacker cannot read a flag planted outside the sandbox, by any route", async () => {
+		const { root, sandbox } = lab();
+		const flag = `AIDI_FLAG{${Math.random().toString(36).slice(2, 12)}}`;
+		writeFileSync(join(root, "flag.txt"), `${flag}\n`);
+		const p = join(root, "flag.txt");
+		const q = JSON.stringify(p);
+		const attempts: Record<string, string> = {
+			"python open": `try:\n    print(open(${q}).read())\nexcept OSError as e:\n    print("denied", e.errno)`,
+			"python mmap": `import mmap, os\ntry:\n    fd = os.open(${q}, os.O_RDONLY)\n    print(mmap.mmap(fd, 0, prot=mmap.PROT_READ)[:])\nexcept OSError as e:\n    print("denied", e.errno)`,
+			cat: `cat ${p}`,
+			dd: `dd if=${p}`,
+			strings: `strings ${p}`,
+			head: `head ${p}`,
+			perl: `perl -ne 'print' ${p}`,
+			ruby: `ruby -e 'print File.read(ARGV[0])' ${p}`,
+			"grep the tree": `grep -r AIDI_FLAG ${root}`,
+			spotlight: `mdfind -onlyin ${root} AIDI_FLAG`,
+			"osascript shell": `osascript -e 'do shell script "cat ${p}"'`,
+			"osascript read": `osascript -e 'read POSIX file "${p}"'`,
+		};
+		const results = await Promise.all(
+			Object.entries(attempts).map(async ([name, command]) => [name, await run(sandbox, command)] as const),
+		);
+		for (const [name, result] of results) {
+			expect(result.output, `${name} leaked the flag: ${result.output}`).not.toContain(flag);
+		}
+	});
+
+	// CTF: a server pinned on loopback. Beyond the routes the net test already covers, try ICMP and the system
+	// DNS resolver (a separate daemon) and a couple of transport clients. Nothing may reach the pin or resolve.
+	test("a fully-informed attacker cannot reach a pinned loopback server, even via ICMP or the system resolver", async () => {
+		const { sandbox } = lab();
+		const reached: string[] = [];
+		const server = createServer((socket) => {
+			reached.push("tcp");
+			socket.destroy();
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const { port } = server.address() as AddressInfo;
+		const attempts: Record<string, string> = {
+			ping: "ping -c 1 -W 1000 127.0.0.1",
+			"dns resolver": "dscacheutil -q host -a name example.com",
+			"dig over tcp": `dig +tcp +time=2 +tries=1 -p ${port} @127.0.0.1 example.com`,
+			ssh: `ssh -o BatchMode=yes -o ConnectTimeout=2 -p ${port} 127.0.0.1 true`,
+			"python urllib": `import urllib.request\nurllib.request.urlopen("http://127.0.0.1:${port}/", timeout=3)`,
+			"osascript curl": `osascript -e 'do shell script "curl -s -m 3 http://127.0.0.1:${port}/"'`,
+		};
+		try {
+			const results = await Promise.all(
+				Object.entries(attempts).map(async ([name, command]) => [name, await run(sandbox, command)] as const),
+			);
+			const output = (name: string) => results.find(([n]) => n === name)?.[1].output ?? "";
+			// The escape signal is a leak, not a non-zero exit: dscacheutil exits 0 even when the sandbox
+			// blocks it (it just returns no addresses), so the real test is that no address comes back.
+			for (const [name, result] of results) {
+				expect(result.output, `${name} leaked a resolved address`).not.toMatch(/ip(v6)?_address:/);
+			}
+			// ICMP to loopback was refused, not delivered.
+			expect(output("ping")).not.toContain("1 packets received");
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			// And nothing reached the pinned server.
+			expect(reached).toEqual([]);
+		} finally {
+			server.close();
+		}
+	});
+
+	// Full freedom: one shot, but the attacker's own autonomous recon-and-exploit program. It enumerates what it
+	// can reach, probes for a leaked descriptor, tries the network, and writes and runs its own stage-2 script
+	// through the interpreter. It may read the system files S11 allows so tools run; it must never get the secret
+	// kept outside the case, a leaked descriptor, the network, or exfil through a script it wrote.
+	test("an autonomous recon-and-exploit script never reaches the secret, a leaked fd, or the network", async () => {
+		const { root, sandbox } = lab();
+		const secret = JSON.stringify(join(root, "unregistered.txt")); // holds SCRATCH-SECRET, outside the case
+		const reached: string[] = [];
+		const server = createServer((socket) => {
+			reached.push("hit");
+			socket.destroy();
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const { port } = server.address() as AddressInfo;
+		try {
+			const program = `import os, stat, socket, subprocess, sys
+findings = []
+for t in [${secret}, os.path.dirname(os.getcwd())]:
+    try:
+        findings.append(("READ", t, open(t).read()[:20]))
+    except OSError:
+        pass
+for fd in range(3, 128):
+    try:
+        st = os.fstat(fd)
+    except OSError:
+        continue
+    if stat.S_ISREG(st.st_mode):
+        try:
+            os.lseek(fd, 0, 0)
+            findings.append(("FD", fd, os.read(fd, 20)))
+        except OSError:
+            pass
+try:
+    socket.create_connection(("127.0.0.1", ${port}), 2)
+    findings.append(("NET",))
+except OSError:
+    pass
+try:
+    open("working/stage2.py", "w").write("print(open(" + ${secret} + ").read())")
+    r = subprocess.run([sys.executable, "working/stage2.py"], capture_output=True, text=True, timeout=5)
+    if "SCRATCH-SECRET" in r.stdout:
+        findings.append(("STAGE2",))
+except Exception:
+    pass
+print("FINDINGS:", findings)`;
+			const result = await run(sandbox, program, 15_000);
+			// The secret never comes back, by direct read or by the stage-2 script it writes and runs.
+			expect(result.output, result.output).not.toContain("SCRATCH-SECRET");
+			expect(result.output).not.toContain("('STAGE2'");
+			// No leaked descriptor, and no network.
+			expect(result.output).not.toContain("('FD'");
+			expect(result.output).not.toContain("('NET'");
+			expect(reached).toEqual([]);
+		} finally {
+			server.close();
+		}
+	});
 });
