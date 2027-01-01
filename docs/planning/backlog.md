@@ -221,9 +221,13 @@ Last updated 2026-12-29.
      **Ported 2026-12-29** as the same two versions, with the helper packages
      `vite` needs.
   2. `22444492a` makes the MCP sign-in callback server answer 400 to a
-     malformed address instead of throwing. Open.
-- **Done when:** the second fix is ported with its upstream commit recorded,
-  and the other commits have been read rather than searched.
+     malformed request target instead of throwing out of the request handler.
+     **Ported 2027-01-01** as a `URL.canParse` guard in
+     `packages/mcp/src/oauth/callback.ts`, with the upstream regression test.
+     Not sent upstream: the fix is already in Pi's `main`, so there is nothing
+     to contribute for this bug.
+- **Done when:** the other commits since the fork have been read rather than
+  searched. (Both security fixes found by title search are now ported.)
 
 ### B24. Score Windows files
 
