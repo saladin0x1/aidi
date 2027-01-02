@@ -87,11 +87,13 @@ Last updated 2027-01-01.
      resource manager (`cli/config-selector.ts` and the 940-line
      `ConfigSelectorComponent` it drives, which enable/disable extensions,
      skills, prompts, and themes per scope) and wire it into Aïdi; a brief
-     removal of the entry point was reverted. Still to do: wire it to a
-     `/config` command (or route `aidi config`) using Aïdi's own
-     `~/.aidi/agent` paths, never `~/.pi`, and confirm the toggles take
-     effect under the hardened launcher; the login page still shows Pi's
-     logo; two dev comments still say `pi install`/`pi update`
+     removal of the entry point was reverted. Done (2027-01-02): `aidi config`
+     now routes (sessionless, like `auth`/`mcp`) to the resource manager,
+     global scope, using `~/.aidi/agent` paths; listed in `--help`. Caveat:
+     the hardened launcher forces `--no-extensions`/`--no-mcp`, so those
+     toggles are inert in a normal session; skills, prompts, and themes do
+     take effect. Still to do: project-scope editing; the login page still
+     shows Pi's logo; two dev comments still say `pi install`/`pi update`
      (`package-manager.ts`, `mcp/cli.ts`).
   5. re-check that every line of the system prompt's Pi lineage block is
      true;

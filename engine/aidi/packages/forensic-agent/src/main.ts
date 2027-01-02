@@ -30,6 +30,7 @@ import {
 import { runAuthLogin } from "./cli/auth-login.ts";
 import { runAuthLogout } from "./cli/auth-logout.ts";
 import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
+import { selectConfig } from "./cli/config-selector.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
 import { buildInitialMessage } from "./cli/initial-message.ts";
@@ -52,8 +53,9 @@ import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dis
 import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } from "./core/model-resolver.ts";
 import { ModelRuntime } from "./core/model-runtime.ts";
 import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
-import type { ProgressEvent } from "./core/package-manager.ts";
+import { DefaultPackageManager, type ProgressEvent } from "./core/package-manager.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
+import { isBuiltinExtension } from "./core/resource-loader.ts";
 import type { CreateAgentSessionOptions } from "./core/sdk.ts";
 import {
 	formatMissingSessionCwdPrompt,
@@ -645,6 +647,30 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	if (args[0] === "mcp") {
 		const { runMcpCommand } = await loadMcpCommand();
 		process.exitCode = await runMcpCommand(args.slice(1), { cwd, agentDir });
+		return;
+	}
+
+	if (args[0] === "config") {
+		// Restore the resource manager (enable/disable extensions, skills, prompts,
+		// themes) that upstream reached with `pi config`. Global scope only for now;
+		// project-scope overrides are a follow-up (B7).
+		const builtinExtensionNames = extensionFactories.filter(isBuiltinExtension).map((extension) => extension.name);
+		const packageManager = new DefaultPackageManager({
+			cwd,
+			agentDir,
+			settingsManager: bootstrapSettingsManager,
+			builtinExtensions: builtinExtensionNames,
+		});
+		// Read-only view: --offline is already applied; never fetch or install a missing source.
+		const resolvedPaths = await packageManager.resolve(async () => "skip" as const);
+		await selectConfig({
+			resolvedPaths: { global: resolvedPaths, project: resolvedPaths },
+			settingsManager: bootstrapSettingsManager,
+			cwd,
+			agentDir,
+			writeScope: "global",
+			projectModeAvailable: false,
+		});
 		return;
 	}
 

@@ -69,9 +69,11 @@ describe("engineArgs: hardened harness composition", () => {
 
 	test("sessionless subcommands the engine matches by position pass through unchanged", () => {
 		expect(launch(["mcp", "list"])).toEqual(["mcp", "list"]);
+		expect(launch(["config"])).toEqual(["config"]);
 		expect(launch(["auth", "login", "anthropic"])).toEqual(["auth", "login", "anthropic"]);
 		expect(launch(["auth", "logout"])).toEqual(["auth", "logout"]);
 		expect(isSessionlessSubcommand(["auth", "login"])).toBe(true);
+		expect(isSessionlessSubcommand(["config"])).toBe(true);
 	});
 
 	test("words that only resemble subcommands still start a hardened session", () => {

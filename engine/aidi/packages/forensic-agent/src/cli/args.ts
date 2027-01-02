@@ -340,6 +340,7 @@ ${chalk.bold("Usage:")}
 ${chalk.bold("Commands:")}
   ${APP_NAME} auth <command>            Manage provider authentication
   ${APP_NAME} mcp <command>             Manage MCP servers
+  ${APP_NAME} config                    Enable/disable extensions, skills, prompts, themes
   ${APP_NAME} <command> --help          Show help for auth or mcp
 
 ${chalk.bold("Options:")}

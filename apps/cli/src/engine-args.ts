@@ -35,7 +35,7 @@ export const DEFAULT_TOOLS = "read,grep,find,ls,xonsh,score_file,ida_open,ida_py
  * agent session, loads context files, or runs tools, so they pass through.
  */
 export function isSessionlessSubcommand(args: readonly string[]): boolean {
-	if (args[0] === "mcp") return true;
+	if (args[0] === "mcp" || args[0] === "config") return true;
 	return args[0] === "auth" && (args[1] === "login" || args[1] === "logout");
 }
 
