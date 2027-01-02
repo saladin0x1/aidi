@@ -65,7 +65,9 @@ Last updated 2027-01-01.
      virtual-model router state on reload) is recorded in ADR 0002. Follow-up (later 2027-01-01): the
      bash tool's session-env guideline and its `exposeSessionEnvironment`
      doc comment still named `PI_*`, which step 3 had missed; both now
-     corrected to `AIDI_*`, with the two tests that pin the guideline.
+     corrected to `AIDI_*`, with the two tests that pin the guideline. A
+     rebuilt-bundle check then caught the same stale `PI_*` guideline in the
+     PowerShell tool; corrected to `AIDI_*` as well.
   4. (partial) stale `.pi` path references in comments and messages fixed to
      `.aidi` (including the `aidi auth` help pointing at `~/.pi/agent/auth.json`
      and the "No MCP servers configured" hint); the `.pi-update-incomplete`
