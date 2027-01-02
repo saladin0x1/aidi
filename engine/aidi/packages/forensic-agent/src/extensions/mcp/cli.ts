@@ -165,7 +165,7 @@ function createProviderTokenReader(agentDir: string): (provider: string) => Prom
 	};
 }
 
-/** Short spellings of options. `-l`/`--local` match `pi install`. */
+/** Short spellings of options. `-l` is short for `--local`. */
 const OPTION_ALIASES = new Map([["-l", "--local"]]);
 
 interface ParsedOptions {

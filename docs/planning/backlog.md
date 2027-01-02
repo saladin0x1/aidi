@@ -92,9 +92,11 @@ Last updated 2027-01-01.
      global scope, using `~/.aidi/agent` paths; listed in `--help`. Caveat:
      the hardened launcher forces `--no-extensions`/`--no-mcp`, so those
      toggles are inert in a normal session; skills, prompts, and themes do
-     take effect. Still to do: project-scope editing; the login page still
-     shows Pi's logo; two dev comments still say `pi install`/`pi update`
-     (`package-manager.ts`, `mcp/cli.ts`).
+     take effect. Still to do: project-scope editing. (The startup logo is
+     already Aïdi's own Atlas-dog mark in `components/aidi-logo.ts`; the
+     earlier "Pi logo on login" note was stale and is dropped. The two
+     `pi install`/`pi update` dev comments in `package-manager.ts` and
+     `mcp/cli.ts` were reworded to drop command names Aïdi does not expose.)
   5. re-check that every line of the system prompt's Pi lineage block is
      true;
   6. decide whether to rename the extension API parameter `pi` (safe) and

@@ -177,7 +177,7 @@ export interface PackageManager {
 /**
  * Where git and npm output goes while packages are installed, updated or refreshed.
  *
- * - `inherit`: the terminal, live (`pi install`, `pi update`).
+ * - `inherit`: the terminal, live (install and update output streams to it).
  * - `capture`: nothing is written to the terminal and git and ssh never prompt, for hosts that draw on it
  *   (the interactive TUI). A failure carries the end of the output.
  */

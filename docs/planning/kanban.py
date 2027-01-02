@@ -31,6 +31,7 @@ MONO = "Menlo,Consolas,'DejaVu Sans Mono',monospace"
 COLUMNS = [
     ("Done", "green", "done_fill", [
         # Newest first. Beyond MAX_SLOTS the older ones collapse into a "+N done" placeholder (FIFO).
+        ("Plan-review side panel, agent-openable", ["B32", "ADR 0020"]),
         ("grep and find sandboxed under Seatbelt", ["B28"]),
         ("Approval prompt: readable, windowed, wrapped", ["B33", "B34"]),
         ("Defanged evaluation corpora in-tree", ["ADR 0019"]),
