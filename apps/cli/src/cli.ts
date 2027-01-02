@@ -281,8 +281,8 @@ async function main(): Promise<void> {
 		await runVmCommand(argv.slice(1));
 		return;
 	}
-	// `aidi help` shows every surface, then the harness help.
-	if (argv[0] === "help") {
+	// `aidi help`, `--help`, and `-h` show every surface, then the harness help.
+	if (argv[0] === "help" || argv[0] === "--help" || argv[0] === "-h") {
 		console.log(CASE_USAGE);
 		console.log(`\n${VM_USAGE}`);
 		console.log("\n--- agent harness ---\n");

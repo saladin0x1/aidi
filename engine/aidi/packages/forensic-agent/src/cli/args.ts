@@ -338,8 +338,8 @@ ${chalk.bold("Usage:")}
   ${APP_NAME} [options] [--] [@files...] [messages...]
 
 ${chalk.bold("Commands:")}
-  ${APP_NAME} auth <command>            Configure or inspect inference-provider authentication
-  ${APP_NAME} mcp <command>             Manage approved MCP forensic-tool servers
+  ${APP_NAME} auth <command>            Manage provider authentication
+  ${APP_NAME} mcp <command>             Manage MCP servers
   ${APP_NAME} <command> --help          Show help for auth or mcp
 
 ${chalk.bold("Options:")}
@@ -400,7 +400,7 @@ ${chalk.bold("Environment Variables:")}
   ${ENV_AGENT_DIR.padEnd(32)} - Config directory (default: ~/${CONFIG_DIR_NAME}/agent)
   ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory
   AIDI_OFFLINE                       - Disable startup network operations
-  Provider credentials are configured separately for the selected inference profile.
+  Provider credentials are stored per profile.
 
 ${chalk.bold("Built-in Tool Names:")}
   read   - Read file contents
