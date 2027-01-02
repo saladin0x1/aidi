@@ -21,11 +21,18 @@ export function registerPlanTools(pi: VmExtensionApi): void {
 	pi.registerTool(
 		tool(
 			"plan_panel",
-			"Show the user a plan file in the review pane",
-			"Open the docked plan-review pane in the user's terminal and show a plan file (pass file, an absolute path). The transcript reflows to make room; the user reads it, scrolls it with the wheel or PageUp/PageDown, and can type a comment back to you. Set close to hide the pane. Without file it opens the pane on whatever it last showed. It returns at once and tells you nothing new; it is a view for the user, not a reply from them.",
+			"Show the user a plan or document in the docked review pane for inline comment",
+			"Open the docked plan-review pane beside the conversation and show a file in it, rendered as styled, word-wrapped markdown (pass file: an absolute path). Use it after you write or update a plan, checklist, or design note (for example docs/plan.md) so the user can read it next to the chat and steer before you act on it. The transcript reflows to make room; the user scrolls with the mouse wheel or PageUp/PageDown, focuses the pane to type a comment, and that comment arrives back as an ordinary user message, so watch for it. Call again with a new file to swap what it shows, or without file to reopen the last one; set close to hide the pane. The tool reads one local file only: it sanitizes the text, changes no case state, moves no data off the machine, and returns immediately without waiting for the user, so it is a view for them, not a reply from them. Outside the interactive terminal there is no pane and the call does nothing.",
 			{
-				file: { type: "string", description: "Absolute path of the plan file to show (optional)" },
-				close: { type: "boolean", description: "Hide the pane instead of showing it" },
+				file: {
+					type: "string",
+					description:
+						"Absolute path of the file to show, typically a plan or notes file you just wrote. Optional: omit to reopen whatever the pane last showed.",
+				},
+				close: {
+					type: "boolean",
+					description: "Hide the pane instead of showing it; the file and the conversation are left untouched.",
+				},
 			},
 			[],
 			async (params, _signal, ctx) => {
